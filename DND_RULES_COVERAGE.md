@@ -314,3 +314,9 @@ This dashboard maps the D&D reference PDF's Parts I–III and Appendices A–B t
 - **Player flow:** the player receives a prompt to resolve the first step, then can continue with the next action after its result.
 - **Safety:** the connected Director is not called for the rejected compound submission, and the local resolver rejects it independently before dice or campaign writes.
 - **Limits:** implicit comma lists without clear sequencing language, complex subordinate clauses, and full multi-step action planning remain open.
+
+
+## V23.3.1 — Unlocked-door risk regression
+
+- Corrected a lexical overlap where the risky verb matcher treated "unlocked" as an attempt to unlock a secured door.
+- The attempt "unlock the locked door" remains risk-aware; "open the unlocked door" remains no-roll.

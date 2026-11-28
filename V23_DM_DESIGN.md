@@ -110,3 +110,10 @@ Automated tests cannot validate whether narration is compelling or whether DC ch
 - Ordinary conversational continuations and low-risk follow-up details are not automatically split. This is a conservative sequence guard, not a general natural-language task planner.
 - The request path stops before spending a connected-model call, and the deterministic resolver independently enforces the same boundary.
 - Regression coverage includes a three-step infiltration/lock/key sequence, a routine follow-up question, negated action text, and no state/event write on rejection.
+
+
+## V23.3.1 — Unlocked-door risk regression
+
+- Narrowed the risky-action verb matcher for unlocking so it does not mistake the adjective "unlocked" for an attempt to defeat a lock.
+- A deliberate attempt to unlock a secured door remains eligible for an ability check; simply opening a door already described as unlocked remains a routine no-roll action.
+- Added explicit positive and negative regressions for both forms.

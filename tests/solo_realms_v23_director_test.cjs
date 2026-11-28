@@ -156,6 +156,8 @@ try {
   assert('An easy task maps to DC 10', T.dcFor('I complete an easy task') === 10);
   assert('A nearly impossible task receives DC 30', T.dcFor('I attempt a nearly impossible feat') === 30);
   assert('A simple unopposed action is not forced into an ability check', T.plan('I open the unlocked wooden door').noRoll === true);
+  assert('Attempting to unlock a secured door remains eligible for a check', T.plan('I unlock the locked door while the guard watches').requiresCheck === true);
+  assert('The adjective unlocked does not become a false risk trigger', T.plan('I open the unlocked wooden door').noRoll === true);
   assert('An explicit player DC override can deliberately request a check', (() => {
     reset();
     const forced = T.resolve('I open the unlocked wooden door.', { dc: 20, roll: 15 });

@@ -46,7 +46,7 @@ function sr23IsRest(action) {
 
 function sr23HasMeaningfulRisk(action, mode) {
   const text = String(action || '').toLowerCase();
-  const explicit = /\b(?:under fire|while pursued|during a storm|blizzard|flood|raging river|deadly|dangerous|unstable|collapsing|one chance|time is running out|guarded|watched|sentinels?|sentries|trapped|trap|locked|sealed|hidden|secret|concealed|contested|resist\w*|force open|break down|escape|steal|pickpocket\w*|unlock\w*|pick the lock|disarm|sneak|hide from|avoid detection|track|trail|forage|hunt|fish|climb|leap|swim|cross|persuad\w*|convinc\w*|negotia\w*|lie|deceiv\w*|bluff\w*|intimidat\w*|threaten\w*|bribe|interrogat\w*|repair|craft|treat wounds)\b/.test(text);
+  const explicit = /\b(?:under fire|while pursued|during a storm|blizzard|flood|raging river|deadly|dangerous|unstable|collapsing|one chance|time is running out|guarded|watched|sentinels?|sentries|trapped|trap|locked|sealed|hidden|secret|concealed|contested|resist\w*|force open|break down|escape|steal|pickpocket\w*|unlock(?:ing|s)?|pick the lock|disarm|sneak|hide from|avoid detection|track|trail|forage|hunt|fish|climb|leap|swim|cross|persuad\w*|convinc\w*|negotia\w*|lie|deceiv\w*|bluff\w*|intimidat\w*|threaten\w*|bribe|interrogat\w*|repair|craft|treat wounds)\b/.test(text);
   if (mode === 'travel') return explicit;
   if (mode === 'social') return explicit || /\b(?:make them|get him to|get her to|win over|change their mind|reveal|confess)\b/.test(text);
   if (mode === 'exploration') return explicit || /\b(?:search|investigat\w*|inspect|examin\w*|study|look for|find out|identify|decipher|notice|spot|listen for)\b/.test(text);
