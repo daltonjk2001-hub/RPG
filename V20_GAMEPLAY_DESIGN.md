@@ -98,3 +98,11 @@ The player-stage review identified several usability and rules-integration impro
 The new regression assertions cover guard/social classification, Expertise, challenge tiers, objective matching, legacy context, the new controls and onboarding. These changes remain subject to the full test runner (`bash tests/run_v18.sh`) and live human playtesting before release.
 
 The complete regression runner is now wired to GitHub Actions for the V20.1 hardening branch and pull requests targeting `main`.
+
+
+## V20.2 — Reliable NPC target recognition
+
+- Explicit NPC target selections now require an exact case-insensitive name match. An invalid selected name no longer falls through and silently targets a different NPC mentioned in the action text.
+- Free-text target recognition uses complete name boundaries, chooses the first named NPC in the player's sentence rather than campaign roster order, and prefers the longest complete name where names overlap.
+- This improves social checks and any other gameplay actions that resolve a named NPC through the shared V20 target helper.
+- Regression coverage includes substring collisions ("Ann" versus "Joanne"), first-mentioned ordering, overlapping prefixes ("Ann" versus "Anna Vale"), explicit selection priority, and invalid explicit targets.

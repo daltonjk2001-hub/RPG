@@ -88,8 +88,27 @@ function sr20SkillBonus(ch,skill){
  return {ability,proficiency,expertiseBonus,classEdge:edge?1:0,total:ability+proficiency+expertiseBonus+(edge?1:0),trained,expertise,edge};
 }
 function sr20FindNPC(target,text){
+ const list=Array.isArray(state?.campaign?.npcs)?state.campaign.npcs:[];
+ const q=String(target||'').trim().toLowerCase();
+ // An explicitly selected target is authoritative; an invalid name must not
+ // silently fall through and select a different NPC from the action text.
+ if(q)return list.find(n=>String(n?.name||'').trim().toLowerCase()===q)||null;
+ const input=String(text||'').toLowerCase(),matches=[];
+ for(let order=0;order<list.length;order++){
+  const npc=list[order],name=String(npc?.name||'').trim().toLowerCase();
+  if(!name)continue;
+  const escaped=name.replace(/[.*+?^${}()|[\]\\]/g,'\\function sr20FindNPC(target,text){
  const list=state?.campaign?.npcs||[],q=String(target||'').trim().toLowerCase(),t=String(text||'').toLowerCase();
  return (q?list.find(n=>String(n?.name||'').toLowerCase()===q):null)||list.find(n=>n?.name&&t.includes(String(n.name).toLowerCase()))||null;
+}');
+  const pattern=new RegExp('(^|[^\\p{L}\\p{N}])('+escaped+')(?=$|[^\\p{L}\\p{N}])','iu');
+  const match=pattern.exec(input);
+  if(match)matches.push({npc,index:match.index+match[1].length,length:name.length,order});
+ }
+ // First-mentioned NPC wins; at the same position, prefer the longest complete
+ // name so an overlapping prefix cannot win over the full name.
+ matches.sort((a,b)=>a.index-b.index||b.length-a.length||a.order-b.order);
+ return matches[0]?.npc||null;
 }
 function sr20SupplyIndex(pattern){
  const inv=state?.character?.inventory;if(!Array.isArray(inv))return -1;
@@ -261,6 +280,15 @@ function sr20RunTests(){
  try{
   state={character:{name:'Test Adventurer',classId:'Rogue',ancestry:'Human',level:5,hp:24,maxHp:24,armor:'Leather armor',stats:{STR:10,DEX:16,CON:12,INT:14,WIS:12,CHA:10},proficiencies:['Stealth','Investigation','Deception'],inventory:[{name:'Rations',type:'supply',count:1,desc:'A day of food.'},{name:'Waterskin',type:'supply',count:1,desc:'A filled waterskin.'}]},campaign:{day:2,region:'Ashen Vale',location:'Old Road',npcs:[{name:'Mara Venn',faction:'Free Traders'}],companions:[],sideQuests:[],mainQuest:{title:'Find the lost map',goal:'Recover the map from the ruined watchtower',progress:0,target:2}},log:[],combat:null,view:'adventure'};
   const g=sr20EnsureCampaign();if(typeof sr25SetCampaignProfile==='function')sr25SetCampaignProfile(state.campaign,'solo-realms-v24-enhanced');ok('Gameplay schema initializes without replacing V18 campaign fields',g.version===SR20_GAMEPLAY_VERSION&&state.campaign.mainQuest.title==='Find the lost map');
+  const originalNPCs=state.campaign.npcs;
+  state.campaign.npcs=[{name:'Ann'},{name:'Anna Vale'},{name:'Joanne Pike'},{name:'Bran Holt'}];
+  ok('NPC matching respects complete name boundaries instead of substring matches',sr20FindNPC('','I speak with Joanne Pike')?.name==='Joanne Pike'&&sr20FindNPC('','I ask Ann about the road')?.name==='Ann');
+  ok('NPC matching selects the first-mentioned person rather than roster order',sr20FindNPC('','I ask Bran Holt, then speak with Ann')?.name==='Bran Holt');
+  ok('NPC matching prefers the longest complete name at an overlapping prefix',sr20FindNPC('','I speak with Anna Vale')?.name==='Anna Vale');
+  ok('An explicitly selected NPC overrides free-text mention order',sr20FindNPC('Ann','I speak with Bran Holt, then Ann')?.name==='Ann');
+  ok('An invalid explicit NPC selection cannot fall through to another mentioned NPC',sr20FindNPC('Mara Venn','I speak with Bran Holt')===null);
+  state.campaign.npcs=originalNPCs;
+
   ok('Talking about a guard is classified as social, not tactical',sr20InferMode('I talk to the guard about the missing cart')==='social');
   ok('Asking a guard for directions remains a social action',sr20InferMode('I ask the guard where the road leads')==='social');
   ok('When social and tactical intent coexist, the first expressed intent wins',sr20InferMode('I attack first, then speak to the guard')==='tactical'&&sr20InferMode('I speak to the guard, then attack')==='social');
