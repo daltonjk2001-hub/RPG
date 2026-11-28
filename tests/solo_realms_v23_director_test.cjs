@@ -116,6 +116,15 @@ try {
   assert('A negative mention of magic does not bypass the impossibility guard', T.impossibleReason('I jump to the moon with no magic or equipment.') !== '');
   assert('A negated teleportation method does not bypass the impossibility guard', T.impossibleReason('I jump to the moon without using a teleportation spell.') !== '');
   assert('An expressly magical method can prevent a false bare-handed material rejection', T.impossibleReason('I smash through solid steel with an enchanted strength gauntlet.') === '');
+  const compoundAction = 'I sneak past the armed sentries, then pick the lock, then steal the key.';
+  const compoundSteps = T.multiStepActions(compoundAction);
+  assert('Clearly sequenced risky actions are separated into individual steps', compoundSteps.length === 3 && /sneak past/.test(compoundSteps[0]) && /pick the lock/.test(compoundSteps[1]) && /steal the key/.test(compoundSteps[2]));
+  assert('A check-worthy conversation followed by a routine question is not split into multiple risky steps', T.multiStepActions('I persuade Mara to tell me what happened, then ask which road she took.').length === 1);
+  assert('Negated actions are not counted as part of a consequential sequence', T.multiStepActions("I do not attack the guard; I persuade him to let us pass.").length === 0);
+  reset();
+  let compoundRejected = false;
+  try { T.resolve(compoundAction, { roll: 20 }); } catch (error) { compoundRejected = /multiple consequential actions/.test(error.message) && /sneak past/.test(error.message); }
+  assert('A compound sequence is stopped before one roll can resolve every step', compoundRejected && T.state.campaign.sr23.events.length === 0);
   const restFallback = T.plan('We make camp and rest for the night.');
   const restModelPlan = T.validateModelPlan({ mode: 'survival', requiresCheck: true, skill: 'Survival', dc: 25 }, 'We make camp and rest for the night.', restFallback);
   assert('A model cannot turn a normal long rest into an ability check', restModelPlan.noRoll === true && restModelPlan.skill === null);

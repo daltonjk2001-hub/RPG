@@ -101,3 +101,12 @@ Automated tests cannot validate whether narration is compelling or whether DC ch
 - Negative wording such as "without magic", "no teleportation", or "not using a spell" is removed before the positive-method check, so merely mentioning an unavailable capability cannot bypass the guard.
 - An explicit method only prevents the narrow physical-impossibility rejection. It does not establish that the character owns the item, knows the spell, has the required resource, or can reach the intended result; those facts remain subject to character state and Director adjudication.
 - Added regression coverage for positive magic, negative magic, negated teleportation, and enchanted equipment.
+
+
+## V23.3 — Consequential multi-step action guard
+
+- The Director identifies clearly sequenced action clauses separated by language such as "then", "after that", "next", "finally", "before I", or a semicolon.
+- When at least two clauses independently carry meaningful risk, the Director asks the player to resolve the first consequential step before submitting the next. It does not turn several separate checks, costs, or consequences into one roll.
+- Ordinary conversational continuations and low-risk follow-up details are not automatically split. This is a conservative sequence guard, not a general natural-language task planner.
+- The request path stops before spending a connected-model call, and the deterministic resolver independently enforces the same boundary.
+- Regression coverage includes a three-step infiltration/lock/key sequence, a routine follow-up question, negated action text, and no state/event write on rejection.

@@ -12,7 +12,7 @@ const SR23_INTENT_RULES = [
   { mode: 'tactical', pattern: /\b(?:attack\w*|fight\w*|strike\w*|shoot\w*|stab\w*|slash\w*|ambush\w*|flank\w*|parry\w*|disarm\w*|grapple\w*|retreat\w*|withdraw\w*|defend\w*|take cover|dodge\w*|charge\w*)\b/gi },
   { mode: 'survival', pattern: /\b(?:make camp|camp|take a rest|short rest|long rest|rest(?!\s+of)|sleep|forage\w*|hunt\w*|fish\w*|gather\w*|cook\w*|repair\w*|craft\w*|treat wounds|purify|boil water|collect water)\b/gi },
   { mode: 'travel', pattern: /\b(?:travel\w*|journey\w*|march\w*|hike\w*|cross\w*|sail\w*|ride\w*|set out|move camp|navigate\w*)\b/gi },
-  { mode: 'exploration', pattern: /\b(?:search\w*|explor\w*|scout\w*|track\w*|inspect\w*|investigat\w*|discover\w*|examin\w*|map\w*|survey\w*|listen\w*|look around|look for|look at|sneak\w*|hide\w*|pick the lock|open|close|read|study|watch|observe)\b/gi }
+  { mode: 'exploration', pattern: /\b(?:search\w*|explor\w*|scout\w*|track\w*|inspect\w*|investigat\w*|discover\w*|examin\w*|map\w*|survey\w*|listen\w*|look around|look for|look at|sneak\w*|hide\w*|pick the lock|unlock\w*|steal\w*|pickpocket\w*|open|close|read|study|watch|observe)\b/gi }
 ];
 
 function sr23Normalize(value) {
@@ -46,13 +46,35 @@ function sr23IsRest(action) {
 
 function sr23HasMeaningfulRisk(action, mode) {
   const text = String(action || '').toLowerCase();
-  const explicit = /\b(?:under fire|while pursued|during a storm|blizzard|flood|raging river|deadly|dangerous|unstable|collapsing|one chance|time is running out|guarded|watched|sentinels?|sentries|trapped|trap|locked|sealed|hidden|secret|concealed|contested|resist\w*|force open|break down|escape|steal|pick the lock|disarm|sneak|hide from|avoid detection|track|trail|forage|hunt|fish|climb|leap|swim|cross|persuad\w*|convinc\w*|negotia\w*|lie|deceiv\w*|bluff\w*|intimidat\w*|threaten\w*|bribe|interrogat\w*|repair|craft|treat wounds)\b/.test(text);
+  const explicit = /\b(?:under fire|while pursued|during a storm|blizzard|flood|raging river|deadly|dangerous|unstable|collapsing|one chance|time is running out|guarded|watched|sentinels?|sentries|trapped|trap|locked|sealed|hidden|secret|concealed|contested|resist\w*|force open|break down|escape|steal|pickpocket\w*|unlock\w*|pick the lock|disarm|sneak|hide from|avoid detection|track|trail|forage|hunt|fish|climb|leap|swim|cross|persuad\w*|convinc\w*|negotia\w*|lie|deceiv\w*|bluff\w*|intimidat\w*|threaten\w*|bribe|interrogat\w*|repair|craft|treat wounds)\b/.test(text);
   if (mode === 'travel') return explicit;
   if (mode === 'social') return explicit || /\b(?:make them|get him to|get her to|win over|change their mind|reveal|confess)\b/.test(text);
   if (mode === 'exploration') return explicit || /\b(?:search|investigat\w*|inspect|examin\w*|study|look for|find out|identify|decipher|notice|spot|listen for)\b/.test(text);
   if (mode === 'survival') return explicit || /\b(?:forage|hunt|fish|gather|repair|craft|treat|purify|boil)\b/.test(text);
   if (mode === 'tactical') return true;
   return explicit;
+}
+
+function sr23FindMultiStepActions(action) {
+  const text = String(action || '').trim();
+  // Only explicit sequencing language or a semicolon creates a boundary.
+  // This avoids treating ordinary compound phrasing ("talk and negotiate")
+  // as multiple independent actions.
+  const parts = text.split(/(?:\s*;\s*|,?\s+\b(?:and\s+then|then|after that|afterwards|afterward|next|finally|before I|after I|once I)\b\s*)/i);
+  const steps = [];
+  for (const part of parts) {
+    const step = String(part || '').replace(/^[,.;\s]+|[,.;\s]+$/g, '').trim();
+    if (!step || sr23IsRest(step)) continue;
+    const detected = sr23FindIntent(step);
+    if (!detected.verb || !sr23HasMeaningfulRisk(step, detected.mode)) continue;
+    steps.push(step.slice(0, 180));
+  }
+  return steps.length >= 2 ? steps : [];
+}
+
+function sr23MultiStepActionMessage(steps) {
+  const first = String(Array.isArray(steps) ? steps[0] : '').slice(0, 120);
+  return 'That describes multiple consequential actions. Resolve them one at a time so each roll and consequence stays fair. Start with: ' + (first || 'the first action') + '.';
 }
 
 function sr23SkillFor(mode, action, chosen) {
@@ -252,6 +274,8 @@ async function sr23RequestModelPlan(action, options = {}) {
   if (sr23RequiresDedicatedCombatAction(action)) {
     throw new Error('Weapon attacks and spell casts use the dedicated Combat or Spells controls so range, defenses, spell slots, and damage are resolved correctly.');
   }
+  const sequence = sr23FindMultiStepActions(action);
+  if (sequence.length) throw new Error(sr23MultiStepActionMessage(sequence));
   const fallback = sr23PlanAction(action, options);
   if (!sr23ConfiguredAI() || typeof srAICall !== 'function') return fallback;
   try {
@@ -520,6 +544,8 @@ function sr23ResolvePlayerAction(text, options = {}) {
   }
   const impossibleReason = sr23ImpossibleActionReason(action);
   if (impossibleReason) throw new Error(impossibleReason);
+  const sequence = sr23FindMultiStepActions(action);
+  if (sequence.length) throw new Error(sr23MultiStepActionMessage(sequence));
   if (!state?.character || !state?.campaign) throw new Error('Start a campaign before taking a gameplay action.');
 
   const resolved = typeof sr21ResolveOptions === 'function' ? sr21ResolveOptions(options) : { ...(options || {}) };
@@ -608,6 +634,7 @@ globalThis.__SR23_TEST = {
   inferIntent: sr23FindIntent,
   needsCheck: sr23HasMeaningfulRisk,
   impossibleReason: sr23ImpossibleActionReason,
+  multiStepActions: sr23FindMultiStepActions,
   skillFor: sr23SkillFor,
   dcFor: sr23DifficultyDC,
   plan: sr23PlanAction,

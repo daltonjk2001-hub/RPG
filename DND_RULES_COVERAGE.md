@@ -306,3 +306,11 @@ This dashboard maps the D&D reference PDF's Parts I–III and Appendices A–B t
 - **Preserved:** negative mentions ("without magic", "no teleportation", "not using a spell") do not count as a means.
 - **Boundary:** stating a method is not proof the character possesses or can use it. The Director still needs character-state and scene-context adjudication. This is not full capability reasoning.
 - **Regression:** positive teleportation and enchanted equipment; negative magic and negated teleportation.
+
+
+## V23.3 — Consequential multi-step action guard
+
+- **Added:** a deterministic guard detects explicitly sequenced clauses when at least two are independently risky.
+- **Player flow:** the player receives a prompt to resolve the first step, then can continue with the next action after its result.
+- **Safety:** the connected Director is not called for the rejected compound submission, and the local resolver rejects it independently before dice or campaign writes.
+- **Limits:** implicit comma lists without clear sequencing language, complex subordinate clauses, and full multi-step action planning remain open.
