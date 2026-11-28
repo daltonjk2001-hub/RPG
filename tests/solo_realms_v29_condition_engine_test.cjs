@@ -341,8 +341,9 @@ try{
  const ddV2974_dimensionEnemy=actor({id:'dimension-enemy',name:'Dimension Enemy',hp:20,pos:{x:6,y:3}});
  const ddV2974_dimensionPlayer={id:'solo',name:'Dimension Caster',character:ddV2974_dimensionCaster};
  T18.state={character:ddV2974_dimensionCaster,campaign:{day:1,region:'Dimension Door Test',location:'Dimension Door Test',visited:['Dimension Door Test'],companions:[ddV2974_dimensionCompanion],npcs:[],sideQuests:[],story:{},flags:{},mainQuest:{kind:'test',title:'Dimension Door Test',goal:'Validate willing campaign companion travel'}},combat:{mp:null,heroPos:{x:1,y:3},target:0,enemies:[ddV2974_dimensionEnemy],map:{width:8,height:6,terrain:teleportTerrain}},log:[]};
- T.gameplay.setSpellData('Dimension Door',{name:'Dimension Door',level:4,classes:['Wizard'],kind:'utility',range:'500 feet',castingTime:'Action',description:'You teleport to a location within range. You can also teleport one willing creature. The creature must be within 5 feet of you when you teleport, and it teleports to a space within 5 feet of your destination space.'});
- const ddV2974_dimensionRange=T.gameplay.playerTeleportRange('Dimension Door',{range:'500 feet',description:'You teleport to a location within range.'});
+ T.gameplay.setSpellData('Dimension Door',{name:'Dimension Door',level:4,classes:['Bard','Sorcerer','Warlock','Wizard'],kind:'utility',desc:'Teleport yourself and an ally beyond a barrier.'});
+ const ddV2974_dimensionRange=T.gameplay.playerTeleportRange('Dimension Door',{kind:'utility',desc:'Teleport yourself and an ally beyond a barrier.'});
+ assert('Dimension Door supplies its canonical 500-foot range and passenger rule when only legacy spell metadata is installed',ddV2974_dimensionRange===500&&T.gameplay.teleportPassengers(ddV2974_dimensionPlayer,'Dimension Door').length===1);
  const ddV2974_dimensionPassengers=T.gameplay.teleportPassengers(ddV2974_dimensionPlayer,'Dimension Door');
  const ddV2974_dimensionCast=T.gameplay.castSpell(ddV2974_dimensionPlayer,'Dimension Door');
  const ddV2974_dimensionPending=T.gameplay.pendingTeleport();
