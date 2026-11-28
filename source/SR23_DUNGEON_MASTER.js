@@ -71,7 +71,14 @@ function sr23MaskQuotedText(value) {
     else if (character === '‘' && text.indexOf('’', i + 1) >= 0) closesWith = '’';
     else if (character === backtick && text.indexOf(backtick, i + 1) >= 0) closesWith = backtick;
     if (closesWith) {
-      if (sr23IsDeclaredQuotedAction(text, i)) continue;
+      if (sr23IsDeclaredQuotedAction(text, i)) {
+        // Keep the quoted action words visible to intent detection, but remove
+        // the delimiters so the declared-action patterns still see whitespace.
+        masked[i] = ' ';
+        const closingIndex = text.indexOf(closesWith, i + 1);
+        if (closingIndex >= 0) masked[closingIndex] = ' ';
+        continue;
+      }
       masked[i] = ' ';
       quoteEnd = closesWith;
     }
