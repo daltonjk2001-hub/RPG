@@ -343,3 +343,10 @@ This dashboard maps the D&D reference PDF's Parts I–III and Appendices A–B t
 - **Implemented for tactical solo combat:** Dimension Door uses its canonical 500-foot range even when the bundled legacy spellbook lacks a Range field, and accepts a described/visualized mapped destination without requiring Misty Step-style line of sight. The player can select one living campaign companion with a mapped position within 5 feet, or travel alone. The companion arrives in a separate unoccupied square within 5 feet of the caster's destination.
 - **Resource safety:** passenger proximity and both landing spaces are revalidated before resolution; the companion is re-resolved from the live campaign roster after the legacy spell transaction to avoid updating a stale record. Failed/stale choices spend no Action or slot. Successful casts spend one Action and one slot.
 - **Still Partial:** non-combat/world-map teleport placement, remote multiplayer traveler-consent routing, occupied-arrival 4d6 Force failure consequences, and arbitrary world-distance coordinates remain open.
+
+## V29.76 — Dimension Door occupied-arrival failure
+
+- **Implemented for tactical combat:** the picker marks occupied/fully blocked arrival cells as dangerous choices. A collision with a creature or full-space object makes the teleport fail; caster and passenger each take 4d6 Force damage, and neither moves.
+- **Resource handling:** the spell is still cast, so the Action and one spell slot are spent once. The occupying creature/object takes no damage.
+- **Damage routing:** player damage uses the hero typed-damage pipeline with Force resistance/immunity/vulnerability; campaign companion damage uses the creature typed-damage pipeline.
+- **Still Partial:** non-combat travel placement, remote multiplayer traveler-consent routing, and arbitrary world-distance coordinates remain open.
