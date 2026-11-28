@@ -205,3 +205,13 @@ Automated tests cannot validate whether narration is compelling or whether DC ch
 - Explicit use of a spell, teleportation method, scroll, wand, rune, or artifact is routed to the dedicated Spells path so an extraordinary method cannot become a free no-roll result in the general action form.
 - Existing quote isolation and negation handling remain authoritative: quoted reported speech and negated use do not trigger the dedicated route, while a player explicitly declaring a quoted attack still does.
 - Regression coverage includes indirect questions, reported intent, hostile actions by another creature, explicit spell-use phrasing, and the existing direct attack/cast verbs.
+
+
+## V23.9 — Social narration consistency
+
+- Connected narration now receives an outcome-specific contract for named and unnamed social checks.
+- On failure, it must not narrate agreement, compliance, allegiance changes, promises, requested disclosures, confession, surrender, or handing over an item. It may describe a refusal or guarded reaction, but only consistent with established NPC personality and recorded state.
+- On success, it may portray a favorable response within known NPC motives and information, but a successful check is not mind control and does not automatically create consent, promises, allegiance, quest completion, item transfer, or disclosure.
+- Routine no-roll conversation is explicitly barred from inventing relationship changes.
+- The prompt includes the actual target and result; the deterministic rules engine still owns all relationship, inventory, quest, and other state changes.
+- Added prompt-contract regressions for failed, successful, and routine social interactions.

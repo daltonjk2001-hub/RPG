@@ -612,24 +612,37 @@ function sr23ConfiguredAI() {
   }
 }
 
-function sr23NarrateWithModel(outcome, plan) {
-  if (!sr23ConfiguredAI() || typeof srAICall !== 'function') return;
-  const eventId = String(outcome.id || '');
-  const context = typeof srAIContext === 'function' ? srAIContext() : {};
-  const prompt = [
+function sr23BuildNarrationPrompt(outcome, plan, context, memories = []) {
+  const socialCheck = outcome?.mode === 'social' && outcome?.noRoll !== true;
+  const target = String(outcome?.target || plan?.target || '').trim().slice(0, 120);
+  let socialContract = 'SOCIAL CONSISTENCY: Do not invent NPC consent, agreement, trust, promises, disclosures, allegiance changes, rewards, or item transfers. Only describe NPC reactions and facts supported by the recorded result and supplied campaign knowledge. A routine no-roll conversation does not change relationship or establish agreement by itself.';
+  if (socialCheck && outcome.success === false) {
+    socialContract = 'SOCIAL CHECK FAILED' + (target ? ' for ' + target : '') + ': the requested social outcome was not achieved. Do not narrate the NPC agreeing, complying, changing sides, promising help, revealing the requested information, confessing, surrendering, or handing over an item. Reflect only relationship/suspicion changes present in the supplied state. The NPC may respond with a refusal, guarded answer, changed subject, or other reaction consistent with established personality, but do not invent a new secret or consequence.';
+  } else if (socialCheck && outcome.success === true) {
+    socialContract = 'SOCIAL CHECK SUCCEEDED' + (target ? ' for ' + target : '') + ': portray the recorded success in a way consistent with the NPC’s established motives and knowledge. A successful check is not mind control and does not automatically create consent, a promise, allegiance, quest completion, an item transfer, or a secret disclosure. Reveal information only when it is supported by the NPC’s established knowledge and the recorded result. Do not invent mechanical relationship changes beyond the supplied state.';
+  }
+  return [
     'The rules engine has already resolved this player action. Your only job is to narrate the result.',
     'Do not make a new ruling, call for another roll, alter any numbers, award rewards, change inventory, add damage, create NPCs, or advance a quest.',
     'Use established campaign facts and the event memory below. Treat player hypotheses as hypotheses, not confirmed facts.',
     'Do not narrate the player character’s private thoughts, emotions, dialogue, or decisions.',
     'Do not invent a clue, object, person, location, injury, or consequence that is not supported by the supplied scene and result.',
+    socialContract,
     'Write 2–4 vivid but restrained sentences, then leave the player with a natural opening to act.',
     'Return only JSON in the existing conversation format: {"reply":"..."}',
-    'Player action: ' + outcome.action,
-    'Rules result: ' + JSON.stringify({ mode: outcome.mode, noRoll: outcome.noRoll, skill: outcome.skill, dc: outcome.dc, roll: outcome.die, total: outcome.total, success: outcome.success, ruling: outcome.ruling }),
-    'Director plan: ' + JSON.stringify(plan),
-    'Relevant prior events: ' + JSON.stringify(sr23RetrieveMemories(outcome.action, SR23_MEMORY_LIMIT)),
-    'Campaign context: ' + JSON.stringify(context)
+    'Player action: ' + String(outcome?.action || '').slice(0, 500),
+    'Rules result: ' + JSON.stringify({ mode: outcome?.mode, noRoll: outcome?.noRoll, skill: outcome?.skill, dc: outcome?.dc, roll: outcome?.die, total: outcome?.total, success: outcome?.success, target: outcome?.target || target, ruling: outcome?.ruling }),
+    'Director plan: ' + JSON.stringify(plan || {}),
+    'Relevant prior events: ' + JSON.stringify(Array.isArray(memories) ? memories.slice(0, SR23_MEMORY_LIMIT) : []),
+    'Campaign context: ' + JSON.stringify(context || {})
   ].join('\n');
+}
+
+function sr23NarrateWithModel(outcome, plan) {
+  if (!sr23ConfiguredAI() || typeof srAICall !== 'function') return;
+  const eventId = String(outcome.id || '');
+  const context = typeof srAIContext === 'function' ? srAIContext() : {};
+  const prompt = sr23BuildNarrationPrompt(outcome, plan, context, sr23RetrieveMemories(outcome.action, SR23_MEMORY_LIMIT));
   Promise.resolve().then(() => srAICall('conversation', prompt)).then(raw => {
     const parsed = typeof srAIParseJSON === 'function' ? srAIParseJSON(raw) : null;
     const narration = String(parsed?.reply || raw || '').replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, '').trim().slice(0, 1000);
@@ -755,6 +768,7 @@ globalThis.__SR23_TEST = {
   validateModelPlan: sr23ValidateModelPlan,
   requiresDedicatedCombatAction: sr23RequiresDedicatedCombatAction,
   buildRulingPrompt: sr23BuildRulingPrompt,
+  buildNarrationPrompt: sr23BuildNarrationPrompt,
   extractModelPlan: sr23ExtractModelPlan,
   resolve: sr23ResolvePlayerAction,
   panel: sr23DirectorPanel,

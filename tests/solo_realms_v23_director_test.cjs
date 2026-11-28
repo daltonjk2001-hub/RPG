@@ -106,6 +106,28 @@ try {
   assert('The connected Director prompt forbids skill-check substitution for attacks and spell attacks', rulingPrompt.includes('weapon attack, spell attack, saving throw') && rulingPrompt.includes('Do not roll dice.'));
   const memoryPrompt = T.buildRulingPrompt('I ask Mara Venn about the silver key.', modelFallback, {}, [{ day: 2, target: 'Mara Venn', action: 'I promised Mara I would return the silver key.' }]);
   assert('Connected Director prompts include action-relevant continuity events', memoryPrompt.includes('Relevant prior events') && memoryPrompt.includes('silver key'));
+  const failedSocialPrompt = T.buildNarrationPrompt(
+    { action: 'I persuade Mara Venn to reveal the hidden route.', mode: 'social', noRoll: false, success: false, target: 'Mara Venn', skill: 'Persuasion', dc: 20, die: 8, total: 11 },
+    { target: 'Mara Venn', reason: 'The keeper resists.' },
+    { campaign: { npcs: [{ name: 'Mara Venn', relationship: -1 }] } },
+    []
+  );
+  assert('Failed social narration explicitly prevents NPC agreement or compliance', failedSocialPrompt.includes('SOCIAL CHECK FAILED') && /do not narrate the NPC agreeing, complying/i.test(failedSocialPrompt));
+  assert('Failed social narration cannot invent disclosure, confession, surrender, or an item handover', /revealing the requested information/.test(failedSocialPrompt) && /handing over an item/.test(failedSocialPrompt));
+  assert('Failed social narration is instructed to reflect only recorded relationship and suspicion changes', /Reflect only relationship\/suspicion changes present in the supplied state/.test(failedSocialPrompt));
+  const successfulSocialPrompt = T.buildNarrationPrompt(
+    { action: 'I persuade Mara Venn to reveal the hidden route.', mode: 'social', noRoll: false, success: true, target: 'Mara Venn', skill: 'Persuasion', dc: 15, die: 18, total: 21 },
+    { target: 'Mara Venn', reason: 'The keeper is receptive.' },
+    { campaign: { npcs: [{ name: 'Mara Venn', relationship: 1, knownFacts: ['The route is under the old cistern.'] }] } },
+    []
+  );
+  assert('Successful social narration does not assume automatic consent, allegiance, or quest completion', successfulSocialPrompt.includes('SOCIAL CHECK SUCCEEDED') && /not mind control/.test(successfulSocialPrompt) && /quest completion/.test(successfulSocialPrompt));
+  const routineSocialPrompt = T.buildNarrationPrompt(
+    { action: 'I ask Mara Venn about the weather.', mode: 'social', noRoll: true, target: 'Mara Venn' },
+    { target: 'Mara Venn' }, {}, []
+  );
+  assert('Routine no-roll conversation is not allowed to invent relationship changes', routineSocialPrompt.includes('A routine no-roll conversation does not change relationship'));
+
   const riskyFallback = T.plan('I sneak past the armed sentries while they watch the only doorway.');
   const modelWaiver = T.validateModelPlan({ mode: 'exploration', requiresCheck: false, skill: null, dc: null, reason: 'This should be easy.' }, 'I sneak past the armed sentries while they watch the only doorway.', riskyFallback);
   assert('A connected model cannot waive a check when the local rules identify meaningful risk', modelWaiver.source !== 'connected-model' && modelWaiver.requiresCheck === true && modelWaiver.skill === riskyFallback.skill);
