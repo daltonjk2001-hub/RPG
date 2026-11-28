@@ -184,3 +184,11 @@ Automated tests cannot validate whether narration is compelling or whether DC ch
 - Explicit journey progression remains travel mode and continues to advance the world clock, consume supplies, and process travel effects.
 - Connected model rulings cannot convert a local maneuver into a supply-consuming travel watch or downgrade an established journey to avoid its time/resource costs.
 - Regression coverage verifies the planning boundary, connected-model restrictions, and actual resolver clock/inventory effects for local and long-distance actions.
+
+
+## V23.7.3 — Environmental hazard DC calibration
+
+- Hard DC classification now recognizes concrete traversal hazards directly: sheer cliffs or walls, vertical rock faces, wide chasms, deep fast-flowing water, strong currents, rapids, slippery slopes/ledges, icy cliffs/walls, and narrow exposed ledges.
+- These hazards use the standard hard DC band (20) unless stronger explicit language already places the task in another DC band.
+- This closes a gap where the Director correctly requested Athletics but defaulted to DC 15 for descriptions such as a wide chasm or fast-flowing river.
+- Regression tests cover each hazard family and retain the typical DC ladder.

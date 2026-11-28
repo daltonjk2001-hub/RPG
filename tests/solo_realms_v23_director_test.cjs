@@ -203,6 +203,11 @@ try {
 
 
   assert('The 2024-style typical DC scale is used for a hard task', T.dcFor('I cross a dangerous, collapsing bridge') === 20);
+  assert('A sheer cliff uses the hard DC band even without an adjective like dangerous', T.dcFor('I climb the sheer cliff during a storm.') === 20);
+  assert('A wide chasm is treated as a hard physical gap rather than an ordinary jump', T.dcFor('I leap across the wide chasm.') === 20);
+  assert('A deep fast-flowing river uses the hard DC band', T.dcFor('I swim across the deep, fast-flowing river.') === 20);
+  assert('A slippery exposed ledge is treated as a hard traversal hazard', T.dcFor('I cross the slippery narrow exposed ledge.') === 20);
+
   assert('A very easy task maps to DC 5 before the broad easy match', T.dcFor('I complete a very easy, obvious task') === 5);
   assert('An easy task maps to DC 10', T.dcFor('I complete an easy task') === 10);
   assert('A nearly impossible task receives DC 30', T.dcFor('I attempt a nearly impossible feat') === 30);
