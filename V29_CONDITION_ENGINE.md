@@ -442,3 +442,13 @@ Still incomplete: Reincarnate's complete species-specific trait automation and p
 - Damage-triggered Constitution saves, incapacitation, starting another action, and entering combat continue to interrupt the pending cast. The fast-finish helper is rejected during active combat and the Spellbook fast-finish panel is hidden there.
 - Combat casting is deliberately unchanged: the active caster still spends a Magic action on each six-second turn, concentration remains required, and other participants continue to act. A 600-turn regression remains in place for a one-hour spell in combat.
 - Added regressions for the single Finish action, exact 60-minute campaign-clock advance, six world ticks, unchanged spell resources before completion, combat fast-finish rejection, and preservation of the turn-by-turn combat casting path.
+
+## V29.74 — Dimension Door companion transport in tactical solo combat
+
+- The teleport range resolver now reads a spell's explicit structured Range field, so Dimension Door uses its declared 500-foot range rather than trying to infer range from prose examples.
+- Dimension Door's optional traveler picker lists living campaign companions with a mapped position within 5 feet of the caster. The player explicitly selects one willing companion or chooses to travel alone.
+- The selected companion must still be eligible and within 5 feet when the cast is confirmed. The destination list is filtered to squares with an additional unoccupied adjacent landing square for the companion.
+- Caster and companion positions are committed only after the canonical spell resolver succeeds. The Action and one spell slot are spent once; invalid, stale, distant, or blocked passenger landing choices fail before resource expenditure.
+- Scope is deliberately limited to tactical solo combat and campaign companions. Remote player characters are not offered as passengers because the multiplayer protocol has no explicit consent response for this action. Non-combat travel teleport remains fail-closed.
+- The implementation prevents choosing occupied landing spaces; the separate SRD consequence for deliberately attempting an occupied arrival space (4d6 Force damage to each traveler and failed teleport) is not yet modeled. The grid also cannot express arbitrary unbounded 500-foot world coordinates.
+- Regression coverage includes declared range, optional selection, passenger proximity, adjacent landing, successful movement/resource commitment, invalid passenger selection, blocked companion arrival, and multiplayer exclusion.
