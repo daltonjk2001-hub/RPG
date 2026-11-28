@@ -879,14 +879,117 @@ function sr29ApplyMasteryPush(target,player,origin,weapon){
   return moved;
 }
 function sr29PlayerTeleportRange(spellName,spell){
-  // Misty Step is the only short-range self-teleport represented in the installed spell
-  // reference without an explicit numeric distance. Other tactical teleports must state
-  // their range in their description; destination/companion travel remains a separate task.
+  // Misty Step is not given a numeric distance in the installed short description.
   if(String(spellName||'').trim().toLowerCase()==='misty step')return 30;
+  // Prefer the spell's structured Range field over illustrative distances in prose.
+  const declaredRange=[spell?.range,spell?.rangeArea,spell?.range_ft,spell?.rangeFeet]
+    .map(value=>typeof value==='object'&&value?value.feet??value.distance??value.value:value)
+    .map(value=>String(value??'').trim())
+    .find(value=>/\d+\s*(?:feet|foot|ft)\b/i.test(value));
+  const declaredMatch=declaredRange?.match(/(\d+)\s*(?:feet|foot|ft)\b/i);
+  if(declaredMatch&&Number(declaredMatch[1])>0)return Number(declaredMatch[1]);
   const description=String(spell?.description||spell?.desc||'');
   const match=description.match(/\bteleport(?:s|ed|ing)?[^.!?]{0,120}?(?:up to |within |no more than )?(\d+)\s*feet?/i)||
     description.match(/(\d+)\s*feet?[^.!?]{0,120}\bteleport/i);
   return match?Math.max(5,Number(match[1])||0):null;
+}
+function sr29TeleportAttribute(value){
+  return String(value??'').replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
+}
+function sr29TeleportCellOccupied(x,y,playerId,ignoreCompanionId=''){
+  const combat=state?.combat;
+  if(!combat||!Number.isInteger(Number(x))||!Number.isInteger(Number(y)))return true;
+  const width=Math.max(1,Math.floor(Number(combat.map?.width)||8)),height=Math.max(1,Math.floor(Number(combat.map?.height)||6));
+  if(x<0||y<0||x>=width||y>=height)return true;
+  if(Array.isArray(combat.map?.terrain)){
+    const cell=combat.map.terrain.find(item=>Number(item.x)===x&&Number(item.y)===y)||null;
+    if(cell&&(cell.blocked===true||cell.walkable===false||/^(?:wall|void|blocked)$/i.test(String(cell.kind||cell.type||''))))return true;
+    if(typeof sr11Blocked==='function'&&sr11Blocked(x,y))return true;
+  }
+  if((combat.enemies||[]).some(enemy=>{const p=enemy?.pos||enemy?.position;return enemy&&Number(enemy.hp)>0&&p&&Number(p.x)===x&&Number(p.y)===y;}))return true;
+  if(combat.mp){
+    for(const [otherId,p] of Object.entries(combat.mp.heroPositions||{})){
+      if(otherId!==String(playerId||'')&&p&&Number(p.x)===x&&Number(p.y)===y)return true;
+    }
+  }
+  const friendlyCollections=[combat.allies,combat.companions,combat.summons,combat.npcs,state?.campaign?.companions];
+  for(const collection of friendlyCollections){
+    const entries=Array.isArray(collection)?collection:(collection&&typeof collection==='object'?Object.values(collection):[]);
+    if(entries.some(entry=>{
+      if(!entry)return false;
+      const entryId=String(entry.id||entry.playerId||'');
+      if(entryId===String(playerId||'')||ignoreCompanionId&&entryId===String(ignoreCompanionId))return false;
+      if(entry.dead===true||entry.isDead===true||Number(entry.hp)===0||Number(entry.character?.hp)===0)return false;
+      const p=entry.pos||entry.position||entry;
+      return p&&Number(p.x)===x&&Number(p.y)===y;
+    }))return true;
+  }
+  if(combat.mp){
+    for(const collection of [combat.mp.companionPositions,combat.mp.allyPositions]){
+      if(!collection||typeof collection!=='object')continue;
+      for(const [key,p] of Object.entries(collection)){
+        if(ignoreCompanionId&&String(key)===String(ignoreCompanionId))continue;
+        if(p&&Number(p.x)===x&&Number(p.y)===y)return true;
+      }
+    }
+  }
+  return false;
+}
+function sr29TeleportSupportsPassenger(spellName,spell){
+  return String(spellName||'').trim().toLowerCase()==='dimension door'&&
+    /\bwilling creature\b/i.test(String(spell?.description||spell?.desc||''));
+}
+function sr29TeleportPassengers(player,spellName){
+  const combat=state?.combat;
+  // Remote hero consent is not represented in this transaction. Keep this first
+  // implementation to single-player campaign companions rather than assuming consent.
+  if(!combat||combat.mp||!sr29TeleportSupportsPassenger(spellName,SRD52_SPELLS?.[spellName]))return [];
+  const origin=combat.heroPos,id=String(player?.id||'solo');
+  if(!origin||!Number.isFinite(Number(origin.x))||!Number.isFinite(Number(origin.y)))return [];
+  const entries=Array.isArray(state?.campaign?.companions)?state.campaign.companions:[];
+  return entries.filter(companion=>{
+    if(!companion||typeof companion!=='object'||!String(companion.id||''))return false;
+    if(companion.dead===true||companion.isDead===true||Number(companion.hp)===0||Number(companion.character?.hp)===0)return false;
+    if(companion.willing===false||companion.teleportWilling===false||companion.canBeTeleported===false)return false;
+    const position=companion.pos||companion.position;
+    if(!position||!Number.isFinite(Number(position.x))||!Number.isFinite(Number(position.y)))return false;
+    if(String(companion.id)===id)return false;
+    const distance=typeof sr12Distance==='function'?sr12Distance(origin,position):Math.max(Math.abs(Number(origin.x)-Number(position.x)),Math.abs(Number(origin.y)-Number(position.y)))*5;
+    return distance>0&&distance<=5;
+  }).map(companion=>({id:String(companion.id),name:String(companion.name||'Campaign companion'),companion}));
+}
+function sr29TeleportPassengerLandingCandidates(player,destination,passengerId){
+  const combat=state?.combat;
+  if(!combat||combat.mp||!destination)return [];
+  const passenger=sr29TeleportPassengers(player,'Dimension Door').find(item=>item.id===String(passengerId||''));
+  if(!passenger)return [];
+  const origin={x:Number(destination.x),y:Number(destination.y)};
+  if(!Number.isInteger(origin.x)||!Number.isInteger(origin.y))return [];
+  const candidates=[];
+  for(let dx=-1;dx<=1;dx++)for(let dy=-1;dy<=1;dy++){
+    if(dx===0&&dy===0)continue;
+    const x=origin.x+dx,y=origin.y+dy;
+    if(x<0||y<0||x>=Math.max(1,Math.floor(Number(combat.map?.width)||8))||y>=Math.max(1,Math.floor(Number(combat.map?.height)||6)))continue;
+    if(sr29TeleportCellOccupied(x,y,String(player?.id||'solo'),passenger.id))continue;
+    candidates.push({to:{x,y},travelFeet:5});
+  }
+  const current=passenger.companion.pos||passenger.companion.position;
+  candidates.sort((a,b)=>{
+    const da=Math.max(Math.abs(a.to.x-Number(current.x)),Math.abs(a.to.y-Number(current.y)));
+    const db=Math.max(Math.abs(b.to.x-Number(current.x)),Math.abs(b.to.y-Number(current.y)));
+    return da-db||a.to.y-b.to.y||a.to.x-b.to.x;
+  });
+  return candidates;
+}
+function sr29ApplyTeleportPassenger(passenger,plan){
+  const companion=passenger?.companion||passenger;
+  if(!companion||!plan?.to)return false;
+  const destination={x:Number(plan.to.x),y:Number(plan.to.y)};
+  if(!Number.isInteger(destination.x)||!Number.isInteger(destination.y))return false;
+  let moved=false;
+  if(companion.pos&&typeof companion.pos==='object'){companion.pos={...destination};moved=true;}
+  if(companion.position&&typeof companion.position==='object'){companion.position={...destination};moved=true;}
+  return moved;
 }
 function sr29PlayerTeleportCandidates(player,feet){
   const combat=state?.combat,amount=Number(feet),id=String(player?.id||'solo');
@@ -895,35 +998,7 @@ function sr29PlayerTeleportCandidates(player,feet){
   if(!origin||!Number.isFinite(Number(origin.x))||!Number.isFinite(Number(origin.y)))return [];
   const width=Math.max(1,Math.floor(Number(combat.map?.width)||8)),height=Math.max(1,Math.floor(Number(combat.map?.height)||6));
   const enemies=(combat.enemies||[]).filter(enemy=>enemy&&enemy.hp>0);
-  const occupied=(x,y)=>{
-    if(Array.isArray(combat.map?.terrain)){
-      const cell=combat.map.terrain.find(item=>Number(item.x)===x&&Number(item.y)===y)||null;
-      if(cell&&(cell.blocked===true||cell.walkable===false||/^(?:wall|void|blocked)$/i.test(String(cell.kind||cell.type||''))))return true;
-      if(typeof sr11Blocked==='function'&&sr11Blocked(x,y))return true;
-    }
-    if(enemies.some(enemy=>{const p=enemy.pos||enemy.position;return p&&Number(p.x)===x&&Number(p.y)===y;}))return true;
-    if(combat.mp){
-      for(const [otherId,p] of Object.entries(combat.mp.heroPositions||{})){
-        if(otherId!==id&&p&&Number(p.x)===x&&Number(p.y)===y)return true;
-      }
-    }
-    const friendlyCollections=[combat.allies,combat.companions,combat.summons,combat.npcs,state?.campaign?.companions];
-    for(const collection of friendlyCollections){
-      const entries=Array.isArray(collection)?collection:(collection&&typeof collection==='object'?Object.values(collection):[]);
-      if(entries.some(entry=>{
-        if(!entry||entry.dead===true||entry.isDead===true||Number(entry.hp)===0||Number(entry.character?.hp)===0||String(entry.id||entry.playerId||'')===id)return false;
-        const p=entry.pos||entry.position||entry;
-        return p&&Number(p.x)===x&&Number(p.y)===y;
-      }))return true;
-    }
-    if(combat.mp){
-      for(const collection of [combat.mp.companionPositions,combat.mp.allyPositions]){
-        const positions=collection&&typeof collection==='object'?Object.values(collection):[];
-        if(positions.some(p=>p&&Number(p.x)===x&&Number(p.y)===y))return true;
-      }
-    }
-    return false;
-  };
+  const occupied=(x,y)=>sr29TeleportCellOccupied(x,y,id);
   const candidates=[];
   for(let x=0;x<width;x++)for(let y=0;y<height;y++){
     const to={x,y},travel=typeof sr12Distance==='function'?sr12Distance(origin,to):Math.max(Math.abs(x-origin.x),Math.abs(y-origin.y))*5;
@@ -970,9 +1045,18 @@ function sr29TeleportDestinationPanel(){
   if(String(pending.playerId)!==localId)return '';
   const player=sr29TeleportPlayerById(pending.playerId);
   if(!player)return '';
-  const candidates=sr29PlayerTeleportCandidates(player,pending.range);
-  const buttons=candidates.map(item=>'<button class="btn small" data-action="sr29-teleport-destination" data-x="'+item.to.x+'" data-y="'+item.to.y+'">'+item.to.x+', '+item.to.y+' · '+item.travelFeet+' ft</button>').join('');
-  return '<section class="card" id="sr29-teleport-destination-picker"><div class="eyebrow">V29 · Teleport</div><h3>Choose a destination for '+sr29Html(pending.spellName)+'</h3><p class="smalltext muted">Choose a visible, unoccupied square within '+Number(pending.range)+' feet. No Action, Bonus Action, or spell slot is spent until a valid destination is confirmed.</p><div class="item-actions">'+(buttons||'<span class="muted">No legal destinations remain.</span>')+'</div><div class="item-actions"><button class="btn small" data-action="sr29-teleport-cancel">Cancel teleport</button></div></section>';
+  const passengers=sr29TeleportPassengers(player,pending.spellName);
+  const selectedId=String(pending.travelPassengerId||'');
+  const selected=passengers.find(item=>item.id===selectedId)||null;
+  const passengerButtons=passengers.map(item=>'<button class="btn small'+(item.id===selectedId?' primary':'')+'" data-action="sr29-teleport-passenger" data-passenger-id="'+sr29TeleportAttribute(item.id)+'">Bring '+sr29Html(item.name)+(item.id===selectedId?' · selected':'')+'</button>').join('');
+  const passengerPanel=sr29TeleportSupportsPassenger(pending.spellName,SRD52_SPELLS?.[pending.spellName])&&!state.combat?.mp
+    ?'<div class="item-actions"><span class="smalltext muted">Optional traveler — choose one willing companion within 5 feet. Remote player characters are not eligible for this local companion option.</span>'+(passengerButtons||'<span class="smalltext muted">No living campaign companion is within 5 feet.</span>')+(selected?'<button class="btn small" data-action="sr29-teleport-passenger" data-passenger-id="">Travel alone instead</button>':'')+'</div>'
+    :'';
+  const invalidSelection=!!selectedId&&!selected;
+  const eligible=invalidSelection?[]:(selected?sr29PlayerTeleportCandidates(player,pending.range).filter(item=>sr29TeleportPassengerLandingCandidates(player,item.to,selected.id).length>0):sr29PlayerTeleportCandidates(player,pending.range));
+  const buttons=eligible.map(item=>'<button class="btn small" data-action="sr29-teleport-destination" data-x="'+item.to.x+'" data-y="'+item.to.y+'">'+item.to.x+', '+item.to.y+' · '+item.travelFeet+' ft'+(selected?' · companion has an adjacent space':'')+'</button>').join('');
+  const noSpace=invalidSelection?'The selected companion is no longer eligible. Choose another companion or travel alone.':selected?'No destination has a free adjacent space for both travelers.':'No legal destinations remain.';
+  return '<section class="card" id="sr29-teleport-destination-picker"><div class="eyebrow">V29 · Teleport</div><h3>Choose a destination for '+sr29Html(pending.spellName)+'</h3><p class="smalltext muted">Choose a visible, unoccupied square within '+Number(pending.range)+' feet. No Action, Bonus Action, or spell slot is spent until a valid destination is confirmed.</p>'+passengerPanel+'<div class="item-actions">'+(buttons||'<span class="muted">'+noSpace+'</span>')+'</div><div class="item-actions"><button class="btn small" data-action="sr29-teleport-cancel">Cancel teleport</button></div></section>';
 }
 function sr29RenderTeleportPrompt(){
   const pending=sr29TeleportState()?.pendingTeleport;
@@ -990,16 +1074,32 @@ function sr29QueueTeleportDestination(player,spellName,args,range){
   if(!candidates.length)return false;
   const castArgs=Array.isArray(args)?args:[];
   const castMode=castArgs[4]&&typeof castArgs[4]==='object'?{...castArgs[4]}:{};
+  const travelPassengerId=String(castMode.travelPassengerId||'');
+  if(travelPassengerId&&!sr29TeleportPassengers(player,spellName).some(item=>item.id===travelPassengerId))return false;
   store.pendingTeleport={
     id:'teleport-'+Date.now()+'-'+String(player?.id||'solo'),
     playerId:String(player?.id||'solo'),playerName:String(player?.name||player?.character?.name||'Hero'),
-    spellName:String(spellName),allyId:castArgs[2]??null,fromMP:!!castArgs[3],castMode,range:Number(range)
+    spellName:String(spellName),allyId:castArgs[2]??null,fromMP:!!castArgs[3],castMode,range:Number(range),travelPassengerId
   };
   if(state?.combat)state.view='combat';
   if(typeof save==='function')save();
   if(typeof sr4Broadcast==='function')sr4Broadcast();
   toast('Choose a legal destination to complete '+String(spellName)+'. No resources have been spent yet.');
   sr29RenderTeleportPrompt();
+  return true;
+}
+function sr29SelectTeleportPassenger(player,passengerId){
+  const store=sr29TeleportState(),pending=store?.pendingTeleport;
+  if(!pending||!player||String(player.id||'')!==String(pending.playerId))return false;
+  const id=String(passengerId||'');
+  if(id&&!sr29TeleportPassengers(player,pending.spellName).some(item=>item.id===id))return false;
+  pending.travelPassengerId=id;
+  pending.castMode=pending.castMode&&typeof pending.castMode==='object'?pending.castMode:{};
+  if(id)pending.castMode.travelPassengerId=id;else delete pending.castMode.travelPassengerId;
+  SR29_TELEPORT_PROMPT_ID='';
+  if(typeof closeModal==='function')closeModal();
+  if(typeof save==='function')save();
+  if(typeof render==='function')render();
   return true;
 }
 function sr29ResolvePendingTeleport(player,x,y){
@@ -1010,7 +1110,7 @@ function sr29ResolvePendingTeleport(player,x,y){
   if(!plan){toast('That teleport destination is no longer legal. Choose another visible, unoccupied square within range.');return false;}
   store.pendingTeleport=null;SR29_TELEPORT_PROMPT_ID='';
   if(typeof closeModal==='function')closeModal();
-  const castMode={...(pending.castMode||{}),destination:{x:plan.to.x,y:plan.to.y}};
+  const castMode={...(pending.castMode||{}),destination:{x:plan.to.x,y:plan.to.y},...(pending.travelPassengerId?{travelPassengerId:String(pending.travelPassengerId)}:{})};
   const result=sr14CastSpellComplete(player,pending.spellName,pending.allyId,pending.fromMP,castMode);
   if(!result)toast('The spell could not be completed; no teleport destination was committed.');
   if(typeof save==='function')save();
@@ -1109,7 +1209,14 @@ if(typeof sr14CastSpellComplete==='function'){
     const origin=combat?.mp&&typeof sr12PlayerPos==='function'?sr12PlayerPos(player.id):combat?.heroPos;
     const hadCharacterPosition=!!caster&&Object.prototype.hasOwnProperty.call(caster,'position');
     const previousCharacterPosition=hadCharacterPosition&&caster.position&&typeof caster.position==='object'?{...caster.position}:caster?.position;
-    let teleportPlan=null;
+    let teleportPlan=null,teleportPassengerPlan=null;
+    const requestedPassengerId=String(castMode.travelPassengerId||'');
+    if(requestedPassengerId&&!sr29TeleportSupportsPassenger(spellName,spell)){
+      toast('This spell does not support a companion traveling with you.');return false;
+    }
+    if(requestedPassengerId&&combat?.mp){
+      toast('Companion travel is not enabled for remote multiplayer encounters until traveler-consent routing is available.');return false;
+    }
     if(effect?.kind==='teleport'&&!combat){
       toast('Non-combat travel teleport is not implemented yet.');return false;
     }
@@ -1123,6 +1230,12 @@ if(typeof sr14CastSpellComplete==='function'){
       }
       teleportPlan=sr29PlayerTeleportPlan(player,teleportRange,requestedDestination);
       if(!teleportPlan){toast('That destination is not visible, is occupied or blocked, or is outside this teleport’s range.');return false;}
+      if(requestedPassengerId){
+        const passenger=sr29TeleportPassengers(player,spellName).find(item=>item.id===requestedPassengerId);
+        const landing=passenger?sr29TeleportPassengerLandingCandidates(player,teleportPlan.to,requestedPassengerId)[0]:null;
+        if(!passenger||!landing){toast('That companion is no longer willing, within 5 feet, or able to arrive beside the chosen destination. No resources were spent.');return false;}
+        teleportPassengerPlan={passenger,landing};
+      }
     }
     let targets=[];
     if((displacement||repeatSave)&&combat&&effect&&['saveDamage','control','debuff','attack'].includes(effect.kind)){
@@ -1175,6 +1288,13 @@ if(typeof sr14CastSpellComplete==='function'){
       sr29ApplyPlayerTeleport(player,teleportPlan);
       log(`${player.name} teleports to an unoccupied space ${teleportPlan.travelFeet} feet away.`,'rolllog');
     }
+    if(result&&teleportPassengerPlan){
+      if(sr29ApplyTeleportPassenger(teleportPassengerPlan.passenger,teleportPassengerPlan.landing)){
+        log(`${teleportPassengerPlan.passenger.name} arrives in an unoccupied space beside ${player.name}.`,'rolllog');
+        if(typeof save==='function')save();
+        if(typeof render==='function')render();
+      }
+    }
     if(result&&(displacement||repeatSave)&&targets.length){
       const entries=(state?.log||[]).slice(beforeLog);
       for(const victim of targets){
@@ -1197,7 +1317,7 @@ if(typeof sr14CastSpellComplete==='function'){
 }
 if(typeof document!=='undefined'&&typeof document.addEventListener==='function'){
   document.addEventListener('click',function(event){
-    const button=event.target?.closest?.('button[data-action="sr29-teleport-destination"],button[data-action="sr29-teleport-cancel"]');
+    const button=event.target?.closest?.('button[data-action="sr29-teleport-destination"],button[data-action="sr29-teleport-cancel"],button[data-action="sr29-teleport-passenger"]');
     if(!button)return;
     event.preventDefault();event.stopImmediatePropagation();
     const pending=sr29TeleportState()?.pendingTeleport,player=sr29TeleportPlayerById(pending?.playerId);
@@ -1205,6 +1325,10 @@ if(typeof document!=='undefined'&&typeof document.addEventListener==='function')
     if(button.dataset.action==='sr29-teleport-cancel'){
       if(SR4?.role==='guest')sr4Send({type:'COMBAT',action:'teleport-cancel'});
       else sr29CancelPendingTeleport(player);
+      return;
+    }
+    if(button.dataset.action==='sr29-teleport-passenger'){
+      sr29SelectTeleportPassenger(player,button.dataset.passengerId||'');
       return;
     }
     const x=Number(button.dataset.x),y=Number(button.dataset.y);
@@ -1563,5 +1687,5 @@ if(typeof sr14RunFeature==='function'&&!sr14RunFeature.__sr29StepOfWindExhaustio
   sr14RunFeature=sr29FinalRunFeature;
 }
 if(globalThis.__SR29_TEST){
-  globalThis.__SR29_TEST.gameplay={version:SR29_GRAPPLE_GAMEPLAY_VERSION,actionEconomyGate:sr29ActionEconomyGate,finalizeCastResources:sr29FinalizeCastResources,runFeature:typeof sr14RunFeature==='function'?sr14RunFeature:null,classPower:typeof sr12ClassPower==='function'?sr12ClassPower:null,cunningAction:typeof sr137CunningAction==='function'?sr137CunningAction:null,heroAction:typeof sr12HeroAction==='function'?sr12HeroAction:null,heroAttack:typeof sr12HeroAttack==='function'?sr12HeroAttack:null,castSpell:typeof sr14CastSpellComplete==='function'?sr14CastSpellComplete:null,freeHands:sr29SoloFreeHands,activeGrapples:sr29SoloActiveGrapples,soloShove:sr29SoloShove,parseForcedDisplacement:sr29ParseForcedDisplacement,spellDisplacementSpec:sr29SpellDisplacementSpec,parseRepeatSave:sr29ParseRepeatSave,repeatSaveSpecForSpell:sr29RepeatSaveSpecForSpell,spellEffectComplete:typeof sr14SpellEffectComplete==='function'?sr14SpellEffectComplete:null,attachRepeatSave:sr29AttachRepeatSave,spellTargetFailedSave:sr29SpellTargetFailedSave,playerSpellDisplace:sr29ApplyPlayerSpellDisplacement,playerTeleportRange:sr29PlayerTeleportRange,playerTeleportCandidates:sr29PlayerTeleportCandidates,playerTeleportPlan:sr29PlayerTeleportPlan,pendingTeleport:()=>sr29TeleportState()?.pendingTeleport||null,teleportDestinationPanel:sr29TeleportDestinationPanel,resolvePendingTeleport:sr29ResolvePendingTeleport,cancelPendingTeleport:sr29CancelPendingTeleport,handleCombat:typeof sr12HandleCombat==='function'?sr12HandleCombat:null,withRenderSuppressed:fn=>{const prior=render;render=()=>{};try{return fn();}finally{render=prior;}},castSlotSnapshot:(caster,level)=>{const slot=sr14GetCastSlot(caster,level),slotLevel=Number(slot?.level??slot),kind=String(slot?.kind||'regular'),map=kind==='pact'?caster?.pactSlotsByLevel:caster?.spellSlotsByLevel;return {slot,slotLevel,kind,count:Number(map?.[slotLevel])||0,scalar:Number(caster?.spellSlots)||0};},lastCastCommitTrace:()=>SR29_LAST_CAST_COMMIT_TRACE,applyPlayerTeleport:sr29ApplyPlayerTeleport,setSpellData:(name,spell)=>{if(typeof SRD52_SPELLS==='object')SRD52_SPELLS[name]=spell;},setLegacySpellData:(name,spell)=>{if(typeof SPELLS==='object')SPELLS[name]=spell;if(typeof SR9_SPELLS==='object')SR9_SPELLS[name]=spell;if(typeof SRD52_SPELLS==='object')delete SRD52_SPELLS[name];},castLegacySpell:(player,name,allyId=null)=>sr12CastSpell(player,name,allyId),gridMove:typeof sr9Move==='function'?sr9Move:null,moveHero:typeof sr12MoveHero==='function'?sr12MoveHero:null,enemyMove:typeof sr10EnemyMove==='function'?sr10EnemyMove:null,enemyStep:typeof sr12EnemyStep==='function'?sr12EnemyStep:null,resetHeroTurn:typeof sr10ResetHeroTurn==='function'?sr10ResetHeroTurn:null,beginHeroTurn:typeof sr12BeginHeroTurn==='function'?sr12BeginHeroTurn:null,cunningAction:typeof sr137CunningAction==='function'?sr137CunningAction:null,runFeature:typeof sr14RunFeature==='function'?sr14RunFeature:null,setConnection:(id,connection)=>{if(typeof SR4!=='undefined'&&SR4.conns instanceof Map)SR4.conns.set(String(id),connection);},gridEnemyPhase:typeof sr9EnemyPhase==='function'?sr9EnemyPhase:null,spellDiagnostics:(c,name)=>{const sp=SRD52_SPELLS?.[name],klass=sp?sr14CasterClass(c,sp):null;return {exists:!!sp,known:sr14SpellKnown(c,name),classCanCast:!!sp&&sr14ClassCanCast(c,sp),prepared:!!sp&&sr14SpellPrepared(c,name),effect:sp?sr14SpellEffectComplete(name,sp):null,klass,maxLevel:sp?sr14MaxSpellLevel(c,klass):0,slot:sp?sr14GetCastSlot(c,sp.level):null,actionGate:sr29ActionEconomyGate(c,'bonus-action',true)};},applyMastery:typeof sr7ApplyMastery==='function'?sr7ApplyMastery:null,weaponMasteryFor:sr29WeaponMasteryFor,canPushTarget:sr29CanPushTarget,applyMasteryPush:sr29ApplyMasteryPush,repeatSaveAfterDamage:sr29RepeatSaveAfterDamage,damagePlayer:typeof damagePlayer==='function'?damagePlayer:null,damageHero:typeof sr12DamageHero==='function'?sr12DamageHero:null,damageEnemy:typeof sr12ApplyDamage==='function'?sr12ApplyDamage:null,advanceIndex:typeof sr12AdvanceIndex==='function'?sr12AdvanceIndex:null,endRound:typeof sr12EndRound==='function'?sr12EndRound:null,beginHeroTurn:typeof sr12BeginHeroTurn==='function'?sr12BeginHeroTurn:null,beginEnemyTurn:sr29BeginEnemyTurn,enemyTurn:typeof sr12EnemyTurn==='function'?sr12EnemyTurn:null,chooseTargetSave:sr29SoloChooseTargetSaveAbility,multiplayerStartGrapple:sr29MpStartGrapple,multiplayerResolveGrappleSave:sr29MpResolveGrappleSave,multiplayerPruneGrappleChallenges:sr29MpPruneGrappleChallenges,multiplayerGrappleMovePlan:sr29MpGrappleMovePlan,multiplayerVoluntaryMovementEligibility:sr29MpVoluntaryMovementEligibility,multiplayerEscapeGrapple:sr29MpEscapeGrapple,reconcileAbstractGrapples:sr29ReconcileAbstractGrapples,appendageCapacity:sr29CreatureGrappleAppendageCapacity,nextAppendageSlot:sr29NextMonsterAppendageSlot};
+  globalThis.__SR29_TEST.gameplay={version:SR29_GRAPPLE_GAMEPLAY_VERSION,actionEconomyGate:sr29ActionEconomyGate,finalizeCastResources:sr29FinalizeCastResources,runFeature:typeof sr14RunFeature==='function'?sr14RunFeature:null,classPower:typeof sr12ClassPower==='function'?sr12ClassPower:null,cunningAction:typeof sr137CunningAction==='function'?sr137CunningAction:null,heroAction:typeof sr12HeroAction==='function'?sr12HeroAction:null,heroAttack:typeof sr12HeroAttack==='function'?sr12HeroAttack:null,castSpell:typeof sr14CastSpellComplete==='function'?sr14CastSpellComplete:null,freeHands:sr29SoloFreeHands,activeGrapples:sr29SoloActiveGrapples,soloShove:sr29SoloShove,parseForcedDisplacement:sr29ParseForcedDisplacement,spellDisplacementSpec:sr29SpellDisplacementSpec,parseRepeatSave:sr29ParseRepeatSave,repeatSaveSpecForSpell:sr29RepeatSaveSpecForSpell,spellEffectComplete:typeof sr14SpellEffectComplete==='function'?sr14SpellEffectComplete:null,attachRepeatSave:sr29AttachRepeatSave,spellTargetFailedSave:sr29SpellTargetFailedSave,playerSpellDisplace:sr29ApplyPlayerSpellDisplacement,playerTeleportRange:sr29PlayerTeleportRange,playerTeleportCandidates:sr29PlayerTeleportCandidates,playerTeleportPlan:sr29PlayerTeleportPlan,teleportPassengers:sr29TeleportPassengers,teleportPassengerLandingCandidates:sr29TeleportPassengerLandingCandidates,selectTeleportPassenger:sr29SelectTeleportPassenger,applyTeleportPassenger:sr29ApplyTeleportPassenger,pendingTeleport:()=>sr29TeleportState()?.pendingTeleport||null,teleportDestinationPanel:sr29TeleportDestinationPanel,resolvePendingTeleport:sr29ResolvePendingTeleport,cancelPendingTeleport:sr29CancelPendingTeleport,handleCombat:typeof sr12HandleCombat==='function'?sr12HandleCombat:null,withRenderSuppressed:fn=>{const prior=render;render=()=>{};try{return fn();}finally{render=prior;}},castSlotSnapshot:(caster,level)=>{const slot=sr14GetCastSlot(caster,level),slotLevel=Number(slot?.level??slot),kind=String(slot?.kind||'regular'),map=kind==='pact'?caster?.pactSlotsByLevel:caster?.spellSlotsByLevel;return {slot,slotLevel,kind,count:Number(map?.[slotLevel])||0,scalar:Number(caster?.spellSlots)||0};},lastCastCommitTrace:()=>SR29_LAST_CAST_COMMIT_TRACE,applyPlayerTeleport:sr29ApplyPlayerTeleport,setSpellData:(name,spell)=>{if(typeof SRD52_SPELLS==='object')SRD52_SPELLS[name]=spell;},setLegacySpellData:(name,spell)=>{if(typeof SPELLS==='object')SPELLS[name]=spell;if(typeof SR9_SPELLS==='object')SR9_SPELLS[name]=spell;if(typeof SRD52_SPELLS==='object')delete SRD52_SPELLS[name];},castLegacySpell:(player,name,allyId=null)=>sr12CastSpell(player,name,allyId),gridMove:typeof sr9Move==='function'?sr9Move:null,moveHero:typeof sr12MoveHero==='function'?sr12MoveHero:null,enemyMove:typeof sr10EnemyMove==='function'?sr10EnemyMove:null,enemyStep:typeof sr12EnemyStep==='function'?sr12EnemyStep:null,resetHeroTurn:typeof sr10ResetHeroTurn==='function'?sr10ResetHeroTurn:null,beginHeroTurn:typeof sr12BeginHeroTurn==='function'?sr12BeginHeroTurn:null,cunningAction:typeof sr137CunningAction==='function'?sr137CunningAction:null,runFeature:typeof sr14RunFeature==='function'?sr14RunFeature:null,setConnection:(id,connection)=>{if(typeof SR4!=='undefined'&&SR4.conns instanceof Map)SR4.conns.set(String(id),connection);},gridEnemyPhase:typeof sr9EnemyPhase==='function'?sr9EnemyPhase:null,spellDiagnostics:(c,name)=>{const sp=SRD52_SPELLS?.[name],klass=sp?sr14CasterClass(c,sp):null;return {exists:!!sp,known:sr14SpellKnown(c,name),classCanCast:!!sp&&sr14ClassCanCast(c,sp),prepared:!!sp&&sr14SpellPrepared(c,name),effect:sp?sr14SpellEffectComplete(name,sp):null,klass,maxLevel:sp?sr14MaxSpellLevel(c,klass):0,slot:sp?sr14GetCastSlot(c,sp.level):null,actionGate:sr29ActionEconomyGate(c,'bonus-action',true)};},applyMastery:typeof sr7ApplyMastery==='function'?sr7ApplyMastery:null,weaponMasteryFor:sr29WeaponMasteryFor,canPushTarget:sr29CanPushTarget,applyMasteryPush:sr29ApplyMasteryPush,repeatSaveAfterDamage:sr29RepeatSaveAfterDamage,damagePlayer:typeof damagePlayer==='function'?damagePlayer:null,damageHero:typeof sr12DamageHero==='function'?sr12DamageHero:null,damageEnemy:typeof sr12ApplyDamage==='function'?sr12ApplyDamage:null,advanceIndex:typeof sr12AdvanceIndex==='function'?sr12AdvanceIndex:null,endRound:typeof sr12EndRound==='function'?sr12EndRound:null,beginHeroTurn:typeof sr12BeginHeroTurn==='function'?sr12BeginHeroTurn:null,beginEnemyTurn:sr29BeginEnemyTurn,enemyTurn:typeof sr12EnemyTurn==='function'?sr12EnemyTurn:null,chooseTargetSave:sr29SoloChooseTargetSaveAbility,multiplayerStartGrapple:sr29MpStartGrapple,multiplayerResolveGrappleSave:sr29MpResolveGrappleSave,multiplayerPruneGrappleChallenges:sr29MpPruneGrappleChallenges,multiplayerGrappleMovePlan:sr29MpGrappleMovePlan,multiplayerVoluntaryMovementEligibility:sr29MpVoluntaryMovementEligibility,multiplayerEscapeGrapple:sr29MpEscapeGrapple,reconcileAbstractGrapples:sr29ReconcileAbstractGrapples,appendageCapacity:sr29CreatureGrappleAppendageCapacity,nextAppendageSlot:sr29NextMonsterAppendageSlot};
 }
