@@ -909,7 +909,7 @@ function sr29TeleportArrivalState(x,y,playerId,ignoreCompanionId=''){
   const kind=String(cell?.kind||cell?.type||'').toLowerCase();
   if(kind==='void'||cell?.exists===false||cell?.outOfBounds===true)return result;
   result.valid=true;
-  if(typeof sr11Blocked==='function'&&sr11Blocked(x,y))result.objects.push({id:'grid-blocker-'+x+'-'+y,name:'Solid map obstacle',kind:'solid-grid-obstacle'});
+  if(combat.map&&typeof sr11Blocked==='function'&&sr11Blocked(x,y))result.objects.push({id:'grid-blocker-'+x+'-'+y,name:'Solid map obstacle',kind:'solid-grid-obstacle'});
   const solidKinds=new Set(['wall','blocking','obstacle','pillar','blocked']);
   if(cell&&(cell.blocked===true||cell.walkable===false||solidKinds.has(kind)||cell.completelyFilled===true||cell.fullyOccupied===true||cell.blocksSpace===true))
     result.objects.push({id:String(cell.id||''),name:String(cell.name||kind||'solid terrain'),kind:kind||'solid-terrain'});
