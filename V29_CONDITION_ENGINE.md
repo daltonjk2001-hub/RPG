@@ -445,7 +445,7 @@ Still incomplete: Reincarnate's complete species-specific trait automation and p
 
 ## V29.74 — Dimension Door companion transport in tactical solo combat
 
-- The teleport range resolver now reads a spell's explicit structured Range field, so Dimension Door uses its declared 500-foot range rather than trying to infer range from prose examples.
+- The teleport range resolver now reads a spell's explicit structured Range field, so Dimension Door uses its declared 500-foot range rather than trying to infer range from prose examples. Its destination validator does not reuse Misty Step's line-of-sight requirement, allowing a legal place the caster can visualize or describe.
 - Dimension Door's optional traveler picker lists living campaign companions with a mapped position within 5 feet of the caster. The player explicitly selects one willing companion or chooses to travel alone.
 - The selected companion must still be eligible and within 5 feet when the cast is confirmed. The destination list is filtered to squares with an additional unoccupied adjacent landing square for the companion.
 - Caster and companion positions are committed only after the canonical spell resolver succeeds. The Action and one spell slot are spent once; invalid, stale, distant, or blocked passenger landing choices fail before resource expenditure.
