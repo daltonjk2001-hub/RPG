@@ -181,6 +181,9 @@ try {
   assert('Sneaking in a clearly empty, unobserved area does not create a pointless Stealth check', T.plan('I sneak across the empty courtyard in daylight; no one is nearby.').noRoll === true);
   assert('Walking up an ordinary staircase does not create a pointless Athletics check', T.plan('I climb the stone staircase to the upper hall.').noRoll === true);
   assert('Crossing a shallow stream on stable stepping stones is routine', T.plan('I cross the shallow stream on stable stepping stones.').noRoll === true);
+  assert('Crossing a sturdy ordinary bridge does not force an Athletics check', T.plan('I cross the sturdy stone bridge on a clear day.').noRoll === true);
+  assert('A damaged bridge remains a meaningful traversal hazard', T.plan('I cross the damaged bridge over the deep ravine.').requiresCheck === true);
+
   assert('A guarded stealth route still requires a check', T.plan('I sneak past the armed sentries while they watch the only doorway.').requiresCheck === true);
   assert('A difficult exposed climb still requires a check', T.plan('I climb the sheer cliff during a storm.').requiresCheck === true);
   assert('Swimming through deep, fast-flowing water still requires a check', T.plan('I swim across the deep, fast-flowing river.').requiresCheck === true);

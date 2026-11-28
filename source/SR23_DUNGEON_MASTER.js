@@ -110,7 +110,7 @@ function sr23HasMeaningfulRisk(action, mode) {
   const observerPresent = /\b(?:guards?|sentinels?|sentries|patrols?|watchers?|lookouts?|archers?|witnesses|enemies|hostiles?|bandits?|monsters?|creatures?|crowd|people|someone|anyone|on guard|keeping watch|watch(?:ing|es)?)\b/.test(text);
   const stealthAttempt = /\b(?:sneak\w*|hide\w*|move unseen|stay unseen|remain unseen|avoid being seen|avoid detection|stay hidden)\b/.test(text);
   const physicalTraversal = /\b(?:climb\w*|leap\w*|jump\w*|swim\w*|cross\w*)\b/.test(text);
-  const traversalHazard = /\b(?:steep|sheer|vertical|slippery|slick|icy|frozen|crumbling|loose|raging|swift|deep|fast[- ]flowing|rough|unstable|dangerous|collapsing|chasm|gap|pit|crevasse|cliff|wall|mountain|rock face|tree|roof|ledge|ocean|sea|lake|river|current|undertow|rapids|bridge|narrow)\b/.test(text);
+  const traversalHazard = /\b(?:steep|sheer|vertical|slippery|slick|icy|frozen|crumbling|loose|raging|swift|deep|fast[- ]flowing|rough|unstable|dangerous|collapsing|chasm|gap|pit|crevasse|cliff|wall|mountain|rock face|tree|roof|ledge|ocean|sea|lake|river|current|undertow|rapids|narrow|rotting bridge|damaged bridge|sagging bridge|broken bridge|rope bridge)\b/.test(text);
   const contextualRisk = (stealthAttempt && observerPresent) ||
     (physicalTraversal && (traversalHazard || observerPresent));
   if (mode === 'travel') return explicit || contextualRisk;

@@ -192,3 +192,5 @@ Automated tests cannot validate whether narration is compelling or whether DC ch
 - These hazards use the standard hard DC band (20) unless stronger explicit language already places the task in another DC band.
 - This closes a gap where the Director correctly requested Athletics but defaulted to DC 15 for descriptions such as a wide chasm or fast-flowing river.
 - Regression tests cover each hazard family and retain the typical DC ladder.
+
+- A normal bridge is no longer treated as hazardous solely because the action says "bridge"; a damaged, sagging, broken, or rope bridge remains a contextual obstacle, as do explicitly unstable/collapsing crossings.
