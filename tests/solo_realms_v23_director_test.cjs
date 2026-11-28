@@ -109,6 +109,12 @@ try {
   const riskyFallback = T.plan('I sneak past the armed sentries while they watch the only doorway.');
   const modelWaiver = T.validateModelPlan({ mode: 'exploration', requiresCheck: false, skill: null, dc: null, reason: 'This should be easy.' }, 'I sneak past the armed sentries while they watch the only doorway.', riskyFallback);
   assert('A connected model cannot waive a check when the local rules identify meaningful risk', modelWaiver.source !== 'connected-model' && modelWaiver.requiresCheck === true && modelWaiver.skill === riskyFallback.skill);
+  const modelDCTooEasy = T.validateModelPlan({ mode: 'exploration', requiresCheck: true, skill: riskyFallback.skill, dc: Math.max(5, riskyFallback.dc - 10), reason: 'I will call this trivial.' }, 'I sneak past the armed sentries while they watch the only doorway.', riskyFallback);
+  assert('A connected model cannot collapse a locally hard check by more than one DC band', modelDCTooEasy.source !== 'connected-model' && modelDCTooEasy.dc === riskyFallback.dc);
+  const modelDCTooHard = T.validateModelPlan({ mode: 'exploration', requiresCheck: true, skill: riskyFallback.skill, dc: Math.min(30, riskyFallback.dc + 10), reason: 'I will make this nearly impossible.' }, 'I sneak past the armed sentries while they watch the only doorway.', riskyFallback);
+  assert('A connected model cannot inflate a locally calibrated check by more than one DC band', modelDCTooHard.source !== 'connected-model' && modelDCTooHard.dc === riskyFallback.dc);
+  const modelDCOneBand = T.validateModelPlan({ mode: 'exploration', requiresCheck: true, skill: riskyFallback.skill, dc: Math.min(30, riskyFallback.dc + 5), reason: 'The sentries have a clear line of sight and the only exit is watched.' }, 'I sneak past the armed sentries while they watch the only doorway.', riskyFallback);
+  assert('A connected model may still refine a DC by one standard band when it explains the fiction', modelDCOneBand.source === 'connected-model' && modelDCOneBand.dc === Math.min(30, riskyFallback.dc + 5));
   const impossiblePlan = T.plan('I jump to the moon with no magic or equipment.');
   assert('Clearly impossible physical feats are identified before any ability check is rolled', impossiblePlan.impossible === true && impossiblePlan.requiresCheck === false && /beyond ordinary physical reach/.test(impossiblePlan.reason));
   assert('An explicitly stated teleportation spell bypasses only the ordinary-physics impossibility guard', T.impossibleReason('I jump to the moon using a teleportation spell.') === '');

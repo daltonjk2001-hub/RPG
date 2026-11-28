@@ -125,3 +125,12 @@ Automated tests cannot validate whether narration is compelling or whether DC ch
 - Exploration and survival failures no longer imply a clue or gathered resource was gained. The investigation remains open, and failed gathering/foraging does not add supplies.
 - Generic campaign failures explicitly describe the saved unresolved complication rather than suggesting an unspecified fabricated event.
 - Added regression coverage proving a failed Persuasion check changes the named NPC's relationship, persists its complication record, and avoids narrating nonexistent time loss.
+
+
+## V23.5 — Connected DC calibration guard
+
+- Connected Director rulings may refine a locally identified check by one step on the standard DC ladder (5 points).
+- A model response that shifts the DC by more than one band falls back to the deterministic estimate. This prevents a connected provider from trivializing a clearly risky action or escalating it several bands based only on an unbounded model choice.
+- Explicit manual DC overrides remain available through the advanced controls and are not affected by this connected-model validation.
+- A model may still choose a different skill from the allow-list and justify a one-band DC refinement; this is a guardrail, not a replacement for human playtesting.
+- Added regressions for excessive DC reduction, excessive inflation, and a permitted one-band adjustment.

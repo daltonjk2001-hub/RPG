@@ -330,3 +330,10 @@ This dashboard maps the D&D reference PDF's Parts I–III and Appendices A–B t
 - **Exploration/survival:** text distinguishes a missing lead or uncollected resource from a successful result while preserving the unresolved complication record.
 - **Tactical:** failure no longer implies a specific enemy reaction; it reports the persisted contested result.
 - **Regression:** failed named-NPC Persuasion checks verify relationship change, saved complication data, and no fictional time advance.
+
+
+## V23.5 — Connected DC calibration guard
+
+- **Added:** connected rulings can differ from the deterministic DC estimate by at most one standard DC band when the local Director already requires a check.
+- **Rejected:** excessive downgrades and inflations fall back to the local plan.
+- **Preserved:** one-band contextual refinement and explicit manual DC overrides.

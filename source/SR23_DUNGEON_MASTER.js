@@ -234,6 +234,10 @@ function sr23ValidateModelPlan(candidate, action, fallback = sr23PlanAction(acti
   const skill = skills.find(item => String(item).toLowerCase() === String(candidate.skill || '').toLowerCase());
   const dc = Number(candidate.dc);
   if (!skill || !dcScale.includes(dc)) return fallback;
+  // Let the model refine a local DC by at most one standard rung. A connected
+  // response cannot turn a clearly risky action into a trivial check or inflate
+  // the difficulty far beyond the deterministic estimate.
+  if (fallback.requiresCheck && Math.abs(dc - Number(fallback.dc)) > 5) return fallback;
   return {
     ...fallback, mode, skill, dc, requiresCheck: true, noRoll: false,
     checkType: 'ability-check',
