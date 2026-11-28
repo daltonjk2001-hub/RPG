@@ -340,6 +340,6 @@ This dashboard maps the D&D reference PDF's Parts I–III and Appendices A–B t
 
 ## V29.74 — Dimension Door companion transport
 
-- **Implemented for tactical solo combat:** Dimension Door reads its declared 500-foot range; the player can select one living campaign companion with a mapped position within 5 feet, or travel alone. The companion arrives in a separate unoccupied square within 5 feet of the caster's destination.
+- **Implemented for tactical solo combat:** Dimension Door reads its declared 500-foot range and accepts a described/visualized mapped destination without requiring Misty Step-style line of sight; the player can select one living campaign companion with a mapped position within 5 feet, or travel alone. The companion arrives in a separate unoccupied square within 5 feet of the caster's destination.
 - **Resource safety:** passenger proximity and both landing spaces are revalidated before resolution; failed/stale choices spend no Action or slot. Successful casts spend one Action and one slot.
 - **Still Partial:** non-combat/world-map teleport placement, remote multiplayer traveler-consent routing, occupied-arrival 4d6 Force failure consequences, and arbitrary world-distance coordinates remain open.
