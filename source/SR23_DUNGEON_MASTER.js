@@ -19,6 +19,22 @@ function sr23Normalize(value) {
   return String(value || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
 }
 
+function sr23IsDeclaredQuotedAction(text, quoteIndex) {
+  const value = String(text || '');
+  const boundary = Math.max(
+    value.lastIndexOf('\n', quoteIndex),
+    value.lastIndexOf('.', quoteIndex),
+    value.lastIndexOf('!', quoteIndex),
+    value.lastIndexOf('?', quoteIndex),
+    value.lastIndexOf(';', quoteIndex)
+  );
+  const prefix = value.slice(boundary + 1, quoteIndex);
+  // Only an explicit first-person action lead-in makes quoted words part of
+  // the declared intent. Reported speech ("I tell Mara, 'I will attack'")
+  // remains quoted context because the leading clause does not match.
+  return /(?:^|\bthen\b|\bafter that\b|\bafterwards\b|\bnext\b)\s*(?:i\s+(?:want|try|attempt|plan|intend|decide|choose|mean|hope|need)\s+to|i(?:'m| am)\s+going\s+to|i\s+will|i\s+am\s+trying\s+to|my\s+(?:action|attempt|character)\s+(?:is|will)(?:\s+to)?)\s*[:—-]?\s*$/i.test(prefix);
+}
+
 function sr23MaskQuotedText(value) {
   const text = String(value || '');
   const masked = text.split('');
@@ -55,6 +71,7 @@ function sr23MaskQuotedText(value) {
     else if (character === '‘' && text.indexOf('’', i + 1) >= 0) closesWith = '’';
     else if (character === backtick && text.indexOf(backtick, i + 1) >= 0) closesWith = backtick;
     if (closesWith) {
+      if (sr23IsDeclaredQuotedAction(text, i)) continue;
       masked[i] = ' ';
       quoteEnd = closesWith;
     }

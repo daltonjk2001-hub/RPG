@@ -143,3 +143,11 @@ Automated tests cannot validate whether narration is compelling or whether DC ch
 - A quoted statement such as "I attack the captain" is not treated as the player initiating combat. A quoted instruction containing "then" does not split the player's actual action into multiple steps.
 - Connected Director prompts also state that quotations, inscriptions, examples, hypotheticals, and reported speech are context rather than the player's declared action.
 - Regression coverage includes quoted combat, quoted impossibility, quoted risk, quoted sequences, contractions, and typographic quotes.
+
+
+## V23.6.1 — Preserve quoted wording when it is the declared action
+
+- Quote masking now distinguishes reported dialogue from a quoted phrase that is explicitly the player's own declared intent.
+- First-person lead-ins such as "I try to", "I intend to", "I will", and "my action is" preserve the quoted action for classification. Reported speech such as "I tell Mara, 'I will attack'" remains masked.
+- The same boundary applies to risk checks, dedicated combat routing, impossibility checks, target matching, and multi-step detection because they share the quote scanner.
+- Regression coverage verifies a quoted risky action, a quoted declared attack, reported attack dialogue, and a quoted second step after "then".

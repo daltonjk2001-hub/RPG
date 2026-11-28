@@ -149,6 +149,11 @@ try {
   assert('Quoted sequencing words do not create a multi-step action sequence', T.multiStepActions("I tell Mara: 'Sneak past the sentries, then pick the lock.'").length === 0);
   assert('Apostrophes in contractions do not begin a quotation or hide unquoted actions', T.inferIntent("I don't attack; I persuade the guard to open the gate.").mode === 'social');
   assert('Smart quotation marks are also ignored when detecting declared actions', T.requiresDedicatedCombatAction('I warn the guard, “I attack the captain.”') === false);
+  assert('Quoted words remain part of intent when the player explicitly declares them as their action', T.plan('I try to "sneak past the armed sentries while they watch the only doorway."').requiresCheck === true);
+  assert('A quoted attack remains a combat action when the player explicitly declares it', T.requiresDedicatedCombatAction('I will "attack the captain."') === true);
+  assert('A quoted attack inside reported dialogue remains context rather than player intent', T.requiresDedicatedCombatAction('I tell Mara, "I will attack the captain."') === false);
+  assert('Explicitly declared quoted steps remain visible to multi-step detection', T.multiStepActions('I search the room, then I choose to "pick the lock".').length === 2);
+
   assert('A direct attack is classified as tactical', T.inferIntent('I attack the bandit').mode === 'tactical');
   assert('Weapon attacks are not adjudicated as ability checks in the free-form action form', T.requiresDedicatedCombatAction('I attack the bandit'));
   assert('Spell casts are routed to their dedicated resolver', T.requiresDedicatedCombatAction('I cast Fireball at the ogre'));
