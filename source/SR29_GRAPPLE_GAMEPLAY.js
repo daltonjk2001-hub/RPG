@@ -899,44 +899,57 @@ function sr29PlayerTeleportRange(spellName,spell){
 function sr29TeleportAttribute(value){
   return String(value??'').replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
 }
-function sr29TeleportCellOccupied(x,y,playerId,ignoreCompanionId=''){
-  const combat=state?.combat;
-  if(!combat||!Number.isInteger(Number(x))||!Number.isInteger(Number(y)))return true;
+function sr29TeleportArrivalState(x,y,playerId,ignoreCompanionId=''){
+  const combat=state?.combat,result={valid:false,occupied:false,creatures:[],objects:[]};
+  if(!combat||!Number.isInteger(Number(x))||!Number.isInteger(Number(y)))return result;
   const width=Math.max(1,Math.floor(Number(combat.map?.width)||8)),height=Math.max(1,Math.floor(Number(combat.map?.height)||6));
-  if(x<0||y<0||x>=width||y>=height)return true;
-  if(Array.isArray(combat.map?.terrain)){
-    const cell=combat.map.terrain.find(item=>Number(item.x)===x&&Number(item.y)===y)||null;
-    if(cell&&(cell.blocked===true||cell.walkable===false||/^(?:wall|void|blocked)$/i.test(String(cell.kind||cell.type||''))))return true;
-    if(typeof sr11Blocked==='function'&&sr11Blocked(x,y))return true;
-  }
-  if((combat.enemies||[]).some(enemy=>{const p=enemy?.pos||enemy?.position;return enemy&&Number(enemy.hp)>0&&p&&Number(p.x)===x&&Number(p.y)===y;}))return true;
+  if(x<0||y<0||x>=width||y>=height)return result;
+  const terrain=Array.isArray(combat.map?.terrain)?combat.map.terrain:[];
+  const cell=terrain.find(item=>Number(item.x)===Number(x)&&Number(item.y)===Number(y))||null;
+  const kind=String(cell?.kind||cell?.type||'').toLowerCase();
+  if(kind==='void'||cell?.exists===false||cell?.outOfBounds===true)return result;
+  result.valid=true;
+  if(typeof sr11Blocked==='function'&&sr11Blocked(x,y))result.objects.push({id:'grid-blocker-'+x+'-'+y,name:'Solid map obstacle',kind:'solid-grid-obstacle'});
+  const solidKinds=new Set(['wall','blocking','obstacle','pillar','blocked']);
+  if(cell&&(cell.blocked===true||cell.walkable===false||solidKinds.has(kind)||cell.completelyFilled===true||cell.fullyOccupied===true||cell.blocksSpace===true))
+    result.objects.push({id:String(cell.id||''),name:String(cell.name||kind||'solid terrain'),kind:kind||'solid-terrain'});
+  const seen=new Set();
+  const addCreature=(id,name,entity)=>{const key=String(id||name||'');if(!key||seen.has(key)||!entity)return;seen.add(key);result.creatures.push({id:key,name:String(name||entity.name||'creature')});};
+  for(const enemy of combat.enemies||[]){const p=enemy?.pos||enemy?.position;if(enemy&&Number(enemy.hp)>0&&p&&Number(p.x)===Number(x)&&Number(p.y)===Number(y))addCreature(enemy.id||enemy.name,enemy.name,enemy);}
   if(combat.mp){
+    const players=state?.campaign?.multiplayer?.players||[];
     for(const [otherId,p] of Object.entries(combat.mp.heroPositions||{})){
-      if(otherId!==String(playerId||'')&&p&&Number(p.x)===x&&Number(p.y)===y)return true;
+      if(otherId===String(playerId||'')||!p||Number(p.x)!==Number(x)||Number(p.y)!==Number(y))continue;
+      const owner=players.find(item=>String(item?.id||'')===String(otherId));
+      if(owner?.connected===false||Number(owner?.character?.hp)<=0||owner?.character?.mpDead===true)continue;
+      addCreature(otherId,owner?.name||'Another hero',owner||{id:otherId});
     }
   }
   const friendlyCollections=[combat.allies,combat.companions,combat.summons,combat.npcs,state?.campaign?.companions];
   for(const collection of friendlyCollections){
     const entries=Array.isArray(collection)?collection:(collection&&typeof collection==='object'?Object.values(collection):[]);
-    if(entries.some(entry=>{
-      if(!entry)return false;
-      const entryId=String(entry.id||entry.playerId||'');
-      if(entryId===String(playerId||'')||ignoreCompanionId&&entryId===String(ignoreCompanionId))return false;
-      if(entry.dead===true||entry.isDead===true||Number(entry.hp)===0||Number(entry.character?.hp)===0)return false;
+    for(const entry of entries){
+      if(!entry)continue;const entryId=String(entry.id||entry.playerId||'');
+      if(entryId===String(playerId||'')||(ignoreCompanionId&&entryId===String(ignoreCompanionId)))continue;
+      if(entry.dead===true||entry.isDead===true||Number(entry.hp)===0||Number(entry.character?.hp)===0)continue;
       const p=entry.pos||entry.position||entry;
-      return p&&Number(p.x)===x&&Number(p.y)===y;
-    }))return true;
-  }
-  if(combat.mp){
-    for(const collection of [combat.mp.companionPositions,combat.mp.allyPositions]){
-      if(!collection||typeof collection!=='object')continue;
-      for(const [key,p] of Object.entries(collection)){
-        if(ignoreCompanionId&&String(key)===String(ignoreCompanionId))continue;
-        if(p&&Number(p.x)===x&&Number(p.y)===y)return true;
-      }
+      if(p&&Number(p.x)===Number(x)&&Number(p.y)===Number(y))addCreature(entryId||entry.name,entry.name||'Ally',entry);
     }
   }
-  return false;
+  if(combat.mp)for(const collection of [combat.mp.companionPositions,combat.mp.allyPositions]){
+    if(!collection||typeof collection!=='object')continue;
+    for(const [key,p] of Object.entries(collection)){if(ignoreCompanionId&&String(key)===String(ignoreCompanionId))continue;if(p&&Number(p.x)===Number(x)&&Number(p.y)===Number(y))addCreature(key,'Ally',p);}
+  }
+  const explicitObjects=Array.isArray(combat.map?.objects)?combat.map.objects:(Array.isArray(combat.objects)?combat.objects:[]);
+  for(const object of explicitObjects){
+    if(!object||!(object.completelyFilled===true||object.fullyOccupied===true||object.fillsSpace===true||object.blocksSpace===true))continue;
+    const p=object.pos||object.position||object;
+    if(p&&Number(p.x)===Number(x)&&Number(p.y)===Number(y))result.objects.push({id:String(object.id||''),name:String(object.name||'Object'),kind:'filled-object'});
+  }
+  result.occupied=result.creatures.length>0||result.objects.length>0;return result;
+}
+function sr29TeleportCellOccupied(x,y,playerId,ignoreCompanionId=''){
+  const arrival=sr29TeleportArrivalState(x,y,playerId,ignoreCompanionId);return !arrival.valid||arrival.occupied;
 }
 function sr29TeleportSupportsPassenger(spellName,spell){
   // Dimension Door's canonical 2024 rule permits one willing creature. The app's
@@ -963,28 +976,53 @@ function sr29TeleportPassengers(player,spellName){
     return distance>0&&distance<=5;
   }).map(companion=>({id:String(companion.id),name:String(companion.name||'Campaign companion'),companion}));
 }
-function sr29TeleportPassengerLandingCandidates(player,destination,passengerId){
-  const combat=state?.combat;
-  if(!combat||combat.mp||!destination)return [];
-  const passenger=sr29TeleportPassengers(player,'Dimension Door').find(item=>item.id===String(passengerId||''));
-  if(!passenger)return [];
-  const origin={x:Number(destination.x),y:Number(destination.y)};
+function sr29TeleportPassengerLandingCandidates(player,destination,passengerId,options={}){
+  const combat=state?.combat;if(!combat||combat.mp||!destination)return [];
+  const passenger=sr29TeleportPassengers(player,'Dimension Door').find(item=>item.id===String(passengerId||''));if(!passenger)return [];
+  const origin={x:Number(destination.x),y:Number(destination.y)},allowOccupiedArrival=options?.allowOccupiedArrival===true;
   if(!Number.isInteger(origin.x)||!Number.isInteger(origin.y))return [];
   const candidates=[];
   for(let dx=-1;dx<=1;dx++)for(let dy=-1;dy<=1;dy++){
-    if(dx===0&&dy===0)continue;
-    const x=origin.x+dx,y=origin.y+dy;
+    if(dx===0&&dy===0)continue;const x=origin.x+dx,y=origin.y+dy;
     if(x<0||y<0||x>=Math.max(1,Math.floor(Number(combat.map?.width)||8))||y>=Math.max(1,Math.floor(Number(combat.map?.height)||6)))continue;
-    if(sr29TeleportCellOccupied(x,y,String(player?.id||'solo'),passenger.id))continue;
-    candidates.push({to:{x,y},travelFeet:5});
+    const arrival=sr29TeleportArrivalState(x,y,String(player?.id||'solo'),passenger.id);
+    if(!arrival.valid||(arrival.occupied&&!allowOccupiedArrival))continue;
+    candidates.push({to:{x,y},travelFeet:5,arrivalCollision:arrival.occupied?arrival:null});
   }
   const current=passenger.companion.pos||passenger.companion.position;
-  candidates.sort((a,b)=>{
-    const da=Math.max(Math.abs(a.to.x-Number(current.x)),Math.abs(a.to.y-Number(current.y)));
-    const db=Math.max(Math.abs(b.to.x-Number(current.x)),Math.abs(b.to.y-Number(current.y)));
-    return da-db||a.to.y-b.to.y||a.to.x-b.to.x;
-  });
+  candidates.sort((a,b)=>Number(!!a.arrivalCollision)-Number(!!b.arrivalCollision)||Math.max(Math.abs(a.to.x-Number(current.x)),Math.abs(a.to.y-Number(current.y)))-Math.max(Math.abs(b.to.x-Number(current.x)),Math.abs(b.to.y-Number(current.y)))||a.to.y-b.to.y||a.to.x-b.to.x);
   return candidates;
+}
+function sr29TeleportApplyForceDamage(target,amount,asHero=false){
+  const rolled=Math.max(0,Math.floor(Number(amount)||0));
+  if(asHero||target?.character){
+    const character=asHero?target?.character:target.character;
+    const multiplier=typeof sr29DamageMultiplier==='function'?sr29DamageMultiplier(character,'force'):1;
+    const adjusted=Math.floor(rolled*Math.max(0,Number(multiplier)||0));
+    const hero=asHero?target:{id:String(target?.id||'companion'),name:String(target?.name||'Companion'),character};
+    const dealt=typeof sr12DamageHero==='function'?sr12DamageHero(hero,adjusted,'force'):Math.min(Number(character?.hp)||0,adjusted);
+    if(typeof sr12DamageHero!=='function'&&character)character.hp=Math.max(0,(Number(character.hp)||0)-dealt);
+    return {rolled,dealt,damageType:'force'};
+  }
+  if(target&&typeof sr12ApplyDamage==='function')return {rolled,dealt:sr12ApplyDamage(target,rolled,'force'),damageType:'force'};
+  const multiplier=typeof sr29DamageMultiplier==='function'?sr29DamageMultiplier(target,'force'):1;
+  const dealt=Math.min(Math.max(0,Number(target?.hp)||0),Math.floor(rolled*Math.max(0,Number(multiplier)||0)));
+  if(target)target.hp=Math.max(0,(Number(target.hp)||0)-dealt);
+  return {rolled,dealt,damageType:'force'};
+}
+function sr29TeleportFailOnOccupiedArrival(player,companion,arrival){
+  const casterRoll=typeof rollDice==='function'?rollDice('4d6'):14;
+  const casterDamage=sr29TeleportApplyForceDamage(player,casterRoll,true);
+  let companionDamage=null;
+  log(player.name+' takes '+casterDamage.dealt+' Force damage (4d6 rolled '+casterRoll+').','badlog');
+  if(companion){
+    const passengerRoll=typeof rollDice==='function'?rollDice('4d6'):14;
+    companionDamage=sr29TeleportApplyForceDamage(companion,passengerRoll,false);
+    log(companion.name+' takes '+companionDamage.dealt+' Force damage (4d6 rolled '+passengerRoll+').','badlog');
+  }
+  const affected=(arrival?.creatures||[]).map(x=>x.name).concat((arrival?.objects||[]).map(x=>x.name)).filter(Boolean);
+  log('Dimension Door arrival fails because '+(affected.length?affected.join(', '):'the arrival space')+' occupies a required space. The travelers remain where they started.','badlog');
+  return {casterDamage,companionDamage};
 }
 function sr29ApplyTeleportPassenger(passenger,plan){
   const companion=passenger?.companion||passenger;
@@ -998,26 +1036,23 @@ function sr29ApplyTeleportPassenger(passenger,plan){
   return moved;
 }
 function sr29PlayerTeleportCandidates(player,feet,options={}){
-  const combat=state?.combat,amount=Number(feet),id=String(player?.id||'solo'),requiresLOS=options?.requiresLOS!==false;
+  const combat=state?.combat,amount=Number(feet),id=String(player?.id||'solo'),requiresLOS=options?.requiresLOS!==false,allowOccupiedArrival=options?.allowOccupiedArrival===true;
   if(!combat||!Number.isFinite(amount)||amount<=0)return [];
   const origin=combat.mp&&typeof sr12PlayerPos==='function'?sr12PlayerPos(id):combat.heroPos;
   if(!origin||!Number.isFinite(Number(origin.x))||!Number.isFinite(Number(origin.y)))return [];
   const width=Math.max(1,Math.floor(Number(combat.map?.width)||8)),height=Math.max(1,Math.floor(Number(combat.map?.height)||6));
-  const enemies=(combat.enemies||[]).filter(enemy=>enemy&&enemy.hp>0);
-  const occupied=(x,y)=>sr29TeleportCellOccupied(x,y,id);
-  const candidates=[];
+  const enemies=(combat.enemies||[]).filter(enemy=>enemy&&enemy.hp>0),candidates=[];
   for(let x=0;x<width;x++)for(let y=0;y<height;y++){
     const to={x,y},travel=typeof sr12Distance==='function'?sr12Distance(origin,to):Math.max(Math.abs(x-origin.x),Math.abs(y-origin.y))*5;
-    if(travel<=0||travel>amount||occupied(x,y))continue;
+    if(travel<=0||travel>amount)continue;
+    const arrival=sr29TeleportArrivalState(x,y,id);
+    if(!arrival.valid||(arrival.occupied&&!allowOccupiedArrival))continue;
     if(typeof sr29FrightenedMovementBlocked==='function'&&sr29FrightenedMovementBlocked(player?.character||state?.character,origin,to,state))continue;
     if(requiresLOS&&typeof sr11HasLOS==='function'&&!sr11HasLOS(origin,to))continue;
-    const nearestEnemy=enemies.length?Math.min(...enemies.map(enemy=>{
-      const p=enemy.pos||enemy.position;
-      return p?(typeof sr12Distance==='function'?sr12Distance(to,p):Math.max(Math.abs(x-p.x),Math.abs(y-p.y))*5):Infinity;
-    })):Infinity;
-    candidates.push({from:{x:Number(origin.x),y:Number(origin.y)},to,travelFeet:travel,nearestEnemyFeet:nearestEnemy});
+    const nearestEnemyFeet=enemies.length?Math.min(...enemies.map(enemy=>{const p=enemy.pos||enemy.position;return p?(typeof sr12Distance==='function'?sr12Distance(to,p):Math.max(Math.abs(x-p.x),Math.abs(y-p.y))*5):Infinity;})):Infinity;
+    candidates.push({from:{x:Number(origin.x),y:Number(origin.y)},to,travelFeet:travel,nearestEnemyFeet,arrivalCollision:arrival.occupied?arrival:null});
   }
-  candidates.sort((a,b)=>b.nearestEnemyFeet-a.nearestEnemyFeet||a.travelFeet-b.travelFeet||a.to.y-b.to.y||a.to.x-b.to.x);
+  candidates.sort((a,b)=>Number(!!a.arrivalCollision)-Number(!!b.arrivalCollision)||b.nearestEnemyFeet-a.nearestEnemyFeet||a.travelFeet-b.travelFeet||a.to.y-b.to.y||a.to.x-b.to.x);
   return candidates;
 }
 function sr29PlayerTeleportPlan(player,feet,destination=null,options={}){
@@ -1051,18 +1086,25 @@ function sr29TeleportDestinationPanel(){
   if(String(pending.playerId)!==localId)return '';
   const player=sr29TeleportPlayerById(pending.playerId);
   if(!player)return '';
-  const passengers=sr29TeleportPassengers(player,pending.spellName);
-  const selectedId=String(pending.travelPassengerId||'');
+  const isDimensionDoor=String(pending.spellName||'').trim().toLowerCase()==='dimension door';
+  const destinationOptions={requiresLOS:!isDimensionDoor,allowOccupiedArrival:isDimensionDoor};
+  const passengers=sr29TeleportPassengers(player,pending.spellName),selectedId=String(pending.travelPassengerId||'');
   const selected=passengers.find(item=>item.id===selectedId)||null;
   const passengerButtons=passengers.map(item=>'<button class="btn small'+(item.id===selectedId?' primary':'')+'" data-action="sr29-teleport-passenger" data-passenger-id="'+sr29TeleportAttribute(item.id)+'">Bring '+sr29Html(item.name)+(item.id===selectedId?' · selected':'')+'</button>').join('');
   const passengerPanel=sr29TeleportSupportsPassenger(pending.spellName,SRD52_SPELLS?.[pending.spellName])&&!state.combat?.mp
     ?'<div class="item-actions"><span class="smalltext muted">Optional traveler — choose one willing companion within 5 feet. Remote player characters are not eligible for this local companion option.</span>'+(passengerButtons||'<span class="smalltext muted">No living campaign companion is within 5 feet.</span>')+(selected?'<button class="btn small" data-action="sr29-teleport-passenger" data-passenger-id="">Travel alone instead</button>':'')+'</div>'
     :'';
-  const invalidSelection=!!selectedId&&!selected;
-  const eligible=invalidSelection?[]:(selected?sr29PlayerTeleportCandidates(player,pending.range,{requiresLOS:String(pending.spellName||'').trim().toLowerCase()!=='dimension door'}).filter(item=>sr29TeleportPassengerLandingCandidates(player,item.to,selected.id).length>0):sr29PlayerTeleportCandidates(player,pending.range,{requiresLOS:String(pending.spellName||'').trim().toLowerCase()!=='dimension door'}));
-  const buttons=eligible.map(item=>'<button class="btn small" data-action="sr29-teleport-destination" data-x="'+item.to.x+'" data-y="'+item.to.y+'">'+item.to.x+', '+item.to.y+' · '+item.travelFeet+' ft'+(selected?' · companion has an adjacent space':'')+'</button>').join('');
-  const noSpace=invalidSelection?'The selected companion is no longer eligible. Choose another companion or travel alone.':selected?'No destination has a free adjacent space for both travelers.':'No legal destinations remain.';
-  return '<section class="card" id="sr29-teleport-destination-picker"><div class="eyebrow">V29 · Teleport</div><h3>Choose a destination for '+sr29Html(pending.spellName)+'</h3><p class="smalltext muted">Choose a visible, unoccupied square within '+Number(pending.range)+' feet. No Action, Bonus Action, or spell slot is spent until a valid destination is confirmed.</p>'+passengerPanel+'<div class="item-actions">'+(buttons||'<span class="muted">'+noSpace+'</span>')+'</div><div class="item-actions"><button class="btn small" data-action="sr29-teleport-cancel">Cancel teleport</button></div></section>';
+  const invalidSelection=!!selectedId&&!selected,candidates=invalidSelection?[]:sr29PlayerTeleportCandidates(player,pending.range,destinationOptions);
+  const eligible=selected?candidates.filter(item=>sr29TeleportPassengerLandingCandidates(player,item.to,selected.id,{allowOccupiedArrival:true}).length>0):candidates;
+  const buttons=eligible.map(item=>{
+    const companionLanding=selected?sr29TeleportPassengerLandingCandidates(player,item.to,selected.id,{allowOccupiedArrival:true})[0]:null;
+    const collision=!!item.arrivalCollision||!!companionLanding?.arrivalCollision;
+    const risk=collision?' · occupied arrival (4d6 Force; teleport fails)':'';
+    return '<button class="btn small" data-action="sr29-teleport-destination" data-x="'+item.to.x+'" data-y="'+item.to.y+'">'+item.to.x+', '+item.to.y+' · '+item.travelFeet+' ft'+(selected?' · companion landing within 5 ft':'')+risk+'</button>';
+  }).join('');
+  const noSpace=invalidSelection?'The selected companion is no longer eligible. Choose another companion or travel alone.':selected?'No valid mapped landing square exists beside this destination.':'No mapped arrival squares remain.';
+  const instructions=isDimensionDoor?'Choose a mapped arrival square within range. If your square or the companion’s square is occupied by a creature or completely filled by objects, the teleport fails and each traveler takes 4d6 Force damage. The companion uses the nearest free square within 5 feet, or the nearest occupied square if none is free.':'Choose a visible, unoccupied square within '+Number(pending.range)+' feet. No Action, Bonus Action, or spell slot is spent until a valid destination is confirmed.';
+  return '<section class="card" id="sr29-teleport-destination-picker"><div class="eyebrow">V29 · Teleport</div><h3>Choose a destination for '+sr29Html(pending.spellName)+'</h3><p class="smalltext muted">'+instructions+'</p>'+passengerPanel+'<div class="item-actions">'+(buttons||'<span class="muted">'+noSpace+'</span>')+'</div><div class="item-actions"><button class="btn small" data-action="sr29-teleport-cancel">Cancel teleport</button></div></section>';
 }
 function sr29RenderTeleportPrompt(){
   const pending=sr29TeleportState()?.pendingTeleport;
@@ -1076,7 +1118,7 @@ function sr29RenderTeleportPrompt(){
 }
 function sr29QueueTeleportDestination(player,spellName,args,range){
   const store=sr29TeleportState();if(!store||store.pendingTeleport)return false;
-  const candidates=sr29PlayerTeleportCandidates(player,range,{requiresLOS:String(spellName||'').trim().toLowerCase()!=='dimension door'});
+  const candidates=sr29PlayerTeleportCandidates(player,range,{requiresLOS:String(spellName||'').trim().toLowerCase()!=='dimension door',allowOccupiedArrival:String(spellName||'').trim().toLowerCase()==='dimension door'});
   if(!candidates.length)return false;
   const castArgs=Array.isArray(args)?args:[];
   const castMode=castArgs[4]&&typeof castArgs[4]==='object'?{...castArgs[4]}:{};
@@ -1112,7 +1154,8 @@ function sr29ResolvePendingTeleport(player,x,y){
   const store=sr29TeleportState(),pending=store?.pendingTeleport;
   if(!pending||!player||String(player.id||'')!==String(pending.playerId))return false;
   if(player.connected===false||Number(player.character?.hp)<=0)return false;
-  const plan=sr29PlayerTeleportPlan(player,pending.range,{x:Number(x),y:Number(y)},{requiresLOS:String(pending.spellName||'').trim().toLowerCase()!=='dimension door'});
+  const isDimensionDoor=String(pending.spellName||'').trim().toLowerCase()==='dimension door';
+  const plan=sr29PlayerTeleportPlan(player,pending.range,{x:Number(x),y:Number(y)},{requiresLOS:!isDimensionDoor,allowOccupiedArrival:isDimensionDoor});
   if(!plan){toast('That teleport destination is no longer legal. Choose another visible, unoccupied square within range.');return false;}
   store.pendingTeleport=null;SR29_TELEPORT_PROMPT_ID='';
   if(typeof closeModal==='function')closeModal();
@@ -1234,11 +1277,12 @@ if(typeof sr14CastSpellComplete==='function'){
         if(!sr29QueueTeleportDestination(player,spellName,args,teleportRange)){toast('No visible, unoccupied destination is available within this teleport’s range, or another teleport choice is already pending.');return false;}
         return false;
       }
-      teleportPlan=sr29PlayerTeleportPlan(player,teleportRange,requestedDestination,{requiresLOS:String(spellName||'').trim().toLowerCase()!=='dimension door'});
+      const isDimensionDoor=String(spellName||'').trim().toLowerCase()==='dimension door';
+      teleportPlan=sr29PlayerTeleportPlan(player,teleportRange,requestedDestination,{requiresLOS:!isDimensionDoor,allowOccupiedArrival:isDimensionDoor});
       if(!teleportPlan){toast('That destination is not visible, is occupied or blocked, or is outside this teleport’s range.');return false;}
       if(requestedPassengerId){
         const passenger=sr29TeleportPassengers(player,spellName).find(item=>item.id===requestedPassengerId);
-        const landing=passenger?sr29TeleportPassengerLandingCandidates(player,teleportPlan.to,requestedPassengerId)[0]:null;
+        const landing=passenger?sr29TeleportPassengerLandingCandidates(player,teleportPlan.to,requestedPassengerId,{allowOccupiedArrival:isDimensionDoor})[0]:null;
         if(!passenger||!landing){toast('That companion is no longer willing, within 5 feet, or able to arrive beside the chosen destination. No resources were spent.');return false;}
         teleportPassengerPlan={passenger,landing};
       }
