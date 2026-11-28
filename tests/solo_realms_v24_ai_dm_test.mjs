@@ -150,4 +150,11 @@ aiResponder = async () => new Response(JSON.stringify({
 }), { status: 200, headers: { 'Content-Type': 'application/json' } });
 const safePlan = await T.requestPlan('I persuade Mara Venn to share what she knows.');
 assert('Invalid model plan is rejected in favor of local ruling', safePlan.source !== 'connected-model');
+aiResponder = async () => new Response(JSON.stringify({
+  ok: true, output: JSON.stringify({ reply: 'The Chronicler connection is ready.' })
+}), { status: 200, headers: { 'Content-Type': 'application/json' } });
+const providerTest = await T.testGateway();
+assert('Test connection verifies a real model-provider round-trip, not only the Worker health endpoint', providerTest.providerVerified === true && providerTest.connectionReply.includes('connection is ready'));
+assert('Provider connection test uses its own fresh Turnstile token and the fixed connection-test task', captured.body.kind === 'connection test' && captured.body.turnstileToken === 'fresh-single-use-token-' + turnstileRenders.length);
+
 console.log('RESULT V24 client tests passed: ' + passed + '/' + passed);

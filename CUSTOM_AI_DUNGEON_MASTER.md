@@ -100,3 +100,5 @@ The gateway now requires Cloudflare Turnstile verification in addition to CORS a
 5. The client loads Turnstile explicitly for this single-page application and requests a fresh token for every connected AI POST. The Worker validates that token through Cloudflare Siteverify and checks both the exact hostname and `sr24-dm` action before it calls the model provider.
 
 Turnstile tokens are short-lived and single-use. A missing, invalid, expired, replayed, or wrong-host/action token is rejected; the client must complete a new challenge for the next request. A Siteverify outage fails closed. The Worker never returns or logs the private Turnstile secret, and the browser never receives the provider API key.
+
+- The settings-page **Test connection** action now performs a real connection-test request through the provider after checking Worker health. It confirms the provider can answer and that Turnstile verification and the configured model are actually usable; a healthy Worker with a misconfigured provider key no longer appears fully verified.

@@ -236,7 +236,14 @@ function sr24GatewayHealthUrl(endpoint) {
   return url.toString();
 }
 async function sr24TestGateway() {
-  return sr24GatewayHealth(true);
+  const health = await sr24GatewayHealth(true);
+  const raw = await sr24Call('connection test', 'Verify the configured Dungeon Master provider connection. Return only the required connection-test JSON. Do not create or modify campaign state.');
+  let result = null;
+  try { result = JSON.parse(String(raw || '')); } catch (error) {}
+  if (!result || typeof result.reply !== 'string' || !result.reply.trim()) {
+    throw new Error('The Worker is reachable, but the model provider did not complete the connection test.');
+  }
+  return { ...health, providerVerified: true, connectionReply: result.reply.slice(0, 200) };
 }
 function sr24SetGatewayFromForm() {
   const field = typeof $ === 'function' ? $('srAIEndpoint') : null;
@@ -409,6 +416,7 @@ globalThis.__SR24_TEST = {
   validateModelPlan: sr23ValidateModelPlan,
   connectionAvailable: sr24ConnectionAvailable,
   gatewayHealth: sr24GatewayHealth,
+  testGateway: sr24TestGateway,
   createTurnstileToken: sr24CreateTurnstileToken,
   assertSingleConsequentialAction: sr24AssertSingleConsequentialAction,
   get turnstileSiteKey() { return sr24TurnstileSiteKey; },
