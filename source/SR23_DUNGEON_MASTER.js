@@ -81,7 +81,7 @@ function sr23MaskQuotedText(value) {
 
 function sr23IsNegated(text, index) {
   const prefix = sr23MaskQuotedText(String(text || '')).slice(Math.max(0, index - 42), index);
-  return /\b(?:do not|don't|never|avoid|instead of|rather than|not)\s+(?:(?:try|attempt|want|plan|intend)\s+to\s+)?(?:\w+\s+){0,2}$/i.test(prefix);
+  return /\b(?:do not|don't|never|avoid|instead of|rather than|not|won't|wouldn't|can't|cannot|shouldn't|mustn't|refuse to|decline to)\s+(?:(?:try|attempt|want|plan|intend|choose|decide)\s+to\s+)?(?:\w+\s+){0,2}$/i.test(prefix);
 }
 
 function sr23FindIntent(text) {

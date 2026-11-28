@@ -141,6 +141,11 @@ try {
   assert('The PWA service worker uses a fresh V29 cache namespace', /solo-realms-systems-v29-[a-f0-9]+/.test(pwaServiceWorker));
   assert('GitHub Pages receives the same V25 service-worker cache namespace', pagesServiceWorker === pwaServiceWorker);
   assert('Negated attack is ignored when the player chooses persuasion instead', T.inferIntent("I don't attack the guard; I try to persuade him to let us pass.").mode === 'social');
+  assert('A contraction such as won’t does not classify a refused attack as tactical', T.inferIntent("I won't attack the guard; I persuade him to let us pass.").mode === 'social');
+  assert('A refused attack does not trigger dedicated Combat controls', T.requiresDedicatedCombatAction("I won't attack the guard; I persuade him instead.") === false);
+  assert('An unavailable spell cast is not routed to the Spells controls', T.requiresDedicatedCombatAction("I can't cast Fireball; I ask the wizard for help.") === false);
+  assert('Explicit refusal wording is treated as a negation of the following combat verb', T.requiresDedicatedCombatAction('I refuse to attack the captain.') === false);
+
   const quotedAttack = "I tell the guard, 'I attack the captain.'";
   assert('An attack inside quoted dialogue is not classified as the player attacking', T.inferIntent(quotedAttack).verb === '' && T.inferIntent(quotedAttack).mode !== 'tactical');
   assert('Quoted attack dialogue does not route to dedicated Combat controls', T.requiresDedicatedCombatAction(quotedAttack) === false);

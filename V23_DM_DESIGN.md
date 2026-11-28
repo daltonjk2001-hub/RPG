@@ -158,3 +158,10 @@ Automated tests cannot validate whether narration is compelling or whether DC ch
 - Dedicated Combat/Spells routing now recognizes common first-person intent forms such as "I will attack", "I am going to cast", "I intend to strike", and "I decide to attack", including when the verb phrase is quoted as the player's own declared action.
 - The quote-context rule still suppresses the same words when they occur inside another character's reported dialogue.
 - Added regressions for future/intent verb forms and quoted reported speech.
+
+
+## V23.6.3 — Negation and refusal phrasing
+
+- The Director's shared negation detector now recognizes common contractions and modal refusals ("won't", "wouldn't", "can't", "cannot", "shouldn't", "mustn't", "refuse to", and "decline to").
+- A negated combat verb no longer triggers tactical classification or the dedicated Combat/Spells controls; a later positive action in the same sentence can still become the declared intent.
+- Regression coverage includes refused attacks, unavailable spell casts, and a positive Persuasion action after a negated attack.
