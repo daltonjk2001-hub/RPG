@@ -106,3 +106,5 @@ The complete regression runner is now wired to GitHub Actions for the V20.1 hard
 - Free-text target recognition uses complete name boundaries, chooses the first named NPC in the player's sentence rather than campaign roster order, and prefers the longest complete name where names overlap.
 - This improves social checks and any other gameplay actions that resolve a named NPC through the shared V20 target helper.
 - Regression coverage includes substring collisions ("Ann" versus "Joanne"), first-mentioned ordering, overlapping prefixes ("Ann" versus "Anna Vale"), explicit selection priority, and invalid explicit targets.
+
+- Name-boundary checks use Unicode letter/number categories, so an ASCII NPC name does not partially match the beginning or end of a name containing accented letters.

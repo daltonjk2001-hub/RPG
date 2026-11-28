@@ -101,8 +101,8 @@ function sr20FindNPC(target,text){
   while(index>=0){
    const before=index>0?input[index-1]:'';
    const after=input[index+name.length]||'';
-   const leftBoundary=!before||!/[\\p{L}\\p{N}]/u.test(before);
-   const rightBoundary=!after||!/[\\p{L}\\p{N}]/u.test(after);
+   const leftBoundary=!before||!/[\p{L}\p{N}]/u.test(before);
+   const rightBoundary=!after||!/[\p{L}\p{N}]/u.test(after);
    if(leftBoundary&&rightBoundary){found=index;break;}
    index=input.indexOf(name,index+1);
   }
@@ -286,6 +286,8 @@ function sr20RunTests(){
   const originalNPCs=state.campaign.npcs;
   state.campaign.npcs=[{name:'Ann'},{name:'Anna Vale'},{name:'Joanne Pike'},{name:'Bran Holt'}];
   ok('NPC matching respects complete name boundaries instead of substring matches',sr20FindNPC('','I speak with Joanne Pike')?.name==='Joanne Pike'&&sr20FindNPC('','I ask Ann about the road')?.name==='Ann');
+  ok('NPC matching treats accented letters as name characters',sr20FindNPC('','I ask Anné')===null);
+
   ok('NPC matching selects the first-mentioned person rather than roster order',sr20FindNPC('','I ask Bran Holt, then speak with Ann')?.name==='Bran Holt');
   ok('NPC matching prefers the longest complete name at an overlapping prefix',sr20FindNPC('','I speak with Anna Vale')?.name==='Anna Vale');
   ok('An explicitly selected NPC overrides free-text mention order',sr20FindNPC('Ann','I speak with Bran Holt, then Ann')?.name==='Ann');
