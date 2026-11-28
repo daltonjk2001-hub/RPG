@@ -151,6 +151,9 @@ try {
   assert('Smart quotation marks are also ignored when detecting declared actions', T.requiresDedicatedCombatAction('I warn the guard, “I attack the captain.”') === false);
   assert('Quoted words remain part of intent when the player explicitly declares them as their action', T.plan('I try to "sneak past the armed sentries while they watch the only doorway."').requiresCheck === true);
   assert('A quoted attack remains a combat action when the player explicitly declares it', T.requiresDedicatedCombatAction('I will "attack the captain."') === true);
+  assert('A player who says they are going to cast a spell is routed to the spell controls', T.requiresDedicatedCombatAction('I am going to "cast Fireball at the captain."') === true);
+  assert('A player who decides to attack is routed to the combat controls', T.requiresDedicatedCombatAction('I decide to "attack the captain."') === true);
+
   assert('A quoted attack inside reported dialogue remains context rather than player intent', T.requiresDedicatedCombatAction('I tell Mara, "I will attack the captain."') === false);
   assert('Explicitly declared quoted steps remain visible to multi-step detection', T.multiStepActions('I search the room, then I choose to "pick the lock".').length === 2);
 

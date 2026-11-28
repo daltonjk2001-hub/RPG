@@ -151,3 +151,10 @@ Automated tests cannot validate whether narration is compelling or whether DC ch
 - First-person lead-ins such as "I try to", "I intend to", "I will", and "my action is" preserve the quoted action for classification. Reported speech such as "I tell Mara, 'I will attack'" remains masked.
 - The same boundary applies to risk checks, dedicated combat routing, impossibility checks, target matching, and multi-step detection because they share the quote scanner.
 - Regression coverage verifies a quoted risky action, a quoted declared attack, reported attack dialogue, and a quoted second step after "then".
+
+
+## V23.6.2 — Recognize declared combat verbs with natural auxiliaries
+
+- Dedicated Combat/Spells routing now recognizes common first-person intent forms such as "I will attack", "I am going to cast", "I intend to strike", and "I decide to attack", including when the verb phrase is quoted as the player's own declared action.
+- The quote-context rule still suppresses the same words when they occur inside another character's reported dialogue.
+- Added regressions for future/intent verb forms and quoted reported speech.
