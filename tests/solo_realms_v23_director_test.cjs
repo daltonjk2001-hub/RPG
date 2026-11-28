@@ -184,6 +184,16 @@ try {
   assert('A guarded stealth route still requires a check', T.plan('I sneak past the armed sentries while they watch the only doorway.').requiresCheck === true);
   assert('A difficult exposed climb still requires a check', T.plan('I climb the sheer cliff during a storm.').requiresCheck === true);
   assert('Swimming through deep, fast-flowing water still requires a check', T.plan('I swim across the deep, fast-flowing river.').requiresCheck === true);
+  assert('A one-off climb is a local action, not a four-hour journey', T.plan('I climb the stone staircase to the upper hall.').mode === 'campaign' && T.plan('I climb the stone staircase to the upper hall.').detectedMode === 'travel');
+  assert('A one-off hazardous river crossing is checked without becoming a full travel watch', T.plan('I cross the raging river during a storm.').mode === 'campaign' && T.plan('I cross the raging river during a storm.').requiresCheck === true);
+  assert('Explicit journey progression remains travel mode', T.plan('We hike along the mountain road to the next village.').mode === 'travel');
+  const localTraversalFallback = T.plan('I climb the stone staircase to the upper hall.');
+  const modelTravelLeak = T.validateModelPlan({ mode: 'travel', requiresCheck: false, skill: null, dc: null, reason: 'Advance four hours.' }, 'I climb the stone staircase to the upper hall.', localTraversalFallback);
+  assert('A connected model cannot turn a one-off local climb into a supply-consuming travel watch', modelTravelLeak.source !== 'connected-model' && modelTravelLeak.mode === 'campaign');
+  const journeyFallback = T.plan('We travel along the open road to the next village.');
+  const modelTravelDowngrade = T.validateModelPlan({ mode: 'campaign', requiresCheck: false, skill: null, dc: null, reason: 'Do not spend supplies.' }, 'We travel along the open road to the next village.', journeyFallback);
+  assert('A connected model cannot erase the time and supply costs of an established journey', modelTravelDowngrade.source !== 'connected-model' && modelTravelDowngrade.mode === 'travel');
+
   const cliffPlan = T.plan('I climb the sheer cliff during a storm.');
   assert('A hazardous climb is classified as travel and selects Athletics', cliffPlan.mode === 'travel' && cliffPlan.skill === 'Athletics' && cliffPlan.requiresCheck === true);
   const swimPlan = T.plan('I swim across the deep, fast-flowing river.');
@@ -214,6 +224,19 @@ try {
   let attackRejected = false;
   try { T.resolve('I attack the bandit'); } catch (error) { attackRejected = /dedicated Combat or Spells controls/.test(error.message); }
   assert('The local adjudicator refuses to fake an ability check for a weapon attack', attackRejected);
+
+  reset();
+  const watchBeforeLocalClimb = T.state.campaign.sr20.clock.watch;
+  const rationsBeforeLocalClimb = T.state.character.inventory.find(item => item.name === 'Rations')?.count;
+  const waterBeforeLocalClimb = T.state.character.inventory.find(item => item.name === 'Waterskin')?.count;
+  const localClimb = T.resolve('I climb the stone staircase to the upper hall.');
+  assert('A harmless staircase climb resolves without a roll or travel-watch advance', localClimb.noRoll === true && localClimb.mode === 'campaign' && T.state.campaign.sr20.clock.watch === watchBeforeLocalClimb);
+  assert('A harmless staircase climb does not consume food or water', T.state.character.inventory.find(item => item.name === 'Rations')?.count === rationsBeforeLocalClimb && T.state.character.inventory.find(item => item.name === 'Waterskin')?.count === waterBeforeLocalClimb);
+
+  reset();
+  const watchBeforeRiskyClimb = T.state.campaign.sr20.clock.watch;
+  const riskyClimb = T.resolve('I climb the sheer cliff during a storm.', { roll: 15 });
+  assert('A hazardous local climb still rolls Athletics without advancing a four-hour travel watch', riskyClimb.noRoll === false && riskyClimb.mode === 'campaign' && riskyClimb.skill === 'Athletics' && T.state.campaign.sr20.clock.watch === watchBeforeRiskyClimb);
 
   reset();
   const safeTravel = T.resolve('We travel along the open road to the next village.');

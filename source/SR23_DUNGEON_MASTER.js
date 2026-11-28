@@ -229,6 +229,13 @@ function sr23ImpossibleActionReason(action) {
   return '';
 }
 
+function sr23IsLocalTraversalOnly(action) {
+  const text = sr23MaskQuotedText(String(action || '')).toLowerCase();
+  const physicalMovement = /\b(?:climb\w*|leap\w*|jump\w*|swim\w*|cross\w*)\b/.test(text);
+  const routeProgression = /\b(?:travel\w*|journey\w*|march\w*|hike\w*|sail\w*|ride\w*|set out|move camp|navigate\w*|continue (?:down|along|toward|to)|head (?:to|toward)|make our way|follow (?:the )?road)\b/.test(text);
+  return physicalMovement && !routeProgression;
+}
+
 function sr23PlanAction(text, options = {}) {
   const action = String(text || '').trim().slice(0, 500);
   if (!action) throw new Error('Describe what your character is trying to do.');
@@ -240,11 +247,12 @@ function sr23PlanAction(text, options = {}) {
   const rest = mode === 'survival' && sr23IsRest(action);
   const impossible = !!impossibleReason;
   const requiresCheck = !impossible && !rest && sr23HasMeaningfulRisk(action, mode);
+  const localTraversalOnly = mode === 'travel' && requestedMode !== 'travel' && sr23IsLocalTraversalOnly(action);
   const target = typeof sr20FindNPC === 'function' ? sr20FindNPC(options.target, action) : null;
   const skill = requiresCheck ? sr23SkillFor(mode, action, options.skill) : null;
   const dc = requiresCheck ? sr23DifficultyDC(action) : null;
-  let finalMode = mode;
-  let finalTarget = target?.name || String(options.target || '');
+  let finalMode = localTraversalOnly ? 'campaign' : mode;
+  let finalTarget = localTraversalOnly ? '' : (target?.name || String(options.target || ''));
   if (!requiresCheck && (mode === 'social' || mode === 'exploration')) {
     finalMode = 'campaign';
     finalTarget = '';
@@ -255,7 +263,7 @@ function sr23PlanAction(text, options = {}) {
       ? 'Resting is a time-and-resource activity; it does not call for an ability check by default.'
     : requiresCheck
       ? 'The outcome is uncertain and a meaningful consequence is at stake.'
-      : mode === 'travel'
+      : finalMode === 'travel'
         ? 'The route has no stated hazard; ordinary travel advances time and uses supplies without a check.'
         : 'The action is straightforward or unopposed; no roll is needed.';
   return {
@@ -293,6 +301,10 @@ function sr23ValidateModelPlan(candidate, action, fallback = sr23PlanAction(acti
     ? String(candidate.mode).toLowerCase() : fallback.mode;
   if (typeof candidate.requiresCheck !== 'boolean') return fallback;
   if (fallback.impossible || sr23IsRest(action)) return fallback;
+  // Travel mode advances a full watch and consumes party supplies. A connected
+  // model cannot add those costs to a local action or erase them from a route
+  // the deterministic Director has already identified as journey progression.
+  if ((mode === 'travel') !== (fallback.mode === 'travel')) return fallback;
   // A connected model may clarify a local no-roll plan, but it cannot waive a
   // check already required by meaningful risk in the deterministic fallback.
   if (fallback.requiresCheck && candidate.requiresCheck === false) return fallback;
@@ -721,6 +733,7 @@ globalThis.__SR23_TEST = {
   skillFor: sr23SkillFor,
   dcFor: sr23DifficultyDC,
   plan: sr23PlanAction,
+  isLocalTraversalOnly: sr23IsLocalTraversalOnly,
   ensure: sr23EnsureCampaign,
   record: sr23RecordEvent,
   retrieve: sr23RetrieveMemories,

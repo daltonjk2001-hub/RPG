@@ -175,3 +175,12 @@ Automated tests cannot validate whether narration is compelling or whether DC ch
 - Added paired safe/risky regressions so a connected model cannot reintroduce pointless checks by waiving only some of the cases.
 
 - Hazardous climbs, leaps, jumps, swims, and crossings are classified as physical travel attempts, using Athletics by default; balance and acrobatic traversal language can select Acrobatics instead of default Survival.
+
+
+## V23.7.2 — Local traversal does not consume journey watches
+
+- A one-off climb, leap, jump, swim, or crossing is resolved as a local campaign action unless the player explicitly describes route progression (travel, journey, march, hike, sail, ride, moving camp, or navigating onward).
+- Safe local movement happens without a check and without consuming a four-hour watch, food, or water. A hazardous local traversal still receives the appropriate skill check, but does not automatically charge the full travel watch.
+- Explicit journey progression remains travel mode and continues to advance the world clock, consume supplies, and process travel effects.
+- Connected model rulings cannot convert a local maneuver into a supply-consuming travel watch or downgrade an established journey to avoid its time/resource costs.
+- Regression coverage verifies the planning boundary, connected-model restrictions, and actual resolver clock/inventory effects for local and long-distance actions.
