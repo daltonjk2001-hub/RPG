@@ -189,6 +189,15 @@ try {
   assert('Spell casts are routed to their dedicated resolver', T.requiresDedicatedCombatAction('I cast Fireball at the ogre'));
   assert('Asking an NPC whether they can cast a spell is not mistaken for the player casting', T.requiresDedicatedCombatAction('I ask Mara whether she can cast Fireball.') === false);
   assert('Discussing an enemy attack does not route the player to Combat controls', T.requiresDedicatedCombatAction('I discuss the bandit’s attack pattern with Mara.') === false);
+  const discussionOfCombat = T.plan('I discuss the bandit’s attack pattern with Mara.');
+  assert('Discussing an enemy attack is treated as a routine social interaction, not a tactical move', discussionOfCombat.detectedMode === 'social' && discussionOfCombat.noRoll === true);
+  const enemyAction = T.inferIntent('The guard attacks me from behind.');
+  assert('An enemy action is not classified as the player making a tactical attack', enemyAction.mode !== 'tactical' && enemyAction.verb === '');
+  const namedNpcAction = T.inferIntent('Mara Venn casts Fireball at the bandit.');
+  assert('A known NPC acting in a sentence is not treated as the player casting a spell', namedNpcAction.mode !== 'tactical' && namedNpcAction.verb === '');
+  assert('First-person player combat intent remains tactical', T.inferIntent('I attack the guard.').mode === 'tactical');
+  assert('First-person player intent after an enemy action is still recognized', T.inferIntent('The guard attacks me; I attack him back.').mode === 'tactical');
+
   assert('A creature attacking the player is not treated as the player attacking', T.requiresDedicatedCombatAction('The guard attacks me from behind.') === false);
   assert('A player explicitly using a teleportation spell is routed to Spells', T.requiresDedicatedCombatAction('I use a teleportation spell to reach the distant tower.') === true);
   assert('A player explicitly teleporting by a spell is routed to Spells', T.requiresDedicatedCombatAction('I teleport to the tower using my spell.') === true);

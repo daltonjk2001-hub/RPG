@@ -215,3 +215,12 @@ Automated tests cannot validate whether narration is compelling or whether DC ch
 - Routine no-roll conversation is explicitly barred from inventing relationship changes.
 - The prompt includes the actual target and result; the deterministic rules engine still owns all relationship, inventory, quest, and other state changes.
 - Added prompt-contract regressions for failed, successful, and routine social interactions.
+
+
+## V23.10 — Distinguish player actions from reported and NPC actions
+
+- Added ordinary communication verbs such as discuss, tell, say, describe, explain, mention, report, and recount to social-intent recognition.
+- The intent parser now suppresses tactical/action verbs whose grammatical subject is a non-player actor (articles/pronouns, known NPCs, companions, or party members). A sentence describing an enemy or NPC taking an action no longer becomes a player action.
+- Suppressed non-player actions do not fall through to the older broad mode heuristic and accidentally become tactical checks.
+- First-person player action remains recognized, including when it follows an enemy action in the same sentence.
+- Regression coverage includes discussing an enemy's attack, an enemy attacking the player, a known NPC casting a spell, and a player counterattacking.

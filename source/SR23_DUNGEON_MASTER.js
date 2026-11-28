@@ -8,7 +8,7 @@ const SR23_EVENT_LIMIT = 240;
 const SR23_MEMORY_LIMIT = 8;
 
 const SR23_INTENT_RULES = [
-  { mode: 'social', pattern: /\b(?:persuad\w*|convinc\w*|negotia\w*|bargain\w*|deceiv\w*|lie|bluff\w*|intimidat\w*|threaten\w*|bribe\w*|interrogat\w*|apologiz\w*|plead\w*|parley|talk|speak|ask|question)\b/gi },
+  { mode: 'social', pattern: /\b(?:persuad\w*|convinc\w*|negotia\w*|bargain\w*|deceiv\w*|lie|bluff\w*|intimidat\w*|threaten\w*|bribe\w*|interrogat\w*|apologiz\w*|plead\w*|parley|talk|speak|ask|question|tell|say|discuss\w*|describ\w*|explain\w*|mention\w*|report\w*|recount\w*|chat\w*|converse\w*)\b/gi },
   { mode: 'tactical', pattern: /\b(?:attack\w*|fight\w*|strike\w*|shoot\w*|stab\w*|slash\w*|ambush\w*|flank\w*|parry\w*|disarm\w*|grapple\w*|retreat\w*|withdraw\w*|defend\w*|take cover|dodge\w*|charge\w*)\b/gi },
   { mode: 'survival', pattern: /\b(?:make camp|camp|take a rest|short rest|long rest|rest(?!\s+of)|sleep|forage\w*|hunt\w*|fish\w*|gather\w*|cook\w*|repair\w*|craft\w*|treat wounds|purify|boil water|collect water)\b/gi },
   { mode: 'travel', pattern: /\b(?:travel\w*|journey\w*|march\w*|hike\w*|climb\w*|leap\w*|jump\w*|swim\w*|cross\w*|sail\w*|ride\w*|set out|move camp|navigate\w*)\b/gi },
@@ -91,19 +91,51 @@ function sr23IsNegated(text, index) {
   return /\b(?:do not|don't|never|avoid|instead of|rather than|not|won't|wouldn't|can't|cannot|shouldn't|mustn't|refuse to|decline to)\s+(?:(?:try|attempt|want|plan|intend|choose|decide)\s+to\s+)?(?:\w+\s+){0,2}$/i.test(prefix);
 }
 
+function sr23IsNonPlayerActionSubject(text, index) {
+  const value = String(text || '');
+  const before = value.slice(0, Math.max(0, index));
+  let clauseStart = Math.max(
+    before.lastIndexOf('.'), before.lastIndexOf('!'), before.lastIndexOf('?'), before.lastIndexOf(';')
+  );
+  for (const connector of [' then ', ' and then ', ' after ', ' while ', ' when ', ' because ', ' as ']) {
+    clauseStart = Math.max(clauseStart, before.toLowerCase().lastIndexOf(connector));
+  }
+  const prefix = before.slice(clauseStart + 1).trim();
+  if (/^(?:the|a|an|this|that|his|her|their|its|our)\s+[\p{L}\p{N}'-]+/iu.test(prefix)) return true;
+  if (/^my\s+(?:companion|familiar|pet|summon|ally|hireling)\b/i.test(prefix)) return true;
+  const campaign = typeof state !== 'undefined' ? state?.campaign : null;
+  const knownActors = [
+    ...(Array.isArray(campaign?.npcs) ? campaign.npcs : []),
+    ...(Array.isArray(campaign?.companions) ? campaign.companions : []),
+    ...(Array.isArray(campaign?.party) ? campaign.party : [])
+  ];
+  const lowerPrefix = prefix.toLowerCase();
+  return knownActors.some(actor => {
+    const name = String(actor?.name || '').trim().toLowerCase();
+    if (!name || !lowerPrefix.startsWith(name)) return false;
+    const boundary = lowerPrefix[name.length] || '';
+    return !boundary || !/[\p{L}\p{N}]/u.test(boundary);
+  });
+}
+
 function sr23FindIntent(text) {
   const action = sr23MaskQuotedText(String(text || ''));
   const matches = [];
+  let suppressedNonPlayerAction = false;
   for (const rule of SR23_INTENT_RULES) {
     rule.pattern.lastIndex = 0;
     for (const match of action.matchAll(rule.pattern)) {
-      if (!sr23IsNegated(action, match.index)) {
-        matches.push({ mode: rule.mode, index: match.index, verb: match[0].toLowerCase() });
+      if (sr23IsNegated(action, match.index)) continue;
+      if (sr23IsNonPlayerActionSubject(action, match.index)) {
+        suppressedNonPlayerAction = true;
+        continue;
       }
+      matches.push({ mode: rule.mode, index: match.index, verb: match[0].toLowerCase() });
     }
   }
   matches.sort((a, b) => a.index - b.index);
   if (matches.length) return matches[0];
+  if (suppressedNonPlayerAction) return { mode: 'campaign', index: -1, verb: '' };
   return { mode: typeof sr21InferMode === 'function' ? sr21InferMode(action) : 'campaign', index: -1, verb: '' };
 }
 
