@@ -196,3 +196,12 @@ Automated tests cannot validate whether narration is compelling or whether DC ch
 - A normal bridge is no longer treated as hazardous solely because the action says "bridge"; a damaged, sagging, broken, or rope bridge remains a contextual obstacle, as do explicitly unstable/collapsing crossings.
 
 - Calm shallow water and ordinary bodies of water are no longer treated as hazards solely by the noun "river", "lake", "sea", or "ocean". Deep water, a strong current, undertow, rapids, flooding, or other stated danger still triggers risk adjudication.
+
+
+## V23.8 — Declared-action routing for Combat and Spells
+
+- Dedicated Combat/Spells routing now requires a declared action at the start of the player's statement (including common first-person auxiliaries and imperative commands), instead of reacting to any occurrence of words such as "attack" or "cast" anywhere in the sentence.
+- Asking whether an NPC can cast a spell, discussing an enemy's attack, or reporting that the player plans to attack later is no longer mistaken for an immediate Combat/Spells action.
+- Explicit use of a spell, teleportation method, scroll, wand, rune, or artifact is routed to the dedicated Spells path so an extraordinary method cannot become a free no-roll result in the general action form.
+- Existing quote isolation and negation handling remain authoritative: quoted reported speech and negated use do not trigger the dedicated route, while a player explicitly declaring a quoted attack still does.
+- Regression coverage includes indirect questions, reported intent, hostile actions by another creature, explicit spell-use phrasing, and the existing direct attack/cast verbs.

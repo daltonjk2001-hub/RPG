@@ -165,6 +165,15 @@ try {
   assert('A direct attack is classified as tactical', T.inferIntent('I attack the bandit').mode === 'tactical');
   assert('Weapon attacks are not adjudicated as ability checks in the free-form action form', T.requiresDedicatedCombatAction('I attack the bandit'));
   assert('Spell casts are routed to their dedicated resolver', T.requiresDedicatedCombatAction('I cast Fireball at the ogre'));
+  assert('Asking an NPC whether they can cast a spell is not mistaken for the player casting', T.requiresDedicatedCombatAction('I ask Mara whether she can cast Fireball.') === false);
+  assert('Discussing an enemy attack does not route the player to Combat controls', T.requiresDedicatedCombatAction('I discuss the bandit’s attack pattern with Mara.') === false);
+  assert('A creature attacking the player is not treated as the player attacking', T.requiresDedicatedCombatAction('The guard attacks me from behind.') === false);
+  assert('A player explicitly using a teleportation spell is routed to Spells', T.requiresDedicatedCombatAction('I use a teleportation spell to reach the distant tower.') === true);
+  assert('A player explicitly teleporting by a spell is routed to Spells', T.requiresDedicatedCombatAction('I teleport to the tower using my spell.') === true);
+  assert('A reported intention to attack in unquoted speech is not itself a combat action', T.requiresDedicatedCombatAction('I tell Mara that I will attack the captain tomorrow.') === false);
+  assert('A player directly declaring an attack with natural auxiliaries still routes to Combat', T.requiresDedicatedCombatAction('I am going to attack the captain.') === true);
+  assert('Negated spell use does not route the player to Spells', T.requiresDedicatedCombatAction("I won't use a teleportation spell.") === false);
+
   assert('A negated attack does not force the combat resolver', !T.requiresDedicatedCombatAction("I don't attack the guard; I persuade him instead"));
   assert('Connected model adjudication is installed as a document-level capture handler', documentListeners.some(item => item.type === 'submit' && item.capture === true));
   assert('An investigation is classified as exploration', T.inferIntent('I investigate the muddy tracks').mode === 'exploration');

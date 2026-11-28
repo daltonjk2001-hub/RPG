@@ -275,18 +275,25 @@ function sr23PlanAction(text, options = {}) {
 }
 
 function sr23RequiresDedicatedCombatAction(action) {
-  const text = sr23MaskQuotedText(String(action || ''));
+  const text = sr23MaskQuotedText(String(action || '')).trim();
+  const auxiliaries = /(?:(?:quickly|carefully|immediately|will|would|am\s+going\s+to|intend\s+to|plan\s+to|try\s+to|attempt\s+to|decide\s+to|choose\s+to|want\s+to)\s+)?/i;
+  const negators = /(?:(?:do\s+not|don't|never|avoid|not|won't|wouldn't|can't|cannot|shouldn't|mustn't|refuse\s+to|decline\s+to)\s+)?/i;
+  const infinitive = /(?:(?:try|attempt|want|plan|intend|choose|decide)\s+to\s+)?/i;
   const patterns = [
-    /\b(?:i|we|my character)\s+(?:(?:quickly|carefully|immediately|will|would|am\s+going\s+to|intend\s+to|plan\s+to|try\s+to|attempt\s+to|decide\s+to|choose\s+to|want\s+to)\s+)?(?:attack|strike|stab|slash|shoot|fire|swing|cast)\b/gi,
-    /\b(?:attack|strike|stab|slash|shoot|fire|swing|cast)\b/gi,
-    /\b(?:make|take) an attack\b/gi,
-    /\bcast\s+(?:a\s+|the\s+|my\s+)?spell\b/gi
+    /^(?:i|we|my character)\s+(?:(?:quickly|carefully|immediately|will|would|am\s+going\s+to|intend\s+to|plan\s+to|try\s+to|attempt\s+to|decide\s+to|choose\s+to|want\s+to)\s+)?(?:(?:do\s+not|don't|never|avoid|not|won't|wouldn't|can't|cannot|shouldn't|mustn't|refuse\s+to|decline\s+to)\s+)?(?:(?:try|attempt|want|plan|intend|choose|decide)\s+to\s+)?(attack|strike|stab|slash|shoot|fire|swing|cast)\b/i,
+    /^(?:(?:do\s+not|don't|never|avoid|not|won't|wouldn't|can't|cannot|shouldn't|mustn't|refuse\s+to|decline\s+to)\s+)?(attack|strike|stab|slash|shoot|fire|swing|cast)\b/i,
+    /^(?:i|we|my character)\s+(?:(?:quickly|carefully|immediately)\s+)?(?:(?:do\s+not|don't|never|not|won't|wouldn't|can't|cannot|shouldn't|mustn't|refuse\s+to|decline\s+to)\s+)?((?:make|take) an attack)\b/i,
+    /^(?:(?:do\s+not|don't|never|not|won't|wouldn't|can't|cannot|shouldn't|mustn't|refuse\s+to|decline\s+to)\s+)?((?:make|take) an attack)\b/i,
+    /^(?:i|we|my character)\s+(?:(?:quickly|carefully|immediately|will|would|am\s+going\s+to|intend\s+to|plan\s+to|try\s+to|attempt\s+to|decide\s+to|choose\s+to|want\s+to)\s+)?(?:(?:do\s+not|don't|never|not|won't|wouldn't|can't|cannot|shouldn't|mustn't|refuse\s+to|decline\s+to)\s+)?(?:(?:try|attempt|want|plan|intend|choose|decide)\s+to\s+)?(use|invoke|activate|channel)\b.{0,80}\b(?:spell|magic|teleportation|plane\s+shift|wish|scroll|wand|rune|artifact)\b/i,
+    /^(?:(?:do\s+not|don't|never|not|won't|wouldn't|can't|cannot|shouldn't|mustn't|refuse\s+to|decline\s+to)\s+)?(use|invoke|activate|channel)\b.{0,80}\b(?:spell|magic|teleportation|plane\s+shift|wish|scroll|wand|rune|artifact)\b/i,
+    /^(?:i|we|my character)\s+(?:(?:quickly|carefully|immediately|will|would|am\s+going\s+to|intend\s+to|plan\s+to|try\s+to|attempt\s+to|decide\s+to|choose\s+to|want\s+to)\s+)?(?:(?:do\s+not|don't|never|not|won't|wouldn't|can't|cannot|shouldn't|mustn't|refuse\s+to|decline\s+to)\s+)?(?:(?:try|attempt|want|plan|intend|choose|decide)\s+to\s+)?(teleport|plane\s+shift)\b.{0,80}\b(?:spell|magic|teleportation|plane\s+shift|wish|scroll|wand|rune|artifact)\b/i
   ];
   for (const pattern of patterns) {
-    pattern.lastIndex = 0;
-    for (const match of text.matchAll(pattern)) {
-      if (!sr23IsNegated(text, match.index)) return true;
-    }
+    const match = text.match(pattern);
+    if (!match) continue;
+    const verb = String(match[1] || '').toLowerCase();
+    const verbIndex = verb ? text.toLowerCase().indexOf(verb) : 0;
+    if (!sr23IsNegated(text, Math.max(0, verbIndex))) return true;
   }
   return false;
 }
