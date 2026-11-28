@@ -101,8 +101,8 @@ function sr20FindNPC(target,text){
   while(index>=0){
    const before=index>0?input[index-1]:'';
    const after=input[index+name.length]||'';
-   const leftBoundary=!before||!/[a-z0-9]/i.test(before);
-   const rightBoundary=!after||!/[a-z0-9]/i.test(after);
+   const leftBoundary=!before||!/[\\p{L}\\p{N}]/u.test(before);
+   const rightBoundary=!after||!/[\\p{L}\\p{N}]/u.test(after);
    if(leftBoundary&&rightBoundary){found=index;break;}
    index=input.indexOf(name,index+1);
   }
