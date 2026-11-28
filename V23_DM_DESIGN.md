@@ -194,3 +194,5 @@ Automated tests cannot validate whether narration is compelling or whether DC ch
 - Regression tests cover each hazard family and retain the typical DC ladder.
 
 - A normal bridge is no longer treated as hazardous solely because the action says "bridge"; a damaged, sagging, broken, or rope bridge remains a contextual obstacle, as do explicitly unstable/collapsing crossings.
+
+- Calm shallow water and ordinary bodies of water are no longer treated as hazards solely by the noun "river", "lake", "sea", or "ocean". Deep water, a strong current, undertow, rapids, flooding, or other stated danger still triggers risk adjudication.
