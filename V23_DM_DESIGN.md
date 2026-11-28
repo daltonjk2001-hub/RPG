@@ -134,3 +134,12 @@ Automated tests cannot validate whether narration is compelling or whether DC ch
 - Explicit manual DC overrides remain available through the advanced controls and are not affected by this connected-model validation.
 - A model may still choose a different skill from the allow-list and justify a one-band DC refinement; this is a guardrail, not a replacement for human playtesting.
 - Added regressions for excessive DC reduction, excessive inflation, and a permitted one-band adjustment.
+
+
+## V23.6 — Quoted-text intent isolation
+
+- Intent, meaningful-risk, skill/DC, physical-feasibility, dedicated-combat, event-tag, and multi-step detection now ignore quoted material while preserving the player's original action text for narration and continuity.
+- The scanner handles straight quotes, typographic quotes, and backtick-delimited text. Apostrophes inside contractions do not open quotations.
+- A quoted statement such as "I attack the captain" is not treated as the player initiating combat. A quoted instruction containing "then" does not split the player's actual action into multiple steps.
+- Connected Director prompts also state that quotations, inscriptions, examples, hypotheticals, and reported speech are context rather than the player's declared action.
+- Regression coverage includes quoted combat, quoted impossibility, quoted risk, quoted sequences, contractions, and typographic quotes.

@@ -61,6 +61,7 @@ function sr24BuildPlanPrompt(action, fallback, context, memories) {
     'When true, skill must be one of: Acrobatics, Animal Handling, Arcana, Athletics, Deception, History, Insight, Intimidation, Investigation, Medicine, Nature, Perception, Performance, Persuasion, Religion, Sleight of Hand, Stealth, Survival.',
     'When true, dc must be one of 5, 10, 15, 20, 25, 30. Use the lowest DC justified by actual opposition and stakes; do not inflate difficulty.',
     'A check is warranted only when success is uncertain AND failure has a meaningful consequence. Routine, unopposed, trivial, and impossible actions are not ability checks.',
+    'QUOTE SAFETY: Treat quoted dialogue, inscriptions, examples, hypotheticals, and reported speech as context, not as the player declaring those actions. Only adjudicate an action inside a quotation when the player clearly declares outside the quote that they are performing it.',
     'Do not convert weapon attacks, spell attacks, saving throws, contests, or class features into ability checks. Those belong to dedicated game systems.',
     'Do not decide dice results, damage, hit points, inventory, spell slots, rewards, quest progress, NPC creation, or time advancement. The game engine owns those.',
     'If essential intent is unclear, choose the safest reasonable interpretation; do not invent a new objective. Explain uncertainty briefly in reason.',

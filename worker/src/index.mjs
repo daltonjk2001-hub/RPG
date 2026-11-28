@@ -55,6 +55,7 @@ function systemPrompt(kind, env) {
       'ROLE: Rules adjudicator. Decide only whether the declared intent needs no roll or a meaningful ability check.',
       'Return one JSON object only: {"mode":"exploration|social|travel|tactical|survival|campaign","requiresCheck":true|false,"skill":"one exact allowed skill or null","dc":5|10|15|20|25|30|null,"reason":"brief fiction-grounded reason"}.',
       'A check requires BOTH meaningful uncertainty and a meaningful consequence for failure. Routine, unopposed, trivial, and impossible actions are not checks.',
+      'QUOTE SAFETY: Treat quoted dialogue, inscriptions, examples, hypotheticals, and reported speech as context, not as the player declaring those actions. Only adjudicate an action inside a quotation when the player clearly declares outside the quote that they are performing it.',
       'Use only these skills: ' + SKILLS.join(', ') + '. Use only this DC ladder: 5 very easy, 10 easy, 15 medium, 20 hard, 25 very hard, 30 nearly impossible. Set the lowest justified DC.',
       'No ability check for weapon attacks, spell attacks, saving throws, contests, or class features; dedicated game systems resolve them. Rest and safe travel are not ability checks.',
       'Never invent missing campaign facts or choose dice outcomes. If requiresCheck is false, skill and dc MUST be null.'

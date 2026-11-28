@@ -19,13 +19,56 @@ function sr23Normalize(value) {
   return String(value || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
 }
 
+function sr23MaskQuotedText(value) {
+  const text = String(value || '');
+  const masked = text.split('');
+  const backtick = String.fromCharCode(96);
+  let quoteEnd = '';
+  let escaped = false;
+  for (let i = 0; i < text.length; i++) {
+    const character = text[i];
+    if (quoteEnd) {
+      if (escaped) {
+        masked[i] = character === '\n' || character === '\r' ? character : ' ';
+        escaped = false;
+        continue;
+      }
+      if (character === '\\') {
+        masked[i] = ' ';
+        escaped = true;
+        continue;
+      }
+      const previous = text[i - 1] || '';
+      const next = text[i + 1] || '';
+      const apostropheInsideWord = quoteEnd === "'" &&
+        /[\p{L}\p{N}]/u.test(previous) && /[\p{L}\p{N}]/u.test(next);
+      masked[i] = character === '\n' || character === '\r' ? character : ' ';
+      if (character === quoteEnd && !apostropheInsideWord) quoteEnd = '';
+      continue;
+    }
+    let closesWith = '';
+    if (character === '"' && text.indexOf('"', i + 1) >= 0) closesWith = '"';
+    else if (character === "'" && text.indexOf("'", i + 1) >= 0) {
+      const previous = text[i - 1] || '';
+      if (!/[\p{L}\p{N}]/u.test(previous)) closesWith = "'";
+    } else if (character === '“' && text.indexOf('”', i + 1) >= 0) closesWith = '”';
+    else if (character === '‘' && text.indexOf('’', i + 1) >= 0) closesWith = '’';
+    else if (character === backtick && text.indexOf(backtick, i + 1) >= 0) closesWith = backtick;
+    if (closesWith) {
+      masked[i] = ' ';
+      quoteEnd = closesWith;
+    }
+  }
+  return masked.join('');
+}
+
 function sr23IsNegated(text, index) {
-  const prefix = String(text || '').slice(Math.max(0, index - 42), index);
+  const prefix = sr23MaskQuotedText(String(text || '')).slice(Math.max(0, index - 42), index);
   return /\b(?:do not|don't|never|avoid|instead of|rather than|not)\s+(?:(?:try|attempt|want|plan|intend)\s+to\s+)?(?:\w+\s+){0,2}$/i.test(prefix);
 }
 
 function sr23FindIntent(text) {
-  const action = String(text || '');
+  const action = sr23MaskQuotedText(String(text || ''));
   const matches = [];
   for (const rule of SR23_INTENT_RULES) {
     rule.pattern.lastIndex = 0;
@@ -41,11 +84,11 @@ function sr23FindIntent(text) {
 }
 
 function sr23IsRest(action) {
-  return /\b(?:make camp|camp|take a rest|short rest|long rest|rest(?!\s+of)|sleep|sleep for the night)\b/i.test(String(action || ''));
+  return /\b(?:make camp|camp|take a rest|short rest|long rest|rest(?!\s+of)|sleep|sleep for the night)\b/i.test(sr23MaskQuotedText(String(action || '')));
 }
 
 function sr23HasMeaningfulRisk(action, mode) {
-  const text = String(action || '').toLowerCase();
+  const text = sr23MaskQuotedText(String(action || '')).toLowerCase();
   const explicit = /\b(?:under fire|while pursued|during a storm|blizzard|flood|raging river|deadly|dangerous|unstable|collapsing|one chance|time is running out|guarded|watched|sentinels?|sentries|trapped|trap|locked|sealed|hidden|secret|concealed|contested|resist\w*|force open|break down|escape|steal|pickpocket\w*|unlock(?:ing|s)?|pick the lock|disarm|sneak|hide from|avoid detection|track|trail|forage|hunt|fish|climb|leap|swim|cross|persuad\w*|convinc\w*|negotia\w*|lie|deceiv\w*|bluff\w*|intimidat\w*|threaten\w*|bribe|interrogat\w*|repair|craft|treat wounds)\b/.test(text);
   if (mode === 'travel') return explicit;
   if (mode === 'social') return explicit || /\b(?:make them|get him to|get her to|win over|change their mind|reveal|confess)\b/.test(text);
@@ -56,17 +99,25 @@ function sr23HasMeaningfulRisk(action, mode) {
 }
 
 function sr23FindMultiStepActions(action) {
-  const text = String(action || '').trim();
+  const original = String(action || '').trim();
+  const searchable = sr23MaskQuotedText(original);
   // Only explicit sequencing language or a semicolon creates a boundary.
-  // This avoids treating ordinary compound phrasing ("talk and negotiate")
-  // as multiple independent actions.
-  const parts = text.split(/(?:\s*;\s*|,?\s+\b(?:and\s+then|then|after that|afterwards|afterward|next|finally|before I|after I|once I)\b\s*)/i);
+  // Splitting uses the quote-masked copy but returns the player's original wording.
+  const separator = /(?:\s*;\s*|,?\s+\b(?:and\s+then|then|after that|afterwards|afterward|next|finally|before I|after I|once I)\b\s*)/gi;
+  const ranges = [];
+  let cursor = 0;
+  for (const match of searchable.matchAll(separator)) {
+    ranges.push([cursor, match.index]);
+    cursor = match.index + match[0].length;
+  }
+  ranges.push([cursor, original.length]);
   const steps = [];
-  for (const part of parts) {
-    const step = String(part || '').replace(/^[,.;\s]+|[,.;\s]+$/g, '').trim();
-    if (!step || sr23IsRest(step)) continue;
-    const detected = sr23FindIntent(step);
-    if (!detected.verb || !sr23HasMeaningfulRisk(step, detected.mode)) continue;
+  for (const [start, end] of ranges) {
+    const step = original.slice(start, end).replace(/^[,.;\s]+|[,.;\s]+$/g, '').trim();
+    const visibleStep = searchable.slice(start, end).trim();
+    if (!step || sr23IsRest(visibleStep)) continue;
+    const detected = sr23FindIntent(visibleStep);
+    if (!detected.verb || !sr23HasMeaningfulRisk(visibleStep, detected.mode)) continue;
     steps.push(step.slice(0, 180));
   }
   return steps.length >= 2 ? steps : [];
@@ -80,7 +131,7 @@ function sr23MultiStepActionMessage(steps) {
 function sr23SkillFor(mode, action, chosen) {
   const supplied = String(chosen || '').trim();
   if (supplied && supplied.toLowerCase() !== 'auto') return supplied;
-  const text = String(action || '').toLowerCase();
+  const text = sr23MaskQuotedText(String(action || '')).toLowerCase();
   if (mode === 'social') {
     if (/\b(?:lie|deceiv\w*|bluff\w*|pretend|fake|disguise)\b/.test(text)) return 'Deception';
     if (/\b(?:threaten|intimidat\w*|coerce|scare)\b/.test(text)) return 'Intimidation';
@@ -121,7 +172,7 @@ function sr23SkillFor(mode, action, chosen) {
 }
 
 function sr23DifficultyDC(action) {
-  const text = String(action || '').toLowerCase();
+  const text = sr23MaskQuotedText(String(action || '')).toLowerCase();
   if (/\b(?:nearly impossible|impossible|mythic|legendary|perfectly concealed|unbreakable)\b/.test(text)) return 30;
   if (/\b(?:very hard|masterwork|masterfully|expertly guarded|ancient ward|heavily fortified)\b/.test(text)) return 25;
   if (/\b(?:hard|difficult|dangerous|under fire|while pursued|during a storm|raging river|collapsing|time is running out|sentinels|sentries|trapped)\b/.test(text)) return 20;
@@ -139,7 +190,7 @@ function sr23HasExplicitExtraordinaryMeans(action) {
 }
 
 function sr23ImpossibleActionReason(action) {
-  const text = String(action || '').toLowerCase();
+  const text = sr23MaskQuotedText(String(action || '')).toLowerCase();
   // Only reject the ordinary-physics version of these feats. When the player
   // explicitly describes an extraordinary method, leave capability/ownership
   // adjudication to the Director instead of pre-emptively calling it impossible.
@@ -192,7 +243,7 @@ function sr23PlanAction(text, options = {}) {
 }
 
 function sr23RequiresDedicatedCombatAction(action) {
-  const text = String(action || '');
+  const text = sr23MaskQuotedText(String(action || ''));
   const patterns = [
     /\b(?:i|we|my character)\s+(?:quickly\s+|carefully\s+|immediately\s+)?(?:attack|strike|stab|slash|shoot|fire|swing|cast)\b/gi,
     /^\s*(?:attack|strike|stab|slash|shoot|fire|swing|cast)\b/gi,
@@ -251,6 +302,7 @@ function sr23BuildRulingPrompt(action, fallback, context, memories = []) {
     'You are the adjudicating Dungeon Master for a persistent D&D-inspired campaign.',
     'Return the existing conversation JSON envelope with one string field named reply. The reply value must itself be compact JSON with keys mode, requiresCheck, skill, dc, and reason. Example envelope: {"reply":"{\\\"mode\\\":\\\"social\\\",\\\"requiresCheck\\\":true,\\\"skill\\\":\\\"Persuasion\\\",\\\"dc\\\":15,\\\"reason\\\":\\\"The keeper is reluctant.\\\"}"}.',
     'Decide from the described fiction whether the action is possible, routine, or meaningfully uncertain. An unopposed, routine, or effectively certain action normally needs no roll. Ask for an ability check only when the outcome is uncertain and failure would matter.',
+    'QUOTE SAFETY: Treat quoted dialogue, inscriptions, examples, hypotheticals, and reported speech as context, not as the player declaring those actions. Only adjudicate an action inside a quotation when the player clearly declares outside the quote that they are performing it.',
     'Choose one skill from this exact list when a check is warranted: Acrobatics, Animal Handling, Arcana, Athletics, Deception, History, Insight, Intimidation, Investigation, Medicine, Nature, Perception, Performance, Persuasion, Religion, Sleight of Hand, Stealth, Survival.',
     'Choose the typical DC ladder only: 5 very easy, 10 easy, 15 medium, 20 hard, 25 very hard, 30 nearly impossible. Do not inflate difficulty to punish a creative solution.',
     'Rest and routine safe travel are not ability checks. A weapon attack, spell attack, saving throw, or opposed combat roll is not an ability check; do not convert one into a skill check.',
@@ -344,7 +396,7 @@ function sr23EnsureCampaign() {
 }
 
 function sr23TagsFor(action) {
-  const text = String(action || '').toLowerCase();
+  const text = sr23MaskQuotedText(String(action || '')).toLowerCase();
   const tags = [];
   if (/\b(?:promise|swear|vow|owe you|repay)\b/.test(text)) tags.push('promise');
   if (/\b(?:suspect|believe|think|hypothesis|might be|could be)\b/.test(text)) tags.push('player-hypothesis');

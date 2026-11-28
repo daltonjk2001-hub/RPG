@@ -141,6 +141,14 @@ try {
   assert('The PWA service worker uses a fresh V29 cache namespace', /solo-realms-systems-v29-[a-f0-9]+/.test(pwaServiceWorker));
   assert('GitHub Pages receives the same V25 service-worker cache namespace', pagesServiceWorker === pwaServiceWorker);
   assert('Negated attack is ignored when the player chooses persuasion instead', T.inferIntent("I don't attack the guard; I try to persuade him to let us pass.").mode === 'social');
+  const quotedAttack = "I tell the guard, 'I attack the captain.'";
+  assert('An attack inside quoted dialogue is not classified as the player attacking', T.inferIntent(quotedAttack).verb === '' && T.inferIntent(quotedAttack).mode !== 'tactical');
+  assert('Quoted attack dialogue does not route to dedicated Combat controls', T.requiresDedicatedCombatAction(quotedAttack) === false);
+  assert('Quoted impossible claims do not trigger the physical-impossibility guard', T.impossibleReason("I read the sign: 'Jump to the moon with no magic or equipment.'") === '');
+  assert('Quoted risky wording does not force an ability check', T.plan("I quote the warning: 'sneak past the sentries and steal the key.'").noRoll === true);
+  assert('Quoted sequencing words do not create a multi-step action sequence', T.multiStepActions("I tell Mara: 'Sneak past the sentries, then pick the lock.'").length === 0);
+  assert('Apostrophes in contractions do not begin a quotation or hide unquoted actions', T.inferIntent("I don't attack; I persuade the guard to open the gate.").mode === 'social');
+  assert('Smart quotation marks are also ignored when detecting declared actions', T.requiresDedicatedCombatAction('I warn the guard, “I attack the captain.”') === false);
   assert('A direct attack is classified as tactical', T.inferIntent('I attack the bandit').mode === 'tactical');
   assert('Weapon attacks are not adjudicated as ability checks in the free-form action form', T.requiresDedicatedCombatAction('I attack the bandit'));
   assert('Spell casts are routed to their dedicated resolver', T.requiresDedicatedCombatAction('I cast Fireball at the ogre'));
