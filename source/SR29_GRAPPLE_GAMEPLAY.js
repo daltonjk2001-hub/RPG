@@ -987,8 +987,9 @@ function sr29ApplyTeleportPassenger(passenger,plan){
   const destination={x:Number(plan.to.x),y:Number(plan.to.y)};
   if(!Number.isInteger(destination.x)||!Number.isInteger(destination.y))return false;
   let moved=false;
-  if(companion.pos&&typeof companion.pos==='object'){companion.pos={...destination};moved=true;}
-  if(companion.position&&typeof companion.position==='object'){companion.position={...destination};moved=true;}
+  // Mutate existing position objects so any campaign/UI references remain in sync.
+  if(companion.pos&&typeof companion.pos==='object'){Object.assign(companion.pos,destination);moved=true;}
+  if(companion.position&&typeof companion.position==='object'){Object.assign(companion.position,destination);moved=true;}
   return moved;
 }
 function sr29PlayerTeleportCandidates(player,feet,options={}){
@@ -1289,10 +1290,26 @@ if(typeof sr14CastSpellComplete==='function'){
       log(`${player.name} teleports to an unoccupied space ${teleportPlan.travelFeet} feet away.`,'rolllog');
     }
     if(result&&teleportPassengerPlan){
-      if(sr29ApplyTeleportPassenger(teleportPassengerPlan.passenger,teleportPassengerPlan.landing)){
-        log(`${teleportPassengerPlan.passenger.name} arrives in an unoccupied space beside ${player.name}.`,'rolllog');
+      // The underlying legacy cast/save path may normalize or replace campaign records.
+      // Resolve the selected companion again from the live roster after that path returns.
+      const passengerId=String(teleportPassengerPlan.passenger.id||requestedPassengerId);
+      const liveCompanion=(state?.campaign?.companions||[]).find(item=>String(item?.id||'')===passengerId);
+      const livePosition=liveCompanion?.pos||liveCompanion?.position;
+      const originPosition=teleportPlan?.from||origin;
+      const stillNear=!!livePosition&&!!originPosition&&
+        (typeof sr12Distance==='function'?sr12Distance(originPosition,livePosition):Math.max(Math.abs(Number(originPosition.x)-Number(livePosition.x)),Math.abs(Number(originPosition.y)-Number(livePosition.y)))*5)<=5;
+      const stillEligible=!!liveCompanion&&liveCompanion.dead!==true&&liveCompanion.isDead!==true&&
+        Number(liveCompanion.hp)!==0&&Number(liveCompanion.character?.hp)!==0&&
+        liveCompanion.willing!==false&&liveCompanion.teleportWilling!==false&&liveCompanion.canBeTeleported!==false;
+      const landing=teleportPassengerPlan.landing;
+      const landingStillFree=!!landing?.to&&!sr29TeleportCellOccupied(Number(landing.to.x),Number(landing.to.y),String(player?.id||'solo'),passengerId);
+      const livePassenger=liveCompanion?{...teleportPassengerPlan.passenger,companion:liveCompanion}:null;
+      if(livePassenger&&stillEligible&&stillNear&&landingStillFree&&sr29ApplyTeleportPassenger(livePassenger,landing)){
+        log(`${livePassenger.name} arrives in an unoccupied space beside ${player.name}.`,'rolllog');
         if(typeof save==='function')save();
         if(typeof render==='function')render();
+      }else{
+        log('The companion could not be placed in the reserved arrival space after the spell resolved. The spell has still been cast.','badlog');
       }
     }
     if(result&&(displacement||repeatSave)&&targets.length){
