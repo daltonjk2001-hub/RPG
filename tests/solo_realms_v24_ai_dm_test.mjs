@@ -92,7 +92,30 @@ T23.ensure();
 context.localStorage.setItem(storageKey, JSON.stringify({ version: '24.0.0', gatewayEndpoint: 'https://chronicler.example/api/director' }));
 assert('Stored gateway endpoint enables connected mode', T.connectionAvailable() === true);
 let captured = null;
-context.fetch = async (url, options) => {
+let aiPosts = 0;
+const turnstileRenders = [];
+let failTurnstile = false;
+context.turnstile = {
+  render(selector, options) {
+    const id = 'mock-turnstile-' + (turnstileRenders.length + 1);
+    turnstileRenders.push({ id, selector, options });
+    return id;
+  },
+  execute(id) {
+    const widget = turnstileRenders.find(item => item.id === id);
+    if (failTurnstile) widget.options['error-callback']('mock-error');
+    else widget.options.callback('fresh-single-use-token-' + turnstileRenders.length);
+  },
+  remove() {}
+};
+context.fetch = async (url, options = {}) => {
+  if (String(url).endsWith('/health')) {
+    return new Response(JSON.stringify({
+      ok: true, ready: true, turnstileRequired: true, turnstileSiteKey: 'public-test-site-key',
+      displayName: 'The Chronicler', provider: 'openai', model: 'gpt-6.2-sol'
+    }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+  }
+  aiPosts++;
   captured = { url: String(url), options, body: JSON.parse(options.body) };
   return new Response(JSON.stringify({ ok: true, output: '{"reply":"The guard watches the road."}' }), {
     status: 200, headers: { 'Content-Type': 'application/json' }
@@ -101,6 +124,8 @@ context.fetch = async (url, options) => {
 const output = await T.call('conversation', 'Can Mara explain the silver key?');
 assert('Browser posts to configured AI gateway', captured.url === 'https://chronicler.example/api/director');
 assert('Gateway request identifies the V24 task contract', captured.body.version === '24.0.0' && captured.body.kind === 'conversation');
+assert('Browser obtains a fresh per-request Turnstile token before posting', captured.body.turnstileToken === 'fresh-single-use-token-1' && turnstileRenders.length === 1);
+assert('Turnstile uses the fixed sr24-dm action and managed interaction-only execution', turnstileRenders[0].options.sitekey === 'public-test-site-key' && turnstileRenders[0].options.action === 'sr24-dm' && turnstileRenders[0].options.execution === 'execute' && turnstileRenders[0].options.appearance === 'interaction-only');
 assert('Browser sends no provider credentials', captured.options.credentials === 'omit' && !('Authorization' in captured.options.headers));
 assert('Gateway call returns structured output', output.includes('The guard watches the road.'));
 context.fetch = async () => new Response(JSON.stringify({
@@ -109,6 +134,15 @@ context.fetch = async () => new Response(JSON.stringify({
 }), { status: 200, headers: { 'Content-Type': 'application/json' } });
 const plan = await T.requestPlan('I persuade Mara Venn to share what she knows.');
 assert('Connected AI plan passes through V23 schema validation', plan.source === 'connected-model' && plan.skill === 'Persuasion' && plan.dc === 15);
+assert('Each connected adjudication receives a distinct single-use Turnstile token', captured.body.turnstileToken === 'fresh-single-use-token-2' && turnstileRenders.length === 2);
+const requestsBeforeCompound = aiPosts;
+const compoundRejected = await T.requestPlan('I sneak past the armed sentries, then pick the lock, then steal the key.').then(() => false, error => /multiple consequential actions/i.test(error.message));
+assert('Connected mode rejects compound risky actions before any model or gateway request', compoundRejected && aiPosts === requestsBeforeCompound);
+failTurnstile = true;
+const postsBeforeFailedChallenge = aiPosts;
+const failedChallenge = await T.call('conversation', 'The challenge should fail.').then(() => false, () => true);
+assert('A failed client-side Turnstile challenge prevents the AI gateway POST', failedChallenge && aiPosts === postsBeforeFailedChallenge);
+failTurnstile = false;
 context.fetch = async () => new Response(JSON.stringify({
   ok: true,
   output: JSON.stringify({ mode: 'social', requiresCheck: true, skill: 'NotARealSkill', dc: 99, reason: 'invalid' })

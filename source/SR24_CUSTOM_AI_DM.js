@@ -8,6 +8,10 @@ const SR24_STORAGE_KEY = 'solo-realms-ai-provider-v1';
 const SR24_DEFAULT_MODEL = 'gpt-6.2-sol';
 const SR24_MAX_INPUT = 24000;
 const SR24_ALLOWED_MODES = ['exploration', 'social', 'travel', 'tactical', 'survival', 'campaign'];
+let sr24TurnstileSiteKey = '';
+let sr24TurnstileScriptPromise = null;
+let sr24TurnstileWidgetSequence = 0;
+
 
 function sr24SafeStorageGet() {
   try {
@@ -69,6 +73,126 @@ function sr24BuildPlanPrompt(action, fallback, context, memories) {
     'CANONICAL CAMPAIGN CONTEXT: ' + JSON.stringify(context || {})
   ].join('\n');
 }
+async function sr24GatewayHealth(refresh = false) {
+  const endpoint = sr24StoredEndpoint();
+  if (!endpoint) throw new Error('Save a valid HTTPS Dungeon Master gateway URL first.');
+  if (!refresh && sr24TurnstileSiteKey) return { ok: true, ready: true, turnstileSiteKey: sr24TurnstileSiteKey };
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 12000);
+  try {
+    const response = await fetch(sr24GatewayHealthUrl(endpoint), {
+      method: 'GET', mode: 'cors', credentials: 'omit', cache: 'no-store', signal: controller.signal
+    });
+    const payload = await response.json().catch(() => ({}));
+    if (!response.ok || payload.ok !== true) throw new Error(payload.error || 'Dungeon Master gateway health check failed.');
+    if (payload.ready !== true) throw new Error('The gateway is online but not ready. Configure the provider secret, rate limiter, Turnstile site key, and Turnstile secret on the Worker.');
+    const siteKey = String(payload.turnstileSiteKey || '').trim();
+    if (!siteKey) throw new Error('The gateway is missing its public Turnstile site key.');
+    sr24TurnstileSiteKey = siteKey;
+    return payload;
+  } finally { clearTimeout(timeout); }
+}
+async function sr24LoadTurnstile() {
+  const current = globalThis.turnstile || globalThis.window?.turnstile;
+  if (current && typeof current.render === 'function' && typeof current.execute === 'function') return current;
+  if (!sr24TurnstileScriptPromise) {
+    sr24TurnstileScriptPromise = new Promise((resolve, reject) => {
+      if (typeof document === 'undefined' || !document.head || typeof document.createElement !== 'function') {
+        reject(new Error('This browser cannot load the human-verification widget.'));
+        return;
+      }
+      const script = document.createElement('script');
+      script.src = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';
+      script.async = true;
+      script.defer = true;
+      script.onload = () => {
+        const api = globalThis.turnstile || globalThis.window?.turnstile;
+        if (api && typeof api.render === 'function' && typeof api.execute === 'function') resolve(api);
+        else reject(new Error('The human-verification widget did not initialize.'));
+      };
+      script.onerror = () => reject(new Error('The human-verification service could not be loaded. Check the connection or content-blocking settings.'));
+      document.head.appendChild(script);
+    });
+  }
+  return sr24TurnstileScriptPromise;
+}
+async function sr24CreateTurnstileToken(siteKey) {
+  const api = await sr24LoadTurnstile();
+  if (!siteKey) throw new Error('The Dungeon Master gateway has no configured Turnstile site key.');
+  if (typeof document === 'undefined' || !document.body || typeof document.createElement !== 'function') {
+    throw new Error('Human verification requires a normal browser page over HTTPS.');
+  }
+  const id = 'sr24-turnstile-' + (++sr24TurnstileWidgetSequence);
+  const container = document.createElement('div');
+  container.id = id;
+  container.setAttribute('role', 'status');
+  container.setAttribute('aria-live', 'polite');
+  if (container.style) {
+    container.style.position = 'fixed';
+    container.style.right = '16px';
+    container.style.bottom = '16px';
+    container.style.zIndex = '10000';
+    container.style.padding = '8px';
+    container.style.borderRadius = '8px';
+    container.style.background = 'rgba(16,24,39,.96)';
+    container.style.color = '#fff';
+  }
+  const label = document.createElement('div');
+  label.textContent = 'Verifying this connected Dungeon Master request…';
+  if (container.appendChild) container.appendChild(label);
+  document.body.appendChild(container);
+  return new Promise((resolve, reject) => {
+    let widgetId = null, settled = false;
+    const cleanup = () => {
+      if (widgetId !== null && typeof api.remove === 'function') {
+        try { api.remove(widgetId); } catch (error) {}
+      }
+      try { container.remove(); } catch (error) {}
+    };
+    const finish = (error, token) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      cleanup();
+      if (error) reject(error);
+      else resolve(token);
+    };
+    const timer = setTimeout(() => finish(new Error('Human verification timed out. Please retry the action.')), 90000);
+    try {
+      widgetId = api.render('#' + id, {
+        sitekey: siteKey,
+        action: 'sr24-dm',
+        execution: 'execute',
+        appearance: 'interaction-only',
+        theme: 'auto',
+        callback: token => {
+          if (typeof token !== 'string' || !token.trim() || token.length > 2048) {
+            finish(new Error('Human verification returned an invalid token.'));
+            return;
+          }
+          finish(null, token);
+        },
+        'error-callback': () => finish(new Error('Human verification failed to complete. Please retry the action.')),
+        'expired-callback': () => finish(new Error('Human verification expired. Please retry the action.')),
+        'unsupported-callback': () => finish(new Error('This browser does not support the required human-verification challenge.'))
+      });
+      if (widgetId === null || widgetId === undefined) throw new Error('The human-verification widget could not be created.');
+      api.execute(widgetId);
+    } catch (error) {
+      finish(new Error(error?.message || 'Human verification could not be started.'));
+    }
+  });
+}
+function sr24AssertSingleConsequentialAction(action) {
+  if (typeof sr23FindMultiStepActions !== 'function') return;
+  const steps = sr23FindMultiStepActions(action);
+  if (steps.length) {
+    const message = typeof sr23MultiStepActionMessage === 'function'
+      ? sr23MultiStepActionMessage(steps)
+      : 'Resolve consequential actions one at a time.';
+    throw new Error(message);
+  }
+}
 async function sr24Call(kind, input) {
   const allowed = ['adjudication', 'narration', 'conversation', 'connection test', 'new-scene', 'twist', 'quest', 'encounter', 'treasure', 'action'];
   const requestedTask = String(kind || 'conversation');
@@ -77,13 +201,15 @@ async function sr24Call(kind, input) {
   const endpoint = sr24StoredEndpoint();
   if (!endpoint) return null;
   const text = String(input || '').slice(0, SR24_MAX_INPUT);
+  const health = await sr24GatewayHealth(false);
+  const turnstileToken = await sr24CreateTurnstileToken(health.turnstileSiteKey);
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), 45000);
   try {
     const response = await fetch(endpoint, {
       method: 'POST', mode: 'cors', credentials: 'omit', cache: 'no-store',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ version: SR24_VERSION, kind: task, input: text }),
+      body: JSON.stringify({ version: SR24_VERSION, kind: task, input: text, turnstileToken }),
       signal: controller.signal
     });
     const payload = await response.json().catch(() => ({}));
@@ -101,19 +227,7 @@ function sr24GatewayHealthUrl(endpoint) {
   return url.toString();
 }
 async function sr24TestGateway() {
-  const endpoint = sr24StoredEndpoint();
-  if (!endpoint) throw new Error('Save a valid HTTPS gateway URL first.');
-  const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), 12000);
-  try {
-    const response = await fetch(sr24GatewayHealthUrl(endpoint), {
-      method: 'GET', mode: 'cors', credentials: 'omit', cache: 'no-store', signal: controller.signal
-    });
-    const payload = await response.json().catch(() => ({}));
-    if (!response.ok || payload.ok !== true) throw new Error(payload.error || 'Gateway health check failed.');
-    if (payload.ready !== true) throw new Error('Worker is reachable, but its provider secret or server-side rate limiter is not configured.');
-    return payload;
-  } finally { clearTimeout(timeout); }
+  return sr24GatewayHealth(true);
 }
 function sr24SetGatewayFromForm() {
   const field = typeof $ === 'function' ? $('srAIEndpoint') : null;
@@ -141,7 +255,7 @@ function sr24SettingsForm() {
   return '<section class="card" id="sr24-gateway-panel">' +
     '<div class="eyebrow">The Chronicler · custom AI Dungeon Master</div>' +
     '<h3>Connect your campaign’s AI Director</h3>' +
-    '<p class="muted smalltext">Solo Realms uses a dedicated server-side AI gateway. The provider API key stays on that server and is never entered into this public game page, browser storage, or campaign save.</p>' +
+    '<p class="muted smalltext">Solo Realms uses a dedicated server-side AI gateway. The provider API key stays on that server and is never entered into this public game page, browser storage, or campaign save. A brief Cloudflare human-verification check may appear when connected AI is used.</p>' +
     '<div class="field"><label for="srAIEndpoint">Private Dungeon Master gateway URL</label>' +
     '<input id="srAIEndpoint" type="url" maxlength="500" autocomplete="url" spellcheck="false" value="' + esc(endpoint) + '" placeholder="https://your-worker.example/api/director"></div>' +
     '<div class="item-actions"><button class="btn primary" type="button" data-ai-action="save-provider">Save gateway</button>' +
@@ -185,6 +299,7 @@ async function sr24RequestPlan(action, options = {}) {
   if (typeof sr23RequiresDedicatedCombatAction === 'function' && sr23RequiresDedicatedCombatAction(action)) {
     throw new Error('Weapon attacks and spell casts use the dedicated Combat or Spells controls.');
   }
+  sr24AssertSingleConsequentialAction(action);
   const fallback = sr23PlanAction(action, options);
   if (!sr24ConnectionAvailable()) return fallback;
   try {
@@ -283,5 +398,10 @@ globalThis.__SR24_TEST = {
   call: sr24Call,
   requestPlan: sr24RequestPlan,
   validateModelPlan: sr23ValidateModelPlan,
-  connectionAvailable: sr24ConnectionAvailable
+  connectionAvailable: sr24ConnectionAvailable,
+  gatewayHealth: sr24GatewayHealth,
+  createTurnstileToken: sr24CreateTurnstileToken,
+  assertSingleConsequentialAction: sr24AssertSingleConsequentialAction,
+  get turnstileSiteKey() { return sr24TurnstileSiteKey; },
+  clearTurnstileCache() { sr24TurnstileSiteKey = ''; sr24TurnstileScriptPromise = null; }
 };
