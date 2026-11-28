@@ -184,6 +184,13 @@ try {
   assert('A guarded stealth route still requires a check', T.plan('I sneak past the armed sentries while they watch the only doorway.').requiresCheck === true);
   assert('A difficult exposed climb still requires a check', T.plan('I climb the sheer cliff during a storm.').requiresCheck === true);
   assert('Swimming through deep, fast-flowing water still requires a check', T.plan('I swim across the deep, fast-flowing river.').requiresCheck === true);
+  const cliffPlan = T.plan('I climb the sheer cliff during a storm.');
+  assert('A hazardous climb is classified as travel and selects Athletics', cliffPlan.mode === 'travel' && cliffPlan.skill === 'Athletics' && cliffPlan.requiresCheck === true);
+  const swimPlan = T.plan('I swim across the deep, fast-flowing river.');
+  assert('A hazardous swim selects Athletics rather than generic Survival', swimPlan.mode === 'travel' && swimPlan.skill === 'Athletics' && swimPlan.requiresCheck === true);
+  const leapPlan = T.plan('I leap across the wide chasm.');
+  assert('A hazardous leap is treated as a physical travel check', leapPlan.mode === 'travel' && leapPlan.skill === 'Athletics' && leapPlan.requiresCheck === true);
+
 
   assert('The 2024-style typical DC scale is used for a hard task', T.dcFor('I cross a dangerous, collapsing bridge') === 20);
   assert('A very easy task maps to DC 5 before the broad easy match', T.dcFor('I complete a very easy, obvious task') === 5);

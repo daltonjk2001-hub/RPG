@@ -173,3 +173,5 @@ Automated tests cannot validate whether narration is compelling or whether DC ch
 - Stealth checks remain locally required when observers, patrols, guards, witnesses, or similar detection risks are named. Climb/leap/jump/swim/cross checks remain required when the wording establishes a hazardous surface, difficult terrain, water hazard, obstacle, or relevant observer.
 - Social conflict, theft, locks, tracking, foraging, and the other existing risk triggers are unchanged.
 - Added paired safe/risky regressions so a connected model cannot reintroduce pointless checks by waiving only some of the cases.
+
+- Hazardous climbs, leaps, jumps, swims, and crossings are classified as physical travel attempts, using Athletics by default; balance and acrobatic traversal language can select Acrobatics instead of default Survival.
