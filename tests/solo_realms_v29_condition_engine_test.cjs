@@ -291,7 +291,7 @@ try{
  const teleport=T18.teleportPlan({x:0,y:0},{x:10,y:0},30,p=>p.x===6&&p.y===0,()=>true);
  assert('Teleport destination selection respects the maximum range and chooses an open closer square',teleport?.to.x===6&&teleport.travelFeet<=30&&teleport.remainingFeet<50);
  assert('Teleport destination selection rejects blocked or occupied destinations',T18.teleportPlan({x:0,y:0},{x:10,y:0},30,()=>false,()=>true)===null);
- assert('Misty Step resolves to its 30-foot tactical range while unsupported teleport wording remains unguessed',T.gameplay.playerTeleportRange('Misty Step',{description:'Teleport a short distance in a flash.'})===30&&T.gameplay.playerTeleportRange('Dimension Door',{description:'Teleport yourself and an ally beyond a barrier.'})===null);
+ assert('Misty Step keeps its 30-foot range while Dimension Door uses its canonical 500-foot range despite legacy wording',T.gameplay.playerTeleportRange('Misty Step',{description:'Teleport a short distance in a flash.'})===30&&T.gameplay.playerTeleportRange('Dimension Door',{description:'Teleport yourself and an ally beyond a barrier.'})===500);
  const teleportTerrain=[];for(let x=0;x<8;x++)for(let y=0;y<6;y++)teleportTerrain.push({x,y,kind:'floor'});
  teleportTerrain.push({x:2,y:3,kind:'wall'});
  const teleportHero=actor({id:'teleport-hero',name:'Teleport Hero',pos:{x:1,y:3}});
