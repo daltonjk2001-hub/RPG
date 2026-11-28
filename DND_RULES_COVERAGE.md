@@ -291,3 +291,10 @@ This dashboard maps the D&D reference PDF's Parts I–III and Appendices A–B t
 - Canceling, taking another action, entering combat, incapacitation, or a failed damage-triggered Constitution save continues to interrupt casting.
 - Active-combat casting remains turn-based: one Magic action per caster turn advances six seconds. The fast-finish path is unavailable during combat.
 - This improves player flow but does not make the complete spell subsystem **Implemented**; casting metadata, material edge cases, all legacy call paths, and live client testing remain Partial.
+
+
+## Director adjudication hardening — local feasibility and connected-plan safety
+
+- A narrow deterministic feasibility guard rejects clearly impossible physical attempts before rolling; it does not claim comprehensive capability or magic adjudication.
+- A connected Director response cannot downgrade a locally identified meaningful-risk check to no-roll. Invalid or unsafe plans fall back to the local deterministic plan.
+- Regression coverage verifies the guard and risk floor. The broader Phase 2 adjudication goals remain Partial: richer intent parsing, context-aware capabilities, multi-step intents, negation/quotation robustness, and consequence-aware outcomes are still required.

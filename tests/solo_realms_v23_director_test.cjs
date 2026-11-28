@@ -106,6 +106,11 @@ try {
   assert('The connected Director prompt forbids skill-check substitution for attacks and spell attacks', rulingPrompt.includes('weapon attack, spell attack, saving throw') && rulingPrompt.includes('Do not roll dice.'));
   const memoryPrompt = T.buildRulingPrompt('I ask Mara Venn about the silver key.', modelFallback, {}, [{ day: 2, target: 'Mara Venn', action: 'I promised Mara I would return the silver key.' }]);
   assert('Connected Director prompts include action-relevant continuity events', memoryPrompt.includes('Relevant prior events') && memoryPrompt.includes('silver key'));
+  const riskyFallback = T.plan('I sneak past the armed sentries while they watch the only doorway.');
+  const modelWaiver = T.validateModelPlan({ mode: 'exploration', requiresCheck: false, skill: null, dc: null, reason: 'This should be easy.' }, 'I sneak past the armed sentries while they watch the only doorway.', riskyFallback);
+  assert('A connected model cannot waive a check when the local rules identify meaningful risk', modelWaiver.source !== 'connected-model' && modelWaiver.requiresCheck === true && modelWaiver.skill === riskyFallback.skill);
+  const impossiblePlan = T.plan('I jump to the moon with no magic or equipment.');
+  assert('Clearly impossible physical feats are identified before any ability check is rolled', impossiblePlan.impossible === true && impossiblePlan.requiresCheck === false && /beyond ordinary physical reach/.test(impossiblePlan.reason));
   const restFallback = T.plan('We make camp and rest for the night.');
   const restModelPlan = T.validateModelPlan({ mode: 'survival', requiresCheck: true, skill: 'Survival', dc: 25 }, 'We make camp and rest for the night.', restFallback);
   assert('A model cannot turn a normal long rest into an ability check', restModelPlan.noRoll === true && restModelPlan.skill === null);
@@ -142,6 +147,11 @@ try {
     const forced = T.resolve('I open the unlocked wooden door.', { dc: 20, roll: 15 });
     return forced.noRoll === false && forced.dc === 20;
   })());
+
+  reset();
+  let impossibleRejected = false;
+  try { T.resolve('I jump to the moon with no magic or equipment.'); } catch (error) { impossibleRejected = /beyond ordinary physical reach/.test(error.message); }
+  assert('An impossible attempt is explained and rejected instead of becoming possible on a high die roll', impossibleRejected);
 
   reset();
   let attackRejected = false;

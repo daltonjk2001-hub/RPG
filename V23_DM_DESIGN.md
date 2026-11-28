@@ -86,3 +86,10 @@ Automated tests cannot validate whether narration is compelling or whether DC ch
 - The Alexandrian: Three Clue Rule / Running Mysteries — https://thealexandrian.net/wordpress/51319/roleplaying-games/running-mysteries-background-revelations — redundant clue design and fair investigations.
 - Park et al., Generative Agents (2023) — https://research.google/pubs/generative-agents-interactive-simulacra-of-human-behavior/ — experience records, reflection, retrieval, and planning.
 - Packer et al., MemGPT (2023) — https://arxiv.org/abs/2310.08560 — tiered memory management for long-running interactions.
+
+
+## Director adjudication hardening — player intent and fair outcomes
+
+- The local Director now recognizes a narrow set of explicit, physically impossible claims (for example, reaching the moon by jumping or lifting a mountain by ordinary strength) and rejects them with a player-facing explanation before the dice resolver runs. This is intentionally conservative; it does not attempt to decide every unusual or magical capability from wording alone.
+- Connected model plans may clarify or add a check when the supplied fiction warrants one, but may not waive a check already required by the deterministic risk assessment. This prevents a model response from silently turning a dangerous, consequential attempt into a free automatic success.
+- Added regressions for impossible-action rejection and model check-waiver rejection. Broader semantic intent parsing, capability-aware adjudication, and multi-step action planning remain open.

@@ -108,15 +108,29 @@ function sr23DifficultyDC(action) {
   return 15;
 }
 
+function sr23ImpossibleActionReason(action) {
+  const text = String(action || '').toLowerCase();
+  const impossible = [
+    { pattern: /\b(?:jump|leap|fly|climb)\b.{0,35}\b(?:to the moon|to the sun|into orbit)\b/, reason: 'That destination is beyond ordinary physical reach. You would need a specific extraordinary ability or established magical means.' },
+    { pattern: /\b(?:lift|carry|move|push)\b.{0,30}\b(?:a mountain|the mountain|a castle|the castle|an entire fortress)\b/, reason: 'That feat exceeds what a creature can physically accomplish by strength alone. A different approach or extraordinary power is needed.' },
+    { pattern: /\b(?:punch|kick|smash|break)\b.{0,25}\b(?:solid steel|solid iron|a steel wall|an iron wall)\b.{0,25}\b(?:bare hands|with my fists|unarmed)\b/, reason: 'Bare-handed force cannot break solid metal. A tool, suitable weapon, leverage, or other method is needed.' },
+    { pattern: /\b(?:breathe underwater|survive in (?:the )?vacuum|survive in outer space)\b.{0,45}\b(?:without|no)\b.{0,20}\b(?:air|magic|protection|equipment)\b/, reason: 'The character has no stated means to survive that environment. Establish suitable magic, equipment, or another source of protection first.' }
+  ];
+  for (const item of impossible) if (item.pattern.test(text)) return item.reason;
+  return '';
+}
+
 function sr23PlanAction(text, options = {}) {
   const action = String(text || '').trim().slice(0, 500);
   if (!action) throw new Error('Describe what your character is trying to do.');
+  const impossibleReason = sr23ImpossibleActionReason(action);
   const detected = sr23FindIntent(action);
   const requestedMode = String(options.mode || 'auto');
   const mode = ['exploration', 'social', 'travel', 'tactical', 'survival', 'campaign'].includes(requestedMode) && requestedMode !== 'auto'
     ? requestedMode : detected.mode;
   const rest = mode === 'survival' && sr23IsRest(action);
-  const requiresCheck = !rest && sr23HasMeaningfulRisk(action, mode);
+  const impossible = !!impossibleReason;
+  const requiresCheck = !impossible && !rest && sr23HasMeaningfulRisk(action, mode);
   const target = typeof sr20FindNPC === 'function' ? sr20FindNPC(options.target, action) : null;
   const skill = requiresCheck ? sr23SkillFor(mode, action, options.skill) : null;
   const dc = requiresCheck ? sr23DifficultyDC(action) : null;
@@ -126,8 +140,10 @@ function sr23PlanAction(text, options = {}) {
     finalMode = 'campaign';
     finalTarget = '';
   }
-  const reason = rest
-    ? 'Resting is a time-and-resource activity; it does not call for an ability check by default.'
+  const reason = impossible
+    ? impossibleReason
+    : rest
+      ? 'Resting is a time-and-resource activity; it does not call for an ability check by default.'
     : requiresCheck
       ? 'The outcome is uncertain and a meaningful consequence is at stake.'
       : mode === 'travel'
@@ -135,7 +151,7 @@ function sr23PlanAction(text, options = {}) {
         : 'The action is straightforward or unopposed; no roll is needed.';
   return {
     version: SR23_VERSION, action, detectedMode: detected.mode, mode: finalMode,
-    skill, dc, requiresCheck, noRoll: !requiresCheck, reason,
+    skill, dc, requiresCheck, noRoll: !requiresCheck, impossible, reason,
     target: finalTarget, checkType: requiresCheck ? 'ability-check' : 'none',
     intent: detected.verb || 'freeform', explicitMode: finalMode !== detected.mode
   };
@@ -167,7 +183,10 @@ function sr23ValidateModelPlan(candidate, action, fallback = sr23PlanAction(acti
   const mode = modes.includes(String(candidate.mode || '').toLowerCase())
     ? String(candidate.mode).toLowerCase() : fallback.mode;
   if (typeof candidate.requiresCheck !== 'boolean') return fallback;
-  if (sr23IsRest(action)) return fallback;
+  if (fallback.impossible || sr23IsRest(action)) return fallback;
+  // A connected model may clarify a local no-roll plan, but it cannot waive a
+  // check already required by meaningful risk in the deterministic fallback.
+  if (fallback.requiresCheck && candidate.requiresCheck === false) return fallback;
   if (!candidate.requiresCheck) {
     let noRollMode = mode;
     if (noRollMode === 'social' || noRollMode === 'exploration') noRollMode = 'campaign';
@@ -487,6 +506,8 @@ function sr23ResolvePlayerAction(text, options = {}) {
   if (sr23RequiresDedicatedCombatAction(action)) {
     throw new Error('Weapon attacks and spell casts use the dedicated Combat or Spells controls so range, defenses, spell slots, and damage are resolved correctly.');
   }
+  const impossibleReason = sr23ImpossibleActionReason(action);
+  if (impossibleReason) throw new Error(impossibleReason);
   if (!state?.character || !state?.campaign) throw new Error('Start a campaign before taking a gameplay action.');
 
   const resolved = typeof sr21ResolveOptions === 'function' ? sr21ResolveOptions(options) : { ...(options || {}) };
@@ -574,6 +595,7 @@ globalThis.__SR23_TEST = {
   version: SR23_VERSION,
   inferIntent: sr23FindIntent,
   needsCheck: sr23HasMeaningfulRisk,
+  impossibleReason: sr23ImpossibleActionReason,
   skillFor: sr23SkillFor,
   dcFor: sr23DifficultyDC,
   plan: sr23PlanAction,
