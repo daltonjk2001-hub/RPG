@@ -195,11 +195,11 @@ try {
   assert('A connected model cannot erase the time and supply costs of an established journey', modelTravelDowngrade.source !== 'connected-model' && modelTravelDowngrade.mode === 'travel');
 
   const cliffPlan = T.plan('I climb the sheer cliff during a storm.');
-  assert('A hazardous climb is classified as travel and selects Athletics', cliffPlan.mode === 'travel' && cliffPlan.skill === 'Athletics' && cliffPlan.requiresCheck === true);
+  assert('A hazardous local climb selects Athletics without becoming a full travel watch', cliffPlan.detectedMode === 'travel' && cliffPlan.mode === 'campaign' && cliffPlan.skill === 'Athletics' && cliffPlan.requiresCheck === true);
   const swimPlan = T.plan('I swim across the deep, fast-flowing river.');
-  assert('A hazardous swim selects Athletics rather than generic Survival', swimPlan.mode === 'travel' && swimPlan.skill === 'Athletics' && swimPlan.requiresCheck === true);
+  assert('A hazardous local swim selects Athletics rather than Survival or a full travel watch', swimPlan.detectedMode === 'travel' && swimPlan.mode === 'campaign' && swimPlan.skill === 'Athletics' && swimPlan.requiresCheck === true);
   const leapPlan = T.plan('I leap across the wide chasm.');
-  assert('A hazardous leap is treated as a physical travel check', leapPlan.mode === 'travel' && leapPlan.skill === 'Athletics' && leapPlan.requiresCheck === true);
+  assert('A hazardous local leap selects Athletics without consuming a journey watch', leapPlan.detectedMode === 'travel' && leapPlan.mode === 'campaign' && leapPlan.skill === 'Athletics' && leapPlan.requiresCheck === true);
 
 
   assert('The 2024-style typical DC scale is used for a hard task', T.dcFor('I cross a dangerous, collapsing bridge') === 20);
