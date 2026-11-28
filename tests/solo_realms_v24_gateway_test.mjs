@@ -8,13 +8,24 @@ function assert(name, condition) {
 const origin = 'https://daltonjk2001-hub.github.io';
 const env = {
   AI_PROVIDER: 'openai', AI_MODEL: 'gpt-6.2-sol', AI_API_KEY: 'test-secret-never-return-this',
-  ALLOWED_ORIGINS: origin,
+  TURNSTILE_SECRET: 'test-turnstile-secret-never-return-this',
+  TURNSTILE_SITE_KEY: 'test-public-site-key',
+  ALLOWED_ORIGINS: origin, ALLOWED_HOSTNAMES: 'daltonjk2001-hub.github.io',
   RATE_LIMITER: { idFromName(key) { return key; }, get() { return { fetch: async () => new Response(JSON.stringify({ allowed: true }), { status: 200 }) }; } },
   DM_DISPLAY_NAME: 'The Chronicler'
 };
 let upstream = null;
+let providerCalls = 0;
+let turnstileCalls = [];
+let turnstileResult = { success: true, hostname: 'daltonjk2001-hub.github.io', action: 'sr24-dm' };
 const priorFetch = globalThis.fetch;
 globalThis.fetch = async (url, options = {}) => {
+  if (String(url) === 'https://challenges.cloudflare.com/turnstile/v0/siteverify') {
+    const body = JSON.parse(options.body || '{}');
+    turnstileCalls.push(body);
+    return new Response(JSON.stringify(turnstileResult), { status: 200, headers: { 'Content-Type': 'application/json' } });
+  }
+  providerCalls++;
   upstream = { url: String(url), options, body: JSON.parse(options.body || '{}') };
   return new Response(JSON.stringify({
     output_text: JSON.stringify({
@@ -23,18 +34,24 @@ globalThis.fetch = async (url, options = {}) => {
     })
   }), { status: 200, headers: { 'Content-Type': 'application/json' } });
 };
-async function call(path, init = {}, bindings = env) {
-  return worker.fetch(new Request('https://chronicler.example' + path, {
-    ...init, headers: { Origin: origin, ...(init.headers || {}) }
-  }), bindings, {});
+async function call(path, init = {}, bindings = env, token = 'verified-turnstile-token') {
+  let requestInit = { ...init, headers: { Origin: origin, ...(init.headers || {}) } };
+  if (path === '/api/director' && typeof requestInit.body === 'string') {
+    try {
+      const payload = JSON.parse(requestInit.body);
+      if (token) payload.turnstileToken = token;
+      requestInit.body = JSON.stringify(payload);
+    } catch (error) {}
+  }
+  return worker.fetch(new Request('https://chronicler.example' + path, requestInit), bindings, {});
 }
 try {
   let response = await call('/health');
   let body = await response.json();
   assert('Health endpoint responds', response.status === 200 && body.ok === true);
   assert('Health identifies the custom Dungeon Master', body.displayName === 'The Chronicler');
-  assert('Health confirms both the provider secret and rate-limit binding are ready', body.ready === true);
-  assert('Health never exposes provider secrets', !JSON.stringify(body).includes('test-secret'));
+  assert('Health confirms provider secret, limiter, and Turnstile are ready', body.ready === true && body.turnstileRequired === true && body.turnstileAction === 'sr24-dm');
+  assert('Health returns the public site key but never the private secrets', body.turnstileSiteKey === 'test-public-site-key' && !JSON.stringify(body).includes('test-secret') && !JSON.stringify(body).includes('test-turnstile-secret'));
 
   response = await call('/api/director', {
     method: 'POST', headers: { 'Content-Type': 'application/json' },
@@ -44,6 +61,8 @@ try {
   assert('Valid adjudication is accepted', response.status === 200 && body.ok === true);
   assert('Adjudication is normalized to explicit typed contract',
     JSON.parse(body.output).skill === 'Persuasion' && JSON.parse(body.output).dc === 15);
+  assert('Worker validates the browser token server-side before calling the model', turnstileCalls.length === 1 && turnstileCalls[0].response === 'verified-turnstile-token' && turnstileCalls[0].secret === env.TURNSTILE_SECRET);
+  assert('Turnstile verification does not forward its secret or token to the model provider', !JSON.stringify(upstream.body).includes('test-turnstile-secret') && !JSON.stringify(upstream.body).includes('verified-turnstile-token'));
 
   assert('Worker selects server-side OpenAI Responses API', upstream.url === 'https://api.openai.com/v1/responses');
   assert('Worker never forwards API key in request body', !JSON.stringify(upstream.body).includes('test-secret'));
@@ -75,6 +94,44 @@ try {
     body: JSON.stringify({ kind: 'conversation', input: 'Tell me a rumor.' })
   }, { ...env, RATE_LIMITER: undefined });
   assert('Missing production rate limiter is rejected rather than leaving an unprotected public gateway', response.status === 503);
+
+  response = await call('/health', {}, { ...env, TURNSTILE_SECRET: '' });
+  body = await response.json();
+  assert('Health reports not-ready when the private Turnstile secret is missing', body.ready === false);
+  assert('Health still exposes only the public Turnstile site key', body.turnstileSiteKey === 'test-public-site-key' && !JSON.stringify(body).includes('test-turnstile-secret'));
+  response = await call('/api/director', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ kind: 'conversation', input: 'Tell me a rumor.' })
+  }, { ...env, TURNSTILE_SITE_KEY: '' });
+  assert('Production gateway refuses requests when Turnstile is not configured', response.status === 503);
+
+  const providerCountBeforeMissingToken = providerCalls;
+  response = await call('/api/director', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ kind: 'conversation', input: 'Spoofing an allowed Origin is not enough.' })
+  }, env, null);
+  assert('An allowed or spoofed Origin alone cannot use the paid model without a Turnstile token', response.status === 403 && providerCalls === providerCountBeforeMissingToken);
+
+  const providerCountBeforeInvalid = providerCalls;
+  turnstileResult = { success: false, hostname: 'daltonjk2001-hub.github.io', action: 'sr24-dm' };
+  response = await call('/api/director', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ kind: 'conversation', input: 'Invalid token.' })
+  });
+  assert('A failed Siteverify response blocks the provider request', response.status === 403 && providerCalls === providerCountBeforeInvalid);
+  turnstileResult = { success: true, hostname: 'evil.example', action: 'sr24-dm' };
+  response = await call('/api/director', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ kind: 'conversation', input: 'Wrong hostname.' })
+  });
+  assert('A valid token from an unapproved hostname is rejected', response.status === 403);
+  turnstileResult = { success: true, hostname: 'daltonjk2001-hub.github.io', action: 'other-action' };
+  response = await call('/api/director', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ kind: 'conversation', input: 'Wrong action.' })
+  });
+  assert('A valid token for a different widget action is rejected', response.status === 403);
+  turnstileResult = { success: true, hostname: 'daltonjk2001-hub.github.io', action: 'sr24-dm' };
 
   response = await call('/api/director', {
     method: 'POST', headers: { 'Content-Type': 'application/json' },
