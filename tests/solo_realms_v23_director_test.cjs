@@ -169,7 +169,8 @@ try {
   assert('Explicit refusal wording is treated as a negation of the following combat verb', T.requiresDedicatedCombatAction('I refuse to attack the captain.') === false);
 
   const quotedAttack = "I tell the guard, 'I attack the captain.'";
-  assert('An attack inside quoted dialogue is not classified as the player attacking', T.inferIntent(quotedAttack).verb === '' && T.inferIntent(quotedAttack).mode !== 'tactical');
+  const quotedAttackIntent = T.inferIntent(quotedAttack);
+  assert('An attack inside quoted dialogue is not classified as the player attacking', quotedAttackIntent.mode === 'social' && quotedAttackIntent.verb === 'tell');
   assert('Quoted attack dialogue does not route to dedicated Combat controls', T.requiresDedicatedCombatAction(quotedAttack) === false);
   assert('Quoted impossible claims do not trigger the physical-impossibility guard', T.impossibleReason("I read the sign: 'Jump to the moon with no magic or equipment.'") === '');
   assert('Quoted risky wording does not force an ability check', T.plan("I quote the warning: 'sneak past the sentries and steal the key.'").noRoll === true);
