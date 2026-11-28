@@ -197,6 +197,15 @@ try {
   assert('The Director ruling is recorded with the action', String(check.ruling || '').includes('ability check'));
   assert('A structured continuity event is recorded', T.state.campaign.sr23.events.length === 1 && T.state.campaign.sr23.events[0].action === check.action);
   assert('Continuity records preserve the ruling source and rationale', T.state.campaign.sr23.events[0].rulingSource === 'local-rules' && !!T.state.campaign.sr23.events[0].reason);
+  
+  reset();
+  const failedPersuasion = T.resolve('I persuade Mara Venn to tell me what she saw.', { dc: 30, roll: 1 });
+  const mara = T.state.campaign.npcs.find(npc => npc.name === 'Mara Venn');
+  const failedSocialConsequence = T.state.campaign.sr20.consequences?.[0];
+  assert('A failed social check applies the recorded relationship consequence to its named NPC', failedPersuasion.success === false && failedPersuasion.target === 'Mara Venn' && Number(mara?.sr20?.relationship) === -1);
+  assert('A failed Director action persists an unresolved complication before narration is shown', failedSocialConsequence?.status === 'unresolved' && String(failedSocialConsequence.text || '').includes('persuade Mara Venn'));
+  assert('Failure narration describes the actual social consequence without inventing time loss', failedPersuasion.narrative.includes('Mara Venn') && /regard for you worsens/i.test(failedPersuasion.narrative) && !/time passes|travel time|watch advances/i.test(failedPersuasion.narrative));
+
 
   reset();
   T.state.campaign.sr20.objectives = [{

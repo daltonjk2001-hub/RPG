@@ -117,3 +117,11 @@ Automated tests cannot validate whether narration is compelling or whether DC ch
 - Narrowed the risky-action verb matcher for unlocking so it does not mistake the adjective "unlocked" for an attempt to defeat a lock.
 - A deliberate attempt to unlock a secured door remains eligible for an ability check; simply opening a door already described as unlocked remains a routine no-roll action.
 - Added explicit positive and negative regressions for both forms.
+
+
+## V23.4 — Failure narration grounded in resolved state
+
+- Offline failure narration now distinguishes the concrete effects already applied by the rules engine: social relationship change for a named NPC, travel-time/supply consumption, contested tactical posture, and persisted unresolved complications.
+- Exploration and survival failures no longer imply a clue or gathered resource was gained. The investigation remains open, and failed gathering/foraging does not add supplies.
+- Generic campaign failures explicitly describe the saved unresolved complication rather than suggesting an unspecified fabricated event.
+- Added regression coverage proving a failed Persuasion check changes the named NPC's relationship, persists its complication record, and avoids narrating nonexistent time loss.

@@ -414,25 +414,28 @@ function sr23OfflineNarration(plan, outcome) {
     return 'The action is straightforward. You carry it out without a roll, and the scene remains open for what you do next.';
   }
   const success = !!outcome.success;
+  const target = String(outcome.target || '').trim();
   const lines = {
     exploration: success
-      ? 'You examine the details methodically and make a useful breakthrough in the investigation.'
-      : 'The details resist a clear answer. The attempt costs time or exposes a complication, but the investigation remains open.',
+      ? 'You examine the details methodically and record a new lead connected to the investigation.'
+      : 'You find no confirming lead. The failed approach is saved as an unresolved complication, but the investigation remains open.',
     social: success
       ? 'You make your case convincingly. The other side has reason to consider what you have said.'
-      : 'Your approach meets resistance. The conversation is still yours to continue, but the other side is less receptive.',
+      : target
+        ? 'Your approach does not persuade ' + target + '; their regard for you worsens. The conversation remains open, but a different approach may be needed.'
+        : 'Your approach does not win agreement. The request remains unresolved, and you can try a different way.',
     travel: success
       ? 'You negotiate the difficult stretch of the journey and keep the party moving.'
-      : 'The route proves hazardous. Progress comes at a cost, and the party must account for the setback.',
+      : 'The route proves hazardous. Travel time passes and the party consumes supplies; any food or water shortage is reflected in its fatigue.',
     tactical: success
-      ? 'Your maneuver creates a tactical opening that can shape the next exchange.'
-      : 'The opposition reads your maneuver. You have not gained the opening you wanted, and the position remains dangerous.',
+      ? 'Your maneuver succeeds and is recorded as a tactical opening that can shape the next exchange.'
+      : 'Your maneuver fails to create the opening you wanted. The tactical result is recorded as contested; no weapon attack is resolved by this action.',
     survival: success
       ? 'Your practical knowledge gets the better of the conditions.'
-      : 'The conditions make the task harder than expected. The party must adapt rather than assume the attempt worked.',
+      : 'The attempt does not produce its intended result. No gathered supplies are added, and the unresolved complication is saved for the party to address.',
     campaign: success
       ? 'Your approach creates an opening in the current situation.'
-      : 'The plan meets resistance. The setback changes the situation without closing off other choices.'
+      : 'The plan meets resistance. An unresolved complication is recorded, while other choices remain open.'
   };
   return lines[outcome.mode] || lines.campaign;
 }

@@ -320,3 +320,13 @@ This dashboard maps the D&D reference PDF's Parts I–III and Appendices A–B t
 
 - Corrected a lexical overlap where the risky verb matcher treated "unlocked" as an attempt to unlock a secured door.
 - The attempt "unlock the locked door" remains risk-aware; "open the unlocked door" remains no-roll.
+
+
+## V23.4 — Failure narration grounded in resolved state
+
+- **Improved:** the offline Director's failure text is aligned with the actual state transaction for the relevant activity.
+- **Social:** a failed check against a named NPC reports the relationship decrease that the engine applies.
+- **Travel:** failure text identifies the actual passing travel time and supply consumption.
+- **Exploration/survival:** text distinguishes a missing lead or uncollected resource from a successful result while preserving the unresolved complication record.
+- **Tactical:** failure no longer implies a specific enemy reaction; it reports the persisted contested result.
+- **Regression:** failed named-NPC Persuasion checks verify relationship change, saved complication data, and no fictional time advance.
