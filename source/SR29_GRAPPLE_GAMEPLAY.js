@@ -888,6 +888,9 @@ function sr29PlayerTeleportRange(spellName,spell){
     .find(value=>/\d+\s*(?:feet|foot|ft)\b/i.test(value));
   const declaredMatch=declaredRange?.match(/(\d+)\s*(?:feet|foot|ft)\b/i);
   if(declaredMatch&&Number(declaredMatch[1])>0)return Number(declaredMatch[1]);
+  // The bundled legacy spellbook omits this 2024 spell's Range field; its canonical
+  // rules range is 500 feet even when older records provide only a short description.
+  if(String(spellName||'').trim().toLowerCase()==='dimension door')return 500;
   const description=String(spell?.description||spell?.desc||'');
   const match=description.match(/\bteleport(?:s|ed|ing)?[^.!?]{0,120}?(?:up to |within |no more than )?(\d+)\s*feet?/i)||
     description.match(/(\d+)\s*feet?[^.!?]{0,120}\bteleport/i);
@@ -936,8 +939,10 @@ function sr29TeleportCellOccupied(x,y,playerId,ignoreCompanionId=''){
   return false;
 }
 function sr29TeleportSupportsPassenger(spellName,spell){
-  return String(spellName||'').trim().toLowerCase()==='dimension door'&&
-    /\bwilling creature\b/i.test(String(spell?.description||spell?.desc||''));
+  // Dimension Door's canonical 2024 rule permits one willing creature. The app's
+  // bundled legacy spellbook predates that full text, so the spell identity is the
+  // authoritative rule key instead of requiring prose that the record does not hold.
+  return String(spellName||'').trim().toLowerCase()==='dimension door';
 }
 function sr29TeleportPassengers(player,spellName){
   const combat=state?.combat;
