@@ -261,9 +261,8 @@ function sr23PlanAction(text, options = {}) {
 
 function sr23RequiresDedicatedCombatAction(action) {
   const text = sr23MaskQuotedText(String(action || ''));
-  const declaredLead = /(?:(?:quickly|carefully|immediately|will|would|am\s+going\s+to|intend\s+to|plan\s+to|try\s+to|attempt\s+to|decide\s+to|choose\s+to|want\s+to)\s+)?/;
   const patterns = [
-    new RegExp('\\b(?:i|we|my character)\\\\s+' + declaredLead.source + '(?:attack|strike|stab|slash|shoot|fire|swing|cast)\\\\b', 'gi'),
+    /\b(?:i|we|my character)\s+(?:(?:quickly|carefully|immediately|will|would|am\s+going\s+to|intend\s+to|plan\s+to|try\s+to|attempt\s+to|decide\s+to|choose\s+to|want\s+to)\s+)?(?:attack|strike|stab|slash|shoot|fire|swing|cast)\b/gi,
     /\b(?:attack|strike|stab|slash|shoot|fire|swing|cast)\b/gi,
     /\b(?:make|take) an attack\b/gi,
     /\bcast\s+(?:a\s+|the\s+|my\s+)?spell\b/gi
