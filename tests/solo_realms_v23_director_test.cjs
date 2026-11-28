@@ -111,6 +111,11 @@ try {
   assert('A connected model cannot waive a check when the local rules identify meaningful risk', modelWaiver.source !== 'connected-model' && modelWaiver.requiresCheck === true && modelWaiver.skill === riskyFallback.skill);
   const impossiblePlan = T.plan('I jump to the moon with no magic or equipment.');
   assert('Clearly impossible physical feats are identified before any ability check is rolled', impossiblePlan.impossible === true && impossiblePlan.requiresCheck === false && /beyond ordinary physical reach/.test(impossiblePlan.reason));
+  assert('An explicitly stated teleportation spell bypasses only the ordinary-physics impossibility guard', T.impossibleReason('I jump to the moon using a teleportation spell.') === '');
+  assert('An extraordinary method is not silently converted into an impossible physical attempt', T.plan('I jump to the moon using a teleportation spell.').impossible === false);
+  assert('A negative mention of magic does not bypass the impossibility guard', T.impossibleReason('I jump to the moon with no magic or equipment.') !== '');
+  assert('A negated teleportation method does not bypass the impossibility guard', T.impossibleReason('I jump to the moon without using a teleportation spell.') !== '');
+  assert('An expressly magical method can prevent a false bare-handed material rejection', T.impossibleReason('I smash through solid steel with an enchanted strength gauntlet.') === '');
   const restFallback = T.plan('We make camp and rest for the night.');
   const restModelPlan = T.validateModelPlan({ mode: 'survival', requiresCheck: true, skill: 'Survival', dc: 25 }, 'We make camp and rest for the night.', restFallback);
   assert('A model cannot turn a normal long rest into an ability check', restModelPlan.noRoll === true && restModelPlan.skill === null);

@@ -108,8 +108,20 @@ function sr23DifficultyDC(action) {
   return 15;
 }
 
+function sr23HasExplicitExtraordinaryMeans(action) {
+  let text = String(action || '').toLowerCase();
+  // A negative mention is not a capability: "without magic" must not disable
+  // the ordinary-physics guard, even though the word "magic" is present.
+  text = text.replace(/\b(?:without(?:\s+using)?|with no|no|not using|don't use|do not use|cannot use|can't use|lack|lacking|don't have|do not have|cannot access|can't access)\s+(?:(?:any|the|my|a|an)\s+)?(?:magic(?:al)?(?:\s+power)?|spells?|teleport(?:ation)?|portals?|wish|divine\s+intervention|artifacts?|enchanted\s+(?:\w+\s+){0,2}(?:item|weapon|armor|boots|gauntlets?)|supernatural\s+(?:power|ability)|flight\s+ability|spaceships?|rockets?|breathing\s+apparatus|space\s+suits?)\b/g, ' ');
+  return /\b(?:using|with|through|via|by|by means of|powered by|fueled by|protected by|activating|invoking|channeling|wearing|inside|aboard|riding)\b.{0,65}\b(?:magic(?:al)?(?:\s+power)?|spells?|teleport(?:ation)?|portals?|wish|divine\s+intervention|artifacts?|enchanted\s+(?:\w+\s+){0,2}(?:item|weapon|armor|boots|gauntlets?)|supernatural\s+(?:power|ability)|flight\s+ability|spaceships?|rockets?|breathing\s+apparatus|space\s+suits?)\b/i.test(text);
+}
+
 function sr23ImpossibleActionReason(action) {
   const text = String(action || '').toLowerCase();
+  // Only reject the ordinary-physics version of these feats. When the player
+  // explicitly describes an extraordinary method, leave capability/ownership
+  // adjudication to the Director instead of pre-emptively calling it impossible.
+  if (sr23HasExplicitExtraordinaryMeans(text)) return '';
   const impossible = [
     { pattern: /\b(?:jump|leap|fly|climb)\b.{0,35}\b(?:to the moon|to the sun|into orbit)\b/, reason: 'That destination is beyond ordinary physical reach. You would need a specific extraordinary ability or established magical means.' },
     { pattern: /\b(?:lift|carry|move|push)\b.{0,30}\b(?:a mountain|the mountain|a castle|the castle|an entire fortress)\b/, reason: 'That feat exceeds what a creature can physically accomplish by strength alone. A different approach or extraordinary power is needed.' },

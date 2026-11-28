@@ -93,3 +93,11 @@ Automated tests cannot validate whether narration is compelling or whether DC ch
 - The local Director now recognizes a narrow set of explicit, physically impossible claims (for example, reaching the moon by jumping or lifting a mountain by ordinary strength) and rejects them with a player-facing explanation before the dice resolver runs. This is intentionally conservative; it does not attempt to decide every unusual or magical capability from wording alone.
 - Connected model plans may clarify or add a check when the supplied fiction warrants one, but may not waive a check already required by the deterministic risk assessment. This prevents a model response from silently turning a dangerous, consequential attempt into a free automatic success.
 - Added regressions for impossible-action rejection and model check-waiver rejection. Broader semantic intent parsing, capability-aware adjudication, and multi-step action planning remain open.
+
+
+## V23.2 — Capability-aware feasibility guard
+
+- The deterministic impossibility guard distinguishes a plainly ordinary physical attempt from an action that explicitly states an extraordinary method, such as a teleportation spell, artifact, protective magic, enchanted equipment, or suitable life-support gear.
+- Negative wording such as "without magic", "no teleportation", or "not using a spell" is removed before the positive-method check, so merely mentioning an unavailable capability cannot bypass the guard.
+- An explicit method only prevents the narrow physical-impossibility rejection. It does not establish that the character owns the item, knows the spell, has the required resource, or can reach the intended result; those facts remain subject to character state and Director adjudication.
+- Added regression coverage for positive magic, negative magic, negated teleportation, and enchanted equipment.

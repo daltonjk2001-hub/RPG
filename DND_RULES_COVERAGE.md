@@ -298,3 +298,11 @@ This dashboard maps the D&D reference PDF's Parts I–III and Appendices A–B t
 - A narrow deterministic feasibility guard rejects clearly impossible physical attempts before rolling; it does not claim comprehensive capability or magic adjudication.
 - A connected Director response cannot downgrade a locally identified meaningful-risk check to no-roll. Invalid or unsafe plans fall back to the local deterministic plan.
 - Regression coverage verifies the guard and risk floor. The broader Phase 2 adjudication goals remain Partial: richer intent parsing, context-aware capabilities, multi-step intents, negation/quotation robustness, and consequence-aware outcomes are still required.
+
+
+## V23.2 — Capability-aware feasibility guard
+
+- **Improved:** the narrow impossibility filter no longer rejects an extraordinary action solely because its described result exceeds ordinary physical limits when the player explicitly states a relevant magical, supernatural, artifact-based, or protective-equipment method.
+- **Preserved:** negative mentions ("without magic", "no teleportation", "not using a spell") do not count as a means.
+- **Boundary:** stating a method is not proof the character possesses or can use it. The Director still needs character-state and scene-context adjudication. This is not full capability reasoning.
+- **Regression:** positive teleportation and enchanted equipment; negative magic and negated teleportation.
