@@ -991,8 +991,8 @@ function sr29ApplyTeleportPassenger(passenger,plan){
   if(companion.position&&typeof companion.position==='object'){companion.position={...destination};moved=true;}
   return moved;
 }
-function sr29PlayerTeleportCandidates(player,feet){
-  const combat=state?.combat,amount=Number(feet),id=String(player?.id||'solo');
+function sr29PlayerTeleportCandidates(player,feet,options={}){
+  const combat=state?.combat,amount=Number(feet),id=String(player?.id||'solo'),requiresLOS=options?.requiresLOS!==false;
   if(!combat||!Number.isFinite(amount)||amount<=0)return [];
   const origin=combat.mp&&typeof sr12PlayerPos==='function'?sr12PlayerPos(id):combat.heroPos;
   if(!origin||!Number.isFinite(Number(origin.x))||!Number.isFinite(Number(origin.y)))return [];
@@ -1004,7 +1004,7 @@ function sr29PlayerTeleportCandidates(player,feet){
     const to={x,y},travel=typeof sr12Distance==='function'?sr12Distance(origin,to):Math.max(Math.abs(x-origin.x),Math.abs(y-origin.y))*5;
     if(travel<=0||travel>amount||occupied(x,y))continue;
     if(typeof sr29FrightenedMovementBlocked==='function'&&sr29FrightenedMovementBlocked(player?.character||state?.character,origin,to,state))continue;
-    if(typeof sr11HasLOS==='function'&&!sr11HasLOS(origin,to))continue;
+    if(requiresLOS&&typeof sr11HasLOS==='function'&&!sr11HasLOS(origin,to))continue;
     const nearestEnemy=enemies.length?Math.min(...enemies.map(enemy=>{
       const p=enemy.pos||enemy.position;
       return p?(typeof sr12Distance==='function'?sr12Distance(to,p):Math.max(Math.abs(x-p.x),Math.abs(y-p.y))*5):Infinity;
@@ -1014,8 +1014,8 @@ function sr29PlayerTeleportCandidates(player,feet){
   candidates.sort((a,b)=>b.nearestEnemyFeet-a.nearestEnemyFeet||a.travelFeet-b.travelFeet||a.to.y-b.to.y||a.to.x-b.to.x);
   return candidates;
 }
-function sr29PlayerTeleportPlan(player,feet,destination=null){
-  const candidates=sr29PlayerTeleportCandidates(player,feet);
+function sr29PlayerTeleportPlan(player,feet,destination=null,options={}){
+  const candidates=sr29PlayerTeleportCandidates(player,feet,options);
   if(destination&&typeof destination==='object'){
     const requested=destination.to&&typeof destination.to==='object'?destination.to:destination;
     const x=Number(requested.x),y=Number(requested.y);
@@ -1053,7 +1053,7 @@ function sr29TeleportDestinationPanel(){
     ?'<div class="item-actions"><span class="smalltext muted">Optional traveler — choose one willing companion within 5 feet. Remote player characters are not eligible for this local companion option.</span>'+(passengerButtons||'<span class="smalltext muted">No living campaign companion is within 5 feet.</span>')+(selected?'<button class="btn small" data-action="sr29-teleport-passenger" data-passenger-id="">Travel alone instead</button>':'')+'</div>'
     :'';
   const invalidSelection=!!selectedId&&!selected;
-  const eligible=invalidSelection?[]:(selected?sr29PlayerTeleportCandidates(player,pending.range).filter(item=>sr29TeleportPassengerLandingCandidates(player,item.to,selected.id).length>0):sr29PlayerTeleportCandidates(player,pending.range));
+  const eligible=invalidSelection?[]:(selected?sr29PlayerTeleportCandidates(player,pending.range,{requiresLOS:String(pending.spellName||'').trim().toLowerCase()!=='dimension door'}).filter(item=>sr29TeleportPassengerLandingCandidates(player,item.to,selected.id).length>0):sr29PlayerTeleportCandidates(player,pending.range,{requiresLOS:String(pending.spellName||'').trim().toLowerCase()!=='dimension door'}));
   const buttons=eligible.map(item=>'<button class="btn small" data-action="sr29-teleport-destination" data-x="'+item.to.x+'" data-y="'+item.to.y+'">'+item.to.x+', '+item.to.y+' · '+item.travelFeet+' ft'+(selected?' · companion has an adjacent space':'')+'</button>').join('');
   const noSpace=invalidSelection?'The selected companion is no longer eligible. Choose another companion or travel alone.':selected?'No destination has a free adjacent space for both travelers.':'No legal destinations remain.';
   return '<section class="card" id="sr29-teleport-destination-picker"><div class="eyebrow">V29 · Teleport</div><h3>Choose a destination for '+sr29Html(pending.spellName)+'</h3><p class="smalltext muted">Choose a visible, unoccupied square within '+Number(pending.range)+' feet. No Action, Bonus Action, or spell slot is spent until a valid destination is confirmed.</p>'+passengerPanel+'<div class="item-actions">'+(buttons||'<span class="muted">'+noSpace+'</span>')+'</div><div class="item-actions"><button class="btn small" data-action="sr29-teleport-cancel">Cancel teleport</button></div></section>';
@@ -1070,7 +1070,7 @@ function sr29RenderTeleportPrompt(){
 }
 function sr29QueueTeleportDestination(player,spellName,args,range){
   const store=sr29TeleportState();if(!store||store.pendingTeleport)return false;
-  const candidates=sr29PlayerTeleportCandidates(player,range);
+  const candidates=sr29PlayerTeleportCandidates(player,range,{requiresLOS:String(spellName||'').trim().toLowerCase()!=='dimension door'});
   if(!candidates.length)return false;
   const castArgs=Array.isArray(args)?args:[];
   const castMode=castArgs[4]&&typeof castArgs[4]==='object'?{...castArgs[4]}:{};
@@ -1106,7 +1106,7 @@ function sr29ResolvePendingTeleport(player,x,y){
   const store=sr29TeleportState(),pending=store?.pendingTeleport;
   if(!pending||!player||String(player.id||'')!==String(pending.playerId))return false;
   if(player.connected===false||Number(player.character?.hp)<=0)return false;
-  const plan=sr29PlayerTeleportPlan(player,pending.range,{x:Number(x),y:Number(y)});
+  const plan=sr29PlayerTeleportPlan(player,pending.range,{x:Number(x),y:Number(y)},{requiresLOS:String(pending.spellName||'').trim().toLowerCase()!=='dimension door'});
   if(!plan){toast('That teleport destination is no longer legal. Choose another visible, unoccupied square within range.');return false;}
   store.pendingTeleport=null;SR29_TELEPORT_PROMPT_ID='';
   if(typeof closeModal==='function')closeModal();
@@ -1228,7 +1228,7 @@ if(typeof sr14CastSpellComplete==='function'){
         if(!sr29QueueTeleportDestination(player,spellName,args,teleportRange)){toast('No visible, unoccupied destination is available within this teleport’s range, or another teleport choice is already pending.');return false;}
         return false;
       }
-      teleportPlan=sr29PlayerTeleportPlan(player,teleportRange,requestedDestination);
+      teleportPlan=sr29PlayerTeleportPlan(player,teleportRange,requestedDestination,{requiresLOS:String(spellName||'').trim().toLowerCase()!=='dimension door'});
       if(!teleportPlan){toast('That destination is not visible, is occupied or blocked, or is outside this teleport’s range.');return false;}
       if(requestedPassengerId){
         const passenger=sr29TeleportPassengers(player,spellName).find(item=>item.id===requestedPassengerId);
