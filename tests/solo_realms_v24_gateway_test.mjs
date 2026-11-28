@@ -18,6 +18,12 @@ let upstream = null;
 let providerCalls = 0;
 let turnstileCalls = [];
 let turnstileResult = { success: true, hostname: 'daltonjk2001-hub.github.io', action: 'sr24-dm' };
+let providerResponder = async () => new Response(JSON.stringify({
+  output_text: JSON.stringify({
+    mode: 'social', requiresCheck: true, skill: 'Persuasion', dc: 15,
+    reason: 'The guard is wary and the stakes are real.'
+  })
+}), { status: 200, headers: { 'Content-Type': 'application/json' } });
 const priorFetch = globalThis.fetch;
 globalThis.fetch = async (url, options = {}) => {
   if (String(url) === 'https://challenges.cloudflare.com/turnstile/v0/siteverify') {
@@ -27,12 +33,7 @@ globalThis.fetch = async (url, options = {}) => {
   }
   providerCalls++;
   upstream = { url: String(url), options, body: JSON.parse(options.body || '{}') };
-  return new Response(JSON.stringify({
-    output_text: JSON.stringify({
-      mode: 'social', requiresCheck: true, skill: 'Persuasion', dc: 15,
-      reason: 'The guard is wary and the stakes are real.'
-    })
-  }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+  return providerResponder(url, options);
 };
 async function call(path, init = {}, bindings = env, token = 'verified-turnstile-token') {
   let requestInit = { ...init, headers: { Origin: origin, ...(init.headers || {}) } };
@@ -162,7 +163,7 @@ try {
   });
   assert('Malformed JSON is rejected', response.status === 400);
 
-  globalThis.fetch = async () => new Response(JSON.stringify({
+  providerResponder = async () => new Response(JSON.stringify({
     output_text: JSON.stringify({ mode: 'social', requiresCheck: true, skill: 'Hacking', dc: 999, reason: 'bad' })
   }), { status: 200, headers: { 'Content-Type': 'application/json' } });
   response = await call('/api/director', {
@@ -172,7 +173,7 @@ try {
   body = await response.json();
   assert('Invalid skills and DCs are rejected server-side', response.status === 502 && body.ok === false);
 
-  globalThis.fetch = async () => new Response(JSON.stringify({
+  providerResponder = async () => new Response(JSON.stringify({
     content: [{ type: 'text', text: '{"reply":"The guard watches you carefully."}' }]
   }), { status: 200 });
   response = await call('/api/director', {
@@ -182,7 +183,7 @@ try {
   body = await response.json();
   assert('Anthropic response shape is normalized', response.status === 200 && JSON.parse(body.output).reply.includes('guard'));
 
-  globalThis.fetch = async () => new Response(JSON.stringify({
+  providerResponder = async () => new Response(JSON.stringify({
     candidates: [{ content: { parts: [{ text: '{"reply":"The moon hangs above the road."}' }] } }]
   }), { status: 200 });
   response = await call('/api/director', {
