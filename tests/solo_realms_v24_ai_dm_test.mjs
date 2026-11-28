@@ -93,6 +93,9 @@ context.localStorage.setItem(storageKey, JSON.stringify({ version: '24.0.0', gat
 assert('Stored gateway endpoint enables connected mode', T.connectionAvailable() === true);
 let captured = null;
 let aiPosts = 0;
+let aiResponder = async () => new Response(JSON.stringify({
+  ok: true, output: '{"reply":"The guard watches the road."}'
+}), { status: 200, headers: { 'Content-Type': 'application/json' } });
 const turnstileRenders = [];
 let failTurnstile = false;
 context.turnstile = {
@@ -117,9 +120,7 @@ context.fetch = async (url, options = {}) => {
   }
   aiPosts++;
   captured = { url: String(url), options, body: JSON.parse(options.body) };
-  return new Response(JSON.stringify({ ok: true, output: '{"reply":"The guard watches the road."}' }), {
-    status: 200, headers: { 'Content-Type': 'application/json' }
-  });
+  return aiResponder(url, options);
 };
 const output = await T.call('conversation', 'Can Mara explain the silver key?');
 assert('Browser posts to configured AI gateway', captured.url === 'https://chronicler.example/api/director');
@@ -128,7 +129,7 @@ assert('Browser obtains a fresh per-request Turnstile token before posting', cap
 assert('Turnstile uses the fixed sr24-dm action and managed interaction-only execution', turnstileRenders[0].options.sitekey === 'public-test-site-key' && turnstileRenders[0].options.action === 'sr24-dm' && turnstileRenders[0].options.execution === 'execute' && turnstileRenders[0].options.appearance === 'interaction-only');
 assert('Browser sends no provider credentials', captured.options.credentials === 'omit' && !('Authorization' in captured.options.headers));
 assert('Gateway call returns structured output', output.includes('The guard watches the road.'));
-context.fetch = async () => new Response(JSON.stringify({
+aiResponder = async () => new Response(JSON.stringify({
   ok: true,
   output: JSON.stringify({ mode: 'social', requiresCheck: true, skill: 'Persuasion', dc: 15, reason: 'The keeper is reluctant.' })
 }), { status: 200, headers: { 'Content-Type': 'application/json' } });
@@ -143,7 +144,7 @@ const postsBeforeFailedChallenge = aiPosts;
 const failedChallenge = await T.call('conversation', 'The challenge should fail.').then(() => false, () => true);
 assert('A failed client-side Turnstile challenge prevents the AI gateway POST', failedChallenge && aiPosts === postsBeforeFailedChallenge);
 failTurnstile = false;
-context.fetch = async () => new Response(JSON.stringify({
+aiResponder = async () => new Response(JSON.stringify({
   ok: true,
   output: JSON.stringify({ mode: 'social', requiresCheck: true, skill: 'NotARealSkill', dc: 99, reason: 'invalid' })
 }), { status: 200, headers: { 'Content-Type': 'application/json' } });

@@ -105,16 +105,25 @@ async function sr24LoadTurnstile() {
       script.src = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';
       script.async = true;
       script.defer = true;
+      const loadTimer = setTimeout(() => reject(new Error('The human-verification service took too long to load. Please retry.')), 15000);
       script.onload = () => {
+        clearTimeout(loadTimer);
         const api = globalThis.turnstile || globalThis.window?.turnstile;
         if (api && typeof api.render === 'function' && typeof api.execute === 'function') resolve(api);
         else reject(new Error('The human-verification widget did not initialize.'));
       };
-      script.onerror = () => reject(new Error('The human-verification service could not be loaded. Check the connection or content-blocking settings.'));
+      script.onerror = () => {
+        clearTimeout(loadTimer);
+        reject(new Error('The human-verification service could not be loaded. Check the connection or content-blocking settings.'));
+      };
       document.head.appendChild(script);
     });
   }
-  return sr24TurnstileScriptPromise;
+  try { return await sr24TurnstileScriptPromise; }
+  catch (error) {
+    sr24TurnstileScriptPromise = null;
+    throw error;
+  }
 }
 async function sr24CreateTurnstileToken(siteKey) {
   const api = await sr24LoadTurnstile();
