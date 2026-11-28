@@ -106,13 +106,19 @@ function sr23IsRest(action) {
 
 function sr23HasMeaningfulRisk(action, mode) {
   const text = sr23MaskQuotedText(String(action || '')).toLowerCase();
-  const explicit = /\b(?:under fire|while pursued|during a storm|blizzard|flood|raging river|deadly|dangerous|unstable|collapsing|one chance|time is running out|guarded|watched|sentinels?|sentries|trapped|trap|locked|sealed|hidden|secret|concealed|contested|resist\w*|force open|break down|escape|steal|pickpocket\w*|unlock(?:ing|s)?|pick the lock|disarm|sneak|hide from|avoid detection|track|trail|forage|hunt|fish|climb|leap|swim|cross|persuad\w*|convinc\w*|negotia\w*|lie|deceiv\w*|bluff\w*|intimidat\w*|threaten\w*|bribe|interrogat\w*|repair|craft|treat wounds)\b/.test(text);
-  if (mode === 'travel') return explicit;
+  const explicit = /\b(?:under fire|while pursued|during a storm|blizzard|flood|raging river|deadly|dangerous|unstable|collapsing|one chance|time is running out|guarded|watched|sentinels?|sentries|trapped|trap|locked|sealed|hidden|secret|concealed|contested|resist\w*|force open|break down|escape|steal|pickpocket\w*|unlock(?:ing|s)?|pick the lock|disarm|hide from|avoid detection|track|trail|forage|hunt|fish|persuad\w*|convinc\w*|negotia\w*|lie|deceiv\w*|bluff\w*|intimidat\w*|threaten\w*|bribe|interrogat\w*|repair|craft|treat wounds)\b/.test(text);
+  const observerPresent = /\b(?:guards?|sentinels?|sentries|patrols?|watchers?|lookouts?|archers?|witnesses|enemies|hostiles?|bandits?|monsters?|creatures?|crowd|people|someone|anyone|on guard|keeping watch|watch(?:ing|es)?)\b/.test(text);
+  const stealthAttempt = /\b(?:sneak\w*|hide\w*|move unseen|stay unseen|remain unseen|avoid being seen|avoid detection|stay hidden)\b/.test(text);
+  const physicalTraversal = /\b(?:climb\w*|leap\w*|jump\w*|swim\w*|cross\w*)\b/.test(text);
+  const traversalHazard = /\b(?:steep|sheer|vertical|slippery|slick|icy|frozen|crumbling|loose|raging|swift|deep|fast[- ]flowing|rough|unstable|dangerous|collapsing|chasm|gap|pit|crevasse|cliff|wall|mountain|rock face|tree|roof|ledge|ocean|sea|lake|river|current|undertow|rapids|bridge|narrow)\b/.test(text);
+  const contextualRisk = (stealthAttempt && observerPresent) ||
+    (physicalTraversal && (traversalHazard || observerPresent));
+  if (mode === 'travel') return explicit || contextualRisk;
   if (mode === 'social') return explicit || /\b(?:make them|get him to|get her to|win over|change their mind|reveal|confess)\b/.test(text);
-  if (mode === 'exploration') return explicit || /\b(?:search|investigat\w*|inspect|examin\w*|study|look for|find out|identify|decipher|notice|spot|listen for)\b/.test(text);
-  if (mode === 'survival') return explicit || /\b(?:forage|hunt|fish|gather|repair|craft|treat|purify|boil)\b/.test(text);
+  if (mode === 'exploration') return explicit || contextualRisk || /\b(?:search|investigat\w*|inspect|examin\w*|study|look for|find out|identify|decipher|notice|spot|listen for)\b/.test(text);
+  if (mode === 'survival') return explicit || contextualRisk || /\b(?:forage|hunt|fish|gather|repair|craft|treat|purify|boil)\b/.test(text);
   if (mode === 'tactical') return true;
-  return explicit;
+  return explicit || contextualRisk;
 }
 
 function sr23FindMultiStepActions(action) {

@@ -165,3 +165,11 @@ Automated tests cannot validate whether narration is compelling or whether DC ch
 - The Director's shared negation detector now recognizes common contractions and modal refusals ("won't", "wouldn't", "can't", "cannot", "shouldn't", "mustn't", "refuse to", and "decline to").
 - A negated combat verb no longer triggers tactical classification or the dedicated Combat/Spells controls; a later positive action in the same sentence can still become the declared intent.
 - Regression coverage includes refused attacks, unavailable spell casts, and a positive Persuasion action after a negated attack.
+
+
+## V23.7 — Contextual physical-risk calibration
+
+- Routine stealth and movement verbs no longer force a check by themselves. The Director distinguishes a harmless, unobserved sneak from bypassing guards, and a staircase or shallow stream from a sheer cliff, deep river, or other difficult obstacle.
+- Stealth checks remain locally required when observers, patrols, guards, witnesses, or similar detection risks are named. Climb/leap/jump/swim/cross checks remain required when the wording establishes a hazardous surface, difficult terrain, water hazard, obstacle, or relevant observer.
+- Social conflict, theft, locks, tracking, foraging, and the other existing risk triggers are unchanged.
+- Added paired safe/risky regressions so a connected model cannot reintroduce pointless checks by waiving only some of the cases.

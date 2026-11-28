@@ -178,6 +178,13 @@ try {
   assert('A deception attempt calls for a check', T.plan('I lie to Mara Venn about the stolen keys').requiresCheck === true);
   assert('The Director selects Deception for a lie', T.plan('I lie to Mara Venn about the stolen keys').skill === 'Deception');
   assert('A dangerous river crossing calls for a check', T.plan('We cross a raging river during a storm').requiresCheck === true);
+  assert('Sneaking in a clearly empty, unobserved area does not create a pointless Stealth check', T.plan('I sneak across the empty courtyard in daylight; no one is nearby.').noRoll === true);
+  assert('Walking up an ordinary staircase does not create a pointless Athletics check', T.plan('I climb the stone staircase to the upper hall.').noRoll === true);
+  assert('Crossing a shallow stream on stable stepping stones is routine', T.plan('I cross the shallow stream on stable stepping stones.').noRoll === true);
+  assert('A guarded stealth route still requires a check', T.plan('I sneak past the armed sentries while they watch the only doorway.').requiresCheck === true);
+  assert('A difficult exposed climb still requires a check', T.plan('I climb the sheer cliff during a storm.').requiresCheck === true);
+  assert('Swimming through deep, fast-flowing water still requires a check', T.plan('I swim across the deep, fast-flowing river.').requiresCheck === true);
+
   assert('The 2024-style typical DC scale is used for a hard task', T.dcFor('I cross a dangerous, collapsing bridge') === 20);
   assert('A very easy task maps to DC 5 before the broad easy match', T.dcFor('I complete a very easy, obvious task') === 5);
   assert('An easy task maps to DC 10', T.dcFor('I complete an easy task') === 10);
