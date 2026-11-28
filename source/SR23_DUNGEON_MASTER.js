@@ -199,7 +199,7 @@ function sr23DifficultyDC(action) {
   const text = sr23MaskQuotedText(String(action || '')).toLowerCase();
   if (/\b(?:nearly impossible|impossible|mythic|legendary|perfectly concealed|unbreakable)\b/.test(text)) return 30;
   if (/\b(?:very hard|masterwork|masterfully|expertly guarded|ancient ward|heavily fortified)\b/.test(text)) return 25;
-  if (/\b(?:hard|difficult|dangerous|under fire|while pursued|during a storm|raging river|collapsing|time is running out|sentinels|sentries|trapped|sheer (?:cliff|wall|face)|vertical (?:cliff|wall)|wide chasm|deep (?:and )?fast[- ]flowing|strong current|rapids|slippery (?:ledge|slope|wall)|icy (?:cliff|wall)|narrow exposed ledge)\b/.test(text)) return 20;
+  if (/\b(?:hard|difficult|dangerous|under fire|while pursued|during a storm|raging river|collapsing|time is running out|sentinels|sentries|trapped|sheer (?:cliff|wall|face)|vertical (?:cliff|wall)|wide chasm|deep(?:,?\s+(?:and\s+)?)fast[- ]flowing|strong current|rapids|slippery (?:ledge|slope|wall)|icy (?:cliff|wall)|narrow exposed ledge)\b/.test(text)) return 20;
   if (/\b(?:very easy|obvious|unlocked|unopposed|at leisure)\b/.test(text)) return 5;
   if (/\b(?:easy|simple|uncomplicated|weak lock|poorly guarded)\b/.test(text)) return 10;
   return 15;
