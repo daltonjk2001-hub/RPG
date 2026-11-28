@@ -97,13 +97,16 @@ function sr20FindNPC(target,text){
  for(let order=0;order<list.length;order++){
   const npc=list[order],name=String(npc?.name||'').trim().toLowerCase();
   if(!name)continue;
-  const escaped=name.replace(/[.*+?^${}()|[\]\\]/g,'\\function sr20FindNPC(target,text){
- const list=state?.campaign?.npcs||[],q=String(target||'').trim().toLowerCase(),t=String(text||'').toLowerCase();
- return (q?list.find(n=>String(n?.name||'').toLowerCase()===q):null)||list.find(n=>n?.name&&t.includes(String(n.name).toLowerCase()))||null;
-}');
-  const pattern=new RegExp('(^|[^\\p{L}\\p{N}])('+escaped+')(?=$|[^\\p{L}\\p{N}])','iu');
-  const match=pattern.exec(input);
-  if(match)matches.push({npc,index:match.index+match[1].length,length:name.length,order});
+  let index=input.indexOf(name),found=-1;
+  while(index>=0){
+   const before=index>0?input[index-1]:'';
+   const after=input[index+name.length]||'';
+   const leftBoundary=!before||!/[a-z0-9]/i.test(before);
+   const rightBoundary=!after||!/[a-z0-9]/i.test(after);
+   if(leftBoundary&&rightBoundary){found=index;break;}
+   index=input.indexOf(name,index+1);
+  }
+  if(found>=0)matches.push({npc,index:found,length:name.length,order});
  }
  // First-mentioned NPC wins; at the same position, prefer the longest complete
  // name so an overlapping prefix cannot win over the full name.
