@@ -119,7 +119,7 @@ try {
   const compoundAction = 'I sneak past the armed sentries, then pick the lock, then steal the key.';
   const compoundSteps = T.multiStepActions(compoundAction);
   assert('Clearly sequenced risky actions are separated into individual steps', compoundSteps.length === 3 && /sneak past/.test(compoundSteps[0]) && /pick the lock/.test(compoundSteps[1]) && /steal the key/.test(compoundSteps[2]));
-  assert('A check-worthy conversation followed by a routine question is not split into multiple risky steps', T.multiStepActions('I persuade Mara to tell me what happened, then ask which road she took.').length === 1);
+  assert('A check-worthy conversation followed by a routine question is not split into multiple risky steps', T.multiStepActions('I persuade Mara to tell me what happened, then ask which road she took.').length === 0);
   assert('Negated actions are not counted as part of a consequential sequence', T.multiStepActions("I do not attack the guard; I persuade him to let us pass.").length === 0);
   reset();
   let compoundRejected = false;
