@@ -108,3 +108,11 @@ The complete regression runner is now wired to GitHub Actions for the V20.1 hard
 - Regression coverage includes substring collisions ("Ann" versus "Joanne"), first-mentioned ordering, overlapping prefixes ("Ann" versus "Anna Vale"), explicit selection priority, and invalid explicit targets.
 
 - Name-boundary checks use Unicode letter/number categories, so an ASCII NPC name does not partially match the beginning or end of a name containing accented letters.
+
+
+## V20.3 — Quote-aware social target recognition
+
+- Free-text NPC targeting now ignores names inside quoted dialogue, quoted evidence, and reported speech by using the Director's shared quote-masking helper when available.
+- The player can discuss or quote accusations without silently redirecting a social check to the person named inside the quotation.
+- Explicit target selection remains authoritative and is not affected by quotation parsing.
+- Regression coverage verifies that a quoted-only NPC name does not resolve a target and that the actual unquoted addressee still wins when a different name appears inside quoted speech.

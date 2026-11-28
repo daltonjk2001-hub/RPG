@@ -93,7 +93,9 @@ function sr20FindNPC(target,text){
  // An explicitly selected target is authoritative; an invalid name must not
  // silently fall through and select a different NPC from the action text.
  if(q)return list.find(n=>String(n?.name||'').trim().toLowerCase()===q)||null;
- const input=String(text||'').toLowerCase(),matches=[];
+ const rawInput=String(text||'');
+ const visibleInput=typeof sr23MaskQuotedText==='function'?sr23MaskQuotedText(rawInput):rawInput;
+ const input=visibleInput.toLowerCase(),matches=[];
  for(let order=0;order<list.length;order++){
   const npc=list[order],name=String(npc?.name||'').trim().toLowerCase();
   if(!name)continue;
@@ -287,6 +289,9 @@ function sr20RunTests(){
   state.campaign.npcs=[{name:'Ann'},{name:'Anna Vale'},{name:'Joanne Pike'},{name:'Bran Holt'}];
   ok('NPC matching respects complete name boundaries instead of substring matches',sr20FindNPC('','I speak with Joanne Pike')?.name==='Joanne Pike'&&sr20FindNPC('','I ask Ann about the road')?.name==='Ann');
   ok('NPC matching treats accented letters as name characters',sr20FindNPC('','I ask Anné')===null);
+  ok('NPC matching ignores names that appear only inside quoted dialogue',sr20FindNPC('','The note says "Bran Holt stole the cart"; I ask about the accusation')===null);
+  ok('NPC matching uses the unquoted addressee instead of a quoted name',sr20FindNPC('','I speak with Ann; the witness said "Bran Holt did it"')?.name==='Ann');
+
 
   ok('NPC matching selects the first-mentioned person rather than roster order',sr20FindNPC('','I ask Bran Holt, then speak with Ann')?.name==='Bran Holt');
   ok('NPC matching prefers the longest complete name at an overlapping prefix',sr20FindNPC('','I speak with Anna Vale')?.name==='Anna Vale');
