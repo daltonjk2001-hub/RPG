@@ -614,6 +614,10 @@ try{
 }catch(error){}
 
 /* One outer action commits once; inner legacy helpers contribute to that transaction. */
+if(typeof sr16RecordPlayerAction==='function'){
+ const prior=sr16RecordPlayerAction;
+ sr16RecordPlayerAction=sr33WrapFunction(prior,'player_action',args=>sr33Descriptor('sr16RecordPlayerAction',args,'player_action'));
+}
 if(typeof sr21ResolvePlayerAction==='function'){
  const prior=sr21ResolvePlayerAction;
  sr21ResolvePlayerAction=sr33WrapFunction(prior,'player_action',args=>sr33Descriptor('sr21ResolvePlayerAction',args,'player_action'));
