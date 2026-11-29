@@ -347,7 +347,7 @@ function sr31WeaponProfile(actor,distance=0){
         raise SystemExit("Expected the one active V13.7 ranged-threat modifier block.")
     base = base.replace(v31_modifier_block, """  // V31 combines Advantage and Disadvantage sources before rolling.
   if(actor?.vexTarget===target?.name&&actor?.vexAdvantage)adv=true;
-  if(actor?._sr31HelpAdvantage===true)adv=true;
+  if(globalThis.__SR31_FORCE_HELP_ADVANTAGE===true)adv=true;
   if(typeof sr18ActiveEffect==='function'&&sr18ActiveEffect(actor).some(effect=>effect.attackAdvantage))adv=true;
   if(actor?.sapRounds>0||actor?.attackMode==='disadvantage')dis=true;
   if(!melee&&actor?._sr31ThreatenedRanged===true)dis=true;
