@@ -147,7 +147,7 @@ def build_runtime() -> str:
     # inside the same application scope.
     base = base.rstrip()[:-5].rstrip() + "\n\n"
     # V31 weapon range profile must exist before legacy startup self-tests invoke multiplayer attacks.
-    v31_weapon_profile_prelude = """const SR31_EARLY_RANGED_WEAPONS=Object.freeze({
+    v31_weapon_profile_prelude = r"""const SR31_EARLY_RANGED_WEAPONS=Object.freeze({
   Longbow:[150,600],Stormbow:[150,600],Shortbow:[80,320],
   LightCrossbow:[80,320],CrossbowLight:[80,320],
   HeavyCrossbow:[100,400],CrossbowHeavy:[100,400],
@@ -189,9 +189,9 @@ function sr31WeaponProfile(actor,distance=0){
   const maximum=ranged?long:reach;
   return {name,ranged,thrown,normalRange:ranged?normal:0,longRange:ranged?long:0,reach,maximum,inRange:Number(distance)<=maximum};
 }"""
-    if base.count("(()=>{\\n'use strict';\\n") != 1:
+    if base.count("(()=>{\n'use strict';\n") != 1:
         raise SystemExit("Expected one V17 application-scope opening for the V31 range-profile prelude.")
-    base = base.replace("(()=>{\\n'use strict';\\n", "(()=>{\\n'use strict';\\n" + v31_weapon_profile_prelude + "\\n", 1)
+    base = base.replace("(()=>{\n'use strict';\n", "(()=>{\n'use strict';\n" + v31_weapon_profile_prelude + "\\n", 1)
 
 
     # V29: retain each condition application independently and expire it through
