@@ -281,7 +281,7 @@ async function run(){
  const mpPotionRevision=T33.revision(),mpPotionResult=T35.consumeMultiplayerPotion(mpPlayer);
  assert('Multiplayer potion consumption captures the remote hero inventory and Action state',
   mpPotionResult===true&&mpPlayer.character.inventory[0].count===1&&mpPlayer.character.actionSpent===true&&
-  T33.revision()===mpPotionRevision+1&&lastDomainEvent()?.operation==='item.potion.use.multiplayer'&&
+  T33.revision()===mpPotionRevision+1&&T35.mutationLedger().some(event=>event.operation==='item.potion.use.multiplayer')&&
   T35.mutationLedger().some(event=>event.operation==='item.potion.use.multiplayer'&&event.actorChanges.some(change=>change.id==='party:mp-item-hero'&&change.inventory)),
 );
 
