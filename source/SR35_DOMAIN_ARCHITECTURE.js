@@ -193,15 +193,12 @@ function sr35RulesSnapshot(input={}){
   else if(typeof SR25_PROFILE_DEFAULTS!=='undefined')profile=SR25_PROFILE_DEFAULTS['dnd-2024-srd-5.2.1'];
  }catch(error){throw new Error('Campaign ruleset provenance is invalid: '+String(error?.message||error));}
  const id=String(profile?.id||'dnd-2024-srd-5.2.1');
- const houseRules={};
- for(const key of (typeof SR25_HOUSE_RULES!=='undefined'?SR25_HOUSE_RULES:[]))houseRules[key]=profile?.houseRules?.[key]===true;
  const selected=input?.dcSource?String(input.dcSource):
   (id==='solo-realms-v24-enhanced'?'solo-realms-enhanced-profile':
    (typeof sr25DCSource==='function'?sr25DCSource(input):'2024-typical-or-director'));
- return {rulesetId:id,sourceVersion:String(profile?.sourceVersion||'5.2.1'),
-  profileSchema:String(profile?.schema||'solo-realms-campaign-rules-v1'),
-  dcSource:selected,dc:input?.dc??input?.targetNumber??input?.saveDC??null,
-  houseRules};
+ return sr35PlanRulesProvenance({profile,houseRules:profile?.houseRules,
+  houseRuleKeys:typeof SR25_HOUSE_RULES!=='undefined'?SR25_HOUSE_RULES:[],
+  dcSource:selected,dc:input?.dc??input?.targetNumber??input?.saveDC??null});
 }
 function sr35AppendEvent(operation,trace,before,after,metadata={}){
  const difference=sr35WorldDiff(before,after);
@@ -1035,6 +1032,8 @@ window.__SR35_TEST={
  planPurchase:sr35PlanPurchase,planInventorySell:sr35PlanInventorySell,
  planInventoryEquip:sr35PlanInventoryEquip,planInventoryConsume:sr35PlanInventoryConsume,
  planMaterialSpend:sr35PlanMaterialSpend,planContentImport:sr35PlanContentImport,
+ planDomainCommand:sr35PlanDomainCommand,planRulesProvenance:sr35PlanRulesProvenance,
+ evaluateAuthorization:sr35EvaluateAuthorization,
  validateContentPack:sr35ValidateContentPack,hashContentPack:sr35HashContentPack,
  importContentPack:sr35ImportContentPack,ensureLedger:sr35EnsureLedger,
  snapshotWorld:sr35WorldSnapshot,worldDiff:sr35WorldDiff,rulesSnapshot:sr35RulesSnapshot,
