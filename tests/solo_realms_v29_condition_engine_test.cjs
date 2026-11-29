@@ -854,6 +854,7 @@ try{
    const hero=actor({id:'grid-action-hero',name:'Grid Action Hero',classId:'Fighter',level:1,classLevels:{Fighter:1},weapon,stats:{STR:18,DEX:14,CON:12,INT:10,WIS:10,CHA:10},actionSpent:false,bonusActionSpent:false});
    const enemy=actor({id:'grid-action-target',name:'Grid Action Target',hp:100,maxHp:100,ac:1,attack:-100,damage:'1d1',pos:targetPosition});
    T18.state={character:hero,campaign:{companions:[]},combat:{mp:null,heroPos:{x:1,y:1},target:0,enemies:[enemy],initiativeOrder:[{id:'hero',kind:'hero',name:hero.name,initiative:20},{id:'enemy-0',kind:'enemy',index:0,name:enemy.name,initiative:10}],turnIndex:0,round:1,activeActor:'hero',map:{width:8,height:6,scale:5,terrain}},log:[]};
+   toast.textContent='';
    return {hero,enemy};
  };
  const outOfRangeAttack=makeGridAttackFixture('Longsword',{x:3,y:1});
