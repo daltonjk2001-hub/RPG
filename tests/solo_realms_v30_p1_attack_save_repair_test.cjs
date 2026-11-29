@@ -24,12 +24,12 @@ const context={
 };
 context.globalThis=context;
 vm.runInNewContext(scripts[0],context,{timeout:60000,filename:'Solo_Realms_V30_P1_Attack_Save_Repair'});
-const T25=context.__SR25_TEST,T14=context.__SR14_TEST,T18=context.__SR18_TEST,D=context.__SR29_DEATH_TEST,T30=context.__SR30_TEST;
-if(!T25||!T14||!T18||!D||!T30)throw new Error('V25/V29 test interfaces are missing.');
+const T25=context.__SR25_TEST,T14=context.__SR14_TEST,T18=context.__SR18_TEST,D=context.__SR29_DEATH_TEST,T29=context.__SR29_TEST,T30=context.__SR30_TEST;
+if(!T25||!T14||!T18||!D||!T29||!T30)throw new Error('V25/V29 test interfaces are missing.');
 const checks=[],initialState=T18.state;
 function assert(name,value,detail=''){checks.push({name,pass:!!value,detail:String(detail||'')});}
 function actor(extra={}){
- return {id:'v30-hero',name:'V30 Test Hero',classId:'Rogue',level:5,classLevels:{Rogue:5},
+ return {id:'v30-hero',name:'V30 Test Hero',classId:'Rogue',ancestry:'Human',level:5,classLevels:{Rogue:5},
   stats:{STR:10,DEX:14,CON:10,INT:10,WIS:10,CHA:10},hp:30,maxHp:30,tempHP:0,guard:0,
   conditions:[],activeEffects:[],feats:[],proficiencies:[],savingThrows:[],actionSpent:false,
   bonusActionSpent:false,reactionAvailable:true,...extra};
@@ -101,10 +101,10 @@ try{
   T30.abjureBeginEnemyTurn(middle);
   const actionClaim=T30.abjureClaimChoice(middle,'action');
   const actionBlocksMove=!T30.abjureCanUse(middle,'move')&&!T30.abjureCanUse(middle,'bonus-action');
-  const damageEndedFear=T30.endAbjureFearOnDamage(middle,1);
+  const damageTaken=T29.applyEnemyDamage(middle,1,'physical');
   assert('AS-02 Abjure Foes permits only one of movement, action, or bonus action and damage ends its Frightened effect',
-   movementClaim&&movementBlocksAction&&actionClaim&&actionBlocksMove&&damageEndedFear===1&&!hasCondition(middle,'frightened'),
-   JSON.stringify({movementClaim,movementBlocksAction,actionClaim,actionBlocksMove,damageEndedFear,conditions:middle.conditions}));
+   movementClaim&&movementBlocksAction&&actionClaim&&actionBlocksMove&&damageTaken>0&&!hasCondition(middle,'frightened'),
+   JSON.stringify({movementClaim,movementBlocksAction,actionClaim,actionBlocksMove,damageTaken,conditions:middle.conditions}));
 
   // AS-03a: One damage event must produce one normal concentration save.
  const duplicateHero=actor({id:'duplicate-concentration',classId:'Wizard',classLevels:{Wizard:5},level:5,
@@ -144,7 +144,7 @@ try{
   !!mpWarCaster.concentration&&concentrationLogs(mpWarCasterState).length===1&&/19 vs DC 10/.test(concentrationLogs(mpWarCasterState)[0]?.msg||''),
   JSON.stringify({concentration:mpWarCaster.concentration,checks:concentrationLogs(mpWarCasterState)}));
 
- const resistantConcentration=actor({id:'resistant-concentration',resistances:['fire'],concentration:{spell:'Ward',rounds:10}});
+ const resistantConcentration=actor({id:'resistant-concentration',resistances:['fire'],stats:{STR:10,DEX:14,CON:30,INT:10,WIS:10,CHA:10},concentration:{spell:'Ward',rounds:10}});
   stateFor(resistantConcentration);
   const resistantState=T18.state;
   withUniforms([0.999999,0.999999],()=>{
@@ -233,7 +233,7 @@ try{
  const dcAction={name:'Gust Burst',description:'The target makes a DC 10 Strength saving throw, taking 1d6 fire damage on a failed save (half damage on a success).',damage:[{dice:'1d6',type:'fire'}]};
  let dcActionError=null;try{withUniforms([0.5,0.5],()=>T18.resolveMonsterAction(dcMonster,dcAction,{player:dcPlayer,pos:null}));}catch(e){dcActionError=String(e?.stack||e);}
  assert('AS-06 a monster action uses its own parsed DC rather than enemy.saveDC',
-  dcHero.hp===28&&T18.state.log.some(x=>/STR save \(11 vs DC 10\)/.test(x.msg||'')),
+  dcActionError===null&&dcHero.hp===28&&T18.state.log.some(x=>/STR save \(11 vs DC 10\)/.test(x.msg||'')),
   JSON.stringify({hp:dcHero.hp,log:T18.state.log}));
 
 const reverseDcHero=actor({id:'action-dc-reverse-hero',classId:'Rogue',classLevels:{Rogue:5},level:5,
