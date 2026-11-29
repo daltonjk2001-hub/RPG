@@ -160,27 +160,53 @@ function sr23HasMeaningfulRisk(action, mode) {
   return explicit || contextualRisk;
 }
 
+function sr23StartsIndependentActionClause(value) {
+  const clause = String(value || '').trim().replace(/^[,;\s]+/, '');
+  // Only split when a fresh clause starts with an independently recognizable
+  // player action. A bare verb after a conjunction is accepted; actor-led
+  // clauses must be explicitly first-person so NPC narration is not split.
+  const lead = /^(?:(?:i|we|my character)\s+)?(?:(?:try|attempt|plan|intend|choose|decide)\s+to\s+)?([\p{L}][\p{L}'-]*)\b/iu.exec(clause);
+  if (!lead) return false;
+  const actorLead = /^(?:i|we|my character)\s+/i.test(clause);
+  const verb = lead[1].toLowerCase();
+  if (!actorLead && /^(?:he|she|they|mara|the|a|an|this|that|his|her|their|its|our)\b/i.test(clause)) return false;
+  const actionLead = /^(?:attack\w*|fight\w*|strike\w*|shoot\w*|stab\w*|slash\w*|ambush\w*|flank\w*|parry\w*|disarm\w*|grapple\w*|retreat\w*|withdraw\w*|defend\w*|dodge\w*|charge\w*|cast\w*|persuad\w*|convinc\w*|negotia\w*|bargain\w*|deceiv\w*|lie|bluff\w*|intimidat\w*|threaten\w*|bribe\w*|interrogat\w*|apologiz\w*|plead\w*|search\w*|explor\w*|scout\w*|track\w*|inspect\w*|investigat\w*|discover\w*|examin\w*|map\w*|survey\w*|listen\w*|sneak\w*|hide\w*|unlock\w*|open|close|read|study|watch|observe|climb\w*|leap\w*|jump\w*|swim\w*|cross\w*|sail\w*|ride\w*|navigate\w*|camp|sleep|forage\w*|hunt\w*|fish\w*|gather\w*|cook\w*|repair\w*|craft\w*|purify|boil|collect)\b/i;
+  return actionLead.test(verb);
+}
 function sr23FindMultiStepActions(action) {
   const original = String(action || '').trim();
   const searchable = sr23MaskQuotedText(original);
-  // Only explicit sequencing language or a semicolon creates a boundary.
-  // Splitting uses the quote-masked copy but returns the player's original wording.
-  const separator = /(?:\s*;\s*|,?\s+\b(?:and\s+then|then|after that|afterwards|afterward|next|finally|before I|after I|once I)\b\s*)/gi;
+  // Explicit sequencing remains preferred. Also recognize a comma or "and"
+  // followed by a fresh, first-person or imperative action verb. The candidate
+  // steps still pass the normal risk classifier below, so descriptive clauses,
+  // routine dialogue, and ordinary lists are not promoted to extra checks.
+  const separators = [
+    /(?:\s*;\s*|,?\s+\b(?:and\s+then|then|after that|afterwards|afterward|next|finally|before I|after I|once I)\b\s*)/gi,
+    /(?:,\s*|\s+\band\s+)(?=(?:(?:i|we|my character)\s+)?(?:(?:try|attempt|plan|intend|choose|decide)\s+to\s+)?[\p{L}][\p{L}'-]*\b)/giu
+  ];
+  const boundaries = new Set();
+  for (const separator of separators) {
+    for (const match of searchable.matchAll(separator)) {
+      const nextStart = match.index + match[0].length;
+      if (sr23StartsIndependentActionClause(searchable.slice(nextStart))) boundaries.add(nextStart);
+    }
+  }
   const ranges = [];
   let cursor = 0;
-  for (const match of searchable.matchAll(separator)) {
-    ranges.push([cursor, match.index]);
-    cursor = match.index + match[0].length;
+  for (const boundary of [...boundaries].sort((a,b)=>a-b)) {
+    if (boundary <= cursor) continue;
+    ranges.push([cursor,boundary]);
+    cursor = boundary;
   }
-  ranges.push([cursor, original.length]);
+  ranges.push([cursor,original.length]);
   const steps = [];
-  for (const [start, end] of ranges) {
-    const step = original.slice(start, end).replace(/^[,.;\s]+|[,.;\s]+$/g, '').trim();
-    const visibleStep = searchable.slice(start, end).trim();
+  for (const [start,end] of ranges) {
+    const step = original.slice(start,end).replace(/^[,.;\s]+|[,.;\s]+$/g,'').trim();
+    const visibleStep = searchable.slice(start,end).trim();
     if (!step || sr23IsRest(visibleStep)) continue;
     const detected = sr23FindIntent(visibleStep);
-    if (!detected.verb || !sr23HasMeaningfulRisk(visibleStep, detected.mode)) continue;
-    steps.push(step.slice(0, 180));
+    if (!detected.verb || !sr23HasMeaningfulRisk(visibleStep,detected.mode)) continue;
+    steps.push(step.slice(0,180));
   }
   return steps.length >= 2 ? steps : [];
 }
