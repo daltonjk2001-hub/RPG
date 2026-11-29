@@ -599,15 +599,93 @@ function sr35PlanRulesProvenance(input={}){
   dcSource:String(input.dcSource||'2024-typical-or-director'),
   dc:input.dc??null,houseRules};
 }
+/* Pure combat handlers return typed plans only. They do not resolve live actors,
+ * roll dice, apply effects, or touch the transaction ledger.
+ */
+function sr35PureAttackHandler(input={}){
+ const actor=input.actor&&typeof input.actor==='object'?input.actor:{};
+ const target=input.target&&typeof input.target==='object'?input.target:{};
+ const payload=input.payload&&typeof input.payload==='object'?input.payload:{};
+ const rejected=reason=>({ok:false,type:'attack.resolve',reason,effectsApplied:false});
+ if(!target.id)return rejected('target-required');
+ if(target.dead===true||Number(target.hp??1)<=0)return rejected('target-not-living');
+ const action=String(payload.actionCost||'action');
+ const spentKey=action==='bonusAction'?'bonusActionSpent':action==='reaction'?'reactionSpent':'actionSpent';
+ if(payload.ignoreActionCost!==true&&actor[spentKey]===true)return rejected('action-cost-unavailable');
+ const distance=Number(payload.distanceFt),range=Number(payload.rangeFt);
+ if(Number.isFinite(distance)&&Number.isFinite(range)&&distance>range)return rejected('target-out-of-range');
+ return {ok:true,type:'attack.resolve',plan:{
+  actorId:String(actor.id||''),targetId:String(target.id),actionCost:action,
+  rangeChecked:Number.isFinite(distance)&&Number.isFinite(range),
+  distanceFt:Number.isFinite(distance)?distance:null,rangeFt:Number.isFinite(range)?range:null
+ },effectsApplied:false};
+}
+function sr35PureSpellHandler(input={}){
+ const actor=input.actor&&typeof input.actor==='object'?input.actor:{};
+ const target=input.target&&typeof input.target==='object'?input.target:{};
+ const payload=input.payload&&typeof input.payload==='object'?input.payload:{};
+ const rejected=reason=>({ok:false,type:'spell.cast',reason,effectsApplied:false});
+ if(payload.known!==true||payload.classAccess===false)return rejected('spell-not-accessible');
+ const action=String(payload.actionCost||'action');
+ const spentKey=action==='bonusAction'?'bonusActionSpent':action==='reaction'?'reactionSpent':'actionSpent';
+ if(payload.ignoreActionCost!==true&&actor[spentKey]===true)return rejected('action-cost-unavailable');
+ const level=Math.max(0,Number(payload.spellLevel)||0),slot=Number(payload.slotLevel);
+ if(level>0&&(!Number.isFinite(slot)||slot<level||Number(payload.availableSlots)<1))return rejected('spell-slot-unavailable');
+ if(payload.materialCost>0&&Number(payload.materialValue)<Number(payload.materialCost))return rejected('material-component-unavailable');
+ if(payload.targetRequired===true&&!target.id)return rejected('spell-target-required');
+ if(Number.isFinite(Number(payload.distanceFt))&&Number.isFinite(Number(payload.rangeFt))&&Number(payload.distanceFt)>Number(payload.rangeFt))return rejected('spell-target-out-of-range');
+ return {ok:true,type:'spell.cast',plan:{
+  spellId:String(payload.spellId||payload.spell?.id||''),slotLevel:level>0?slot:0,actionCost:action
+ },effectsApplied:false};
+}
+function sr35PureDamageHandler(input={}){
+ const target=input.target&&typeof input.target==='object'?input.target:{};
+ const payload=input.payload&&typeof input.payload==='object'?input.payload:{};
+ const rejected=reason=>({ok:false,type:'damage.apply',reason,effectsApplied:false});
+ const amount=Number(payload.amount),damageType=String(payload.damageType||'').toLowerCase();
+ const damageTypes=new Set(['acid','bludgeoning','cold','fire','force','lightning','necrotic','piercing','poison','psychic','radiant','slashing','thunder']);
+ if(!target.id)return rejected('damage-target-required');
+ if(!Number.isFinite(amount)||amount<0)return rejected('invalid-damage-amount');
+ if(!damageTypes.has(damageType))return rejected('unrecognized-damage-type');
+ return {ok:true,type:'damage.apply',plan:{targetId:String(target.id),amount,damageType},effectsApplied:false};
+}
+function sr35PureHealingHandler(input={}){
+ const target=input.target&&typeof input.target==='object'?input.target:{};
+ const payload=input.payload&&typeof input.payload==='object'?input.payload:{};
+ const rejected=reason=>({ok:false,type:'healing.apply',reason,effectsApplied:false});
+ const amount=Number(payload.amount);
+ if(!target.id)return rejected('healing-target-required');
+ if(target.dead===true||target.mpDead===true)return rejected('dead-target-cannot-be-healed');
+ if(!Number.isFinite(amount)||amount<=0)return rejected('invalid-healing-amount');
+ return {ok:true,type:'healing.apply',plan:{targetId:String(target.id),amount},effectsApplied:false};
+}
+function sr35PureDeathSaveHandler(input={}){
+ const actor=input.actor&&typeof input.actor==='object'?input.actor:{};
+ const payload=input.payload&&typeof input.payload==='object'?input.payload:{};
+ const rejected=reason=>({ok:false,type:'death_save.resolve',reason,effectsApplied:false});
+ if(!payload.inCombat||Number(actor.hp)>0||actor.mpDead===true||actor.mpStable===true)return rejected('actor-not-eligible-for-death-save');
+ return {ok:true,type:'death_save.resolve',plan:{
+  actorId:String(actor.id||''),successes:Number(actor.deathSuccess)||0,failures:Number(actor.deathFailure)||0
+ },effectsApplied:false};
+}
+function sr35PureMovementHandler(input={}){
+ const actor=input.actor&&typeof input.actor==='object'?input.actor:{};
+ const payload=input.payload&&typeof input.payload==='object'?input.payload:{};
+ const rejected=reason=>({ok:false,type:'movement.apply',reason,effectsApplied:false});
+ const distance=Number(payload.distanceFt),remaining=Number(payload.remainingMovementFt);
+ if(!Number.isFinite(distance)||distance<0||!Number.isFinite(remaining)||remaining<0)return rejected('invalid-movement-budget');
+ if(distance>remaining)return rejected('movement-budget-exceeded');
+ return {ok:true,type:'movement.apply',plan:{
+  actorId:String(actor.id||''),distanceFt:distance,remainingMovementFt:remaining
+ },effectsApplied:false};
+}
+
 function sr35PlanDomainCommand(input={}){
  const type=String(input.type||''),actor=input.actor&&typeof input.actor==='object'?input.actor:{};
  const target=input.target&&typeof input.target==='object'?input.target:{};
  const payload=input.payload&&typeof input.payload==='object'?input.payload:{};
  const rejected=reason=>({ok:false,type,reason,effectsApplied:false});
  const accepted=plan=>({ok:true,type,plan:sr35Copy(plan),effectsApplied:false});
- const action=String(payload.actionCost||'action');
- const spentKey=action==='bonusAction'?'bonusActionSpent':action==='reaction'?'reactionSpent':'actionSpent';
- const actionAllowed=payload.ignoreActionCost===true||actor[spentKey]!==true;
  if(type==='resource.spend'){
   const plan=sr35PlanResourceSpend({current:payload.current,amount:payload.amount,resource:payload.resource});
   return plan.ok?accepted(plan):rejected(plan.reason);
@@ -636,51 +714,12 @@ function sr35PlanDomainCommand(input={}){
   const plan=sr35PlanResourceReset({rest:payload.rest,inCombat:payload.inCombat===true});
   return plan.ok?accepted(plan):rejected(plan.reason);
  }
- if(type==='attack.resolve'){
-  if(!target.id)return rejected('target-required');
-  if(target.dead===true||Number(target.hp??1)<=0)return rejected('target-not-living');
-  if(!actionAllowed)return rejected('action-cost-unavailable');
-  const distance=Number(payload.distanceFt),range=Number(payload.rangeFt);
-  if(Number.isFinite(distance)&&Number.isFinite(range)&&distance>range)return rejected('target-out-of-range');
-  return accepted({actorId:String(actor.id||''),targetId:String(target.id),
-   actionCost:action,rangeChecked:Number.isFinite(distance)&&Number.isFinite(range),
-   distanceFt:Number.isFinite(distance)?distance:null,rangeFt:Number.isFinite(range)?range:null});
- }
- if(type==='spell.cast'){
-  if(payload.known!==true||payload.classAccess===false)return rejected('spell-not-accessible');
-  if(!actionAllowed)return rejected('action-cost-unavailable');
-  const level=Math.max(0,Number(payload.spellLevel)||0),slot=Number(payload.slotLevel);
-  if(level>0&&(!Number.isFinite(slot)||slot<level||Number(payload.availableSlots)<1))return rejected('spell-slot-unavailable');
-  if(payload.materialCost>0&&Number(payload.materialValue)<Number(payload.materialCost))return rejected('material-component-unavailable');
-  if(payload.targetRequired===true&&!target.id)return rejected('spell-target-required');
-  if(Number.isFinite(Number(payload.distanceFt))&&Number.isFinite(Number(payload.rangeFt))&&Number(payload.distanceFt)>Number(payload.rangeFt))return rejected('spell-target-out-of-range');
-  return accepted({spellId:String(payload.spellId||payload.spell?.id||''),slotLevel:level>0?slot:0,actionCost:action});
- }
- if(type==='damage.apply'){
-  const amount=Number(payload.amount),damageType=String(payload.damageType||'').toLowerCase();
-  const damageTypes=new Set(['acid','bludgeoning','cold','fire','force','lightning','necrotic','piercing','poison','psychic','radiant','slashing','thunder']);
-  if(!target.id)return rejected('damage-target-required');
-  if(!Number.isFinite(amount)||amount<0)return rejected('invalid-damage-amount');
-  if(!damageTypes.has(damageType))return rejected('unrecognized-damage-type');
-  return accepted({targetId:String(target.id),amount,damageType});
- }
- if(type==='healing.apply'){
-  const amount=Number(payload.amount);
-  if(!target.id)return rejected('healing-target-required');
-  if(target.dead===true||target.mpDead===true)return rejected('dead-target-cannot-be-healed');
-  if(!Number.isFinite(amount)||amount<=0)return rejected('invalid-healing-amount');
-  return accepted({targetId:String(target.id),amount});
- }
- if(type==='death_save.resolve'){
-  if(!payload.inCombat||Number(actor.hp)>0||actor.mpDead===true||actor.mpStable===true)return rejected('actor-not-eligible-for-death-save');
-  return accepted({actorId:String(actor.id||''),successes:Number(actor.deathSuccess)||0,failures:Number(actor.deathFailure)||0});
- }
- if(type==='movement.apply'){
-  const distance=Number(payload.distanceFt),remaining=Number(payload.remainingMovementFt);
-  if(!Number.isFinite(distance)||distance<0||!Number.isFinite(remaining)||remaining<0)return rejected('invalid-movement-budget');
-  if(distance>remaining)return rejected('movement-budget-exceeded');
-  return accepted({actorId:String(actor.id||''),distanceFt:distance,remainingMovementFt:remaining});
- }
+ if(type==='attack.resolve')return sr35PureAttackHandler({actor,target,payload});
+ if(type==='spell.cast')return sr35PureSpellHandler({actor,target,payload});
+ if(type==='damage.apply')return sr35PureDamageHandler({target,payload});
+ if(type==='healing.apply')return sr35PureHealingHandler({target,payload});
+ if(type==='death_save.resolve')return sr35PureDeathSaveHandler({actor,payload});
+ if(type==='movement.apply')return sr35PureMovementHandler({actor,payload});
  if(type==='content.import'){
   const plan=sr35PlanContentImport(payload.pack||{});
   return plan.ok?accepted({pack:plan.pack}):rejected(plan.reason);
@@ -1369,7 +1408,7 @@ window.__SR35_TEST={
  planInventoryAdd:sr35PlanInventoryAdd,planMaterialAdd:sr35PlanMaterialAdd,planSupplyConsume:sr35PlanSupplyConsume,
  planMaterialComponent:sr35PlanMaterialComponent,planMagicItemAdd:sr35PlanMagicItemAdd,
  planMaterialSpend:sr35PlanMaterialSpend,planContentImport:sr35PlanContentImport,
- planDomainCommand:sr35PlanDomainCommand,planRulesProvenance:sr35PlanRulesProvenance,
+ planDomainCommand:sr35PlanDomainCommand,pureCombatHandlers:Object.freeze({attack:sr35PureAttackHandler,spell:sr35PureSpellHandler,damage:sr35PureDamageHandler,healing:sr35PureHealingHandler,deathSave:sr35PureDeathSaveHandler,movement:sr35PureMovementHandler}),planRulesProvenance:sr35PlanRulesProvenance,
  evaluateAuthorization:sr35EvaluateAuthorization,
  validateContentPack:sr35ValidateContentPack,hashContentPack:sr35HashContentPack,
  contentRegistry:()=>sr35Copy(SR35_CONTENT_REGISTRY),

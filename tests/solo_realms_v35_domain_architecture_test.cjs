@@ -30,6 +30,10 @@ const T35=context.window.__SR35_TEST,T34=context.__SR34_TEST,T33=context.__SR33_
 if(!T35||T35.version!=='35.0.0'||!T34||!T33||!T20||!T21)throw new Error('V35 or required runtime test interfaces are missing.');
 const checks=[];
 function assert(name,value,detail=''){checks.push({name,pass:!!value,detail:String(detail||'')});}
+function freezeDeep(value){
+ if(!value||typeof value!=='object'||Object.isFrozen(value))return value;
+ Object.freeze(value);for(const key of Object.keys(value))freezeDeep(value[key]);return value;
+}
 function hero(extra={}){
  return {id:'hero-35',name:'V35 Tester',classId:'Paladin',ancestry:'Human',level:9,classLevels:{Paladin:9},
   stats:{STR:14,DEX:12,CON:14,INT:10,WIS:14,CHA:16},hp:18,maxHp:36,xp:0,gold:30,
@@ -143,6 +147,34 @@ async function run(){
  assert('Pure death-save and movement handlers enforce downed-state and movement-budget preconditions',
   savePlan.ok&&movementPlan.ok&&overMove.reason==='movement-budget-exceeded'&&
   JSON.stringify({pureActor,pureTarget})===beforePure);
+
+ const handlerInputs={
+  attack:freezeDeep({actor:{id:'frozen-attacker',actionSpent:false},target:{id:'frozen-target',hp:9,dead:false},payload:{distanceFt:10,rangeFt:30,actionCost:'action'}}),
+  spell:freezeDeep({actor:{id:'frozen-caster',bonusActionSpent:false},target:{id:'spell-target'},payload:{spellId:'frozen-spell',known:true,spellLevel:2,slotLevel:3,availableSlots:1,targetRequired:true,distanceFt:20,rangeFt:60}}),
+  damage:freezeDeep({target:{id:'damage-target'},payload:{amount:8,damageType:'cold'}}),
+  healing:freezeDeep({target:{id:'heal-target',hp:0,dead:false},payload:{amount:6}}),
+  deathSave:freezeDeep({actor:{id:'downed-frozen',hp:0,deathSuccess:2,deathFailure:1},payload:{inCombat:true}}),
+  movement:freezeDeep({actor:{id:'moving-frozen'},payload:{distanceFt:15,remainingMovementFt:30}})
+ };
+ const handlerInputBefore=JSON.stringify(handlerInputs),handlerRevisionBefore=T33.revision(),handlerEventCountBefore=T35.mutationLedger().length;
+ const handlers=T35.pureCombatHandlers;
+ const attackA=handlers.attack(handlerInputs.attack),attackB=handlers.attack(handlerInputs.attack);
+ const spellA=handlers.spell(handlerInputs.spell),damageA=handlers.damage(handlerInputs.damage);
+ const healingA=handlers.healing(handlerInputs.healing),deathSaveA=handlers.deathSave(handlerInputs.deathSave);
+ const movementA=handlers.movement(handlerInputs.movement);
+ const deniedAttack=handlers.attack({actor:{id:'used',actionSpent:true},target:{id:'target',hp:1},payload:{distanceFt:5,rangeFt:5}});
+ assert('Extracted pure combat handlers return deterministic typed plans without applying effects',
+  !!handlers&&attackA.ok&&attackA.type==='attack.resolve'&&JSON.stringify(attackA)===JSON.stringify(attackB)&&
+  spellA.ok&&spellA.type==='spell.cast'&&spellA.plan.slotLevel===3&&
+  damageA.ok&&damageA.type==='damage.apply'&&damageA.plan.damageType==='cold'&&
+  healingA.ok&&healingA.type==='healing.apply'&&deathSaveA.ok&&deathSaveA.type==='death_save.resolve'&&
+  movementA.ok&&movementA.type==='movement.apply'&&
+  [attackA,spellA,damageA,healingA,deathSaveA,movementA,deniedAttack].every(result=>result.effectsApplied===false)&&
+  deniedAttack.reason==='action-cost-unavailable');
+ assert('Pure combat handlers leave deeply frozen actor, target and payload inputs unchanged',
+  JSON.stringify(handlerInputs)===handlerInputBefore);
+ assert('Pure combat planning does not create a transaction or domain-ledger event',
+  T33.revision()===handlerRevisionBefore&&T35.mutationLedger().length===handlerEventCountBefore);
 
  const strictProvenance=T35.planRulesProvenance({profile:{id:'dnd-2024-srd-5.2.1',sourceVersion:'5.2.1'},
   houseRules:{classIdentityEdge:true},houseRuleKeys:['classIdentityEdge'],dcSource:'2024-typical'});
@@ -468,6 +500,7 @@ async function run(){
  const selected=scope==='inventory'
   ?checks.filter(item=>/inventory|shop|equipment|sell|selling|craft|material|supply|potion|spell component|long-cast material|magic-item/i.test(item.name))
   :scope==='content'?checks.filter(item=>/content|provenance|SHA-256|D20 outcomes|Committed transaction events/i.test(item.name))
+  :scope==='handlers'?checks.filter(item=>/pure combat handler|pure handler|combat planning/i.test(item.name))
   :checks;
  for(const item of selected)console.log((item.pass?'PASS ':'FAIL ')+item.name+(item.detail?' — '+item.detail:''));
  console.log('\nRESULT '+selected.filter(item=>item.pass).length+'/'+selected.length+' V35 '+scope+' assertions passed');
