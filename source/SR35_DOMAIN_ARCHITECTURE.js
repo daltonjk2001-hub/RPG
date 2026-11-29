@@ -1,0 +1,816 @@
+/* SOLO REALMS V35 — complete domain mutation ledger, authorization and provenance.
+ * Pure planners sit before compatibility adapters. Legacy effects remain the final
+ * effect owners until each rules subsystem is independently rewritten and validated.
+ */
+const SR35_VERSION='35.0.0';
+const SR35_LEDGER_SCHEMA='solo-realms-v35-domain-ledger-v1';
+const SR35_MAX_EVENTS=5000;
+const SR35_MAX_ARCHIVE=20000;
+const SR35_SHOP_CATALOG=Object.freeze({
+ 'Healing potion':18,'Antitoxin':12,'Rations':3,'Emberblade':85,
+ 'Stormbow':95,'Runeguard armor':130,'Diamond (300 gp)':300
+});
+const SR35_AUDITED_MUTATORS=Object.freeze([
+ 'advanceSide','rewardEffect','chooseChoice','winCombat','longRest','tavern','buy','equip',
+ 'useItem','sellItem','srSpendMaterials','srAddMaterial','srGather','srGenerateTreasure',
+ 'srFinishDungeon','srDungeonEncounterComplete','srGMPage','sr3ChoiceAction','sr3NpcScene',
+ 'sr3DeathSave','sr3AasimarHeal','sr3EnsureCampaign','sr4RunPlayerAction','sr4HeroAction',
+ 'sr4WinCombat','srAIApplyReward','srAIApplyDecision','srAIApplyPresetV43','sr5RunDowntime',
+ 'sr5ApplyV5Action','sr5AddMagicItem','sr5TakeBastionTurn','sr5Travel','sr7Craft',
+ 'sr7ExploreAction','srUseBomb','usePotion','sr12Potion','sr12HeroAction','sr12HeroAttack',
+ 'sr12CastSpell','sr12ClassPower','sr12ConsumeSlot','sr12BeginHeroTurn','sr12EndRound',
+ 'sr12StartPartyCombat','sr12WinCombat','sr10ResetHeroTurn','sr10Advance','sr10EnemyTurn',
+ 'sr11HeroAttack','sr131OpportunityAttack','sr131Maneuver','sr131EscapeGrapple',
+ 'sr131EnemyStep','sr134RefreshResources','sr134WizardRecovery','sr137CunningAction',
+ 'sr14RunFeature','sr14SubclassActions','sr14PreparedLimit','sr14CastSpell','sr14CastSpellComplete',
+ 'sr14ConsumeMaterial','sr14CompleteChapter','sr14ResolveQuest','sr14StartChapterBoss',
+ 'sr14TargetListComplete','sr15RefreshOne','sr15UseSecondWind','sr15RestParty',
+ 'sr5CastSpell','sr5TacticalAction','sr7CastSpell','sr7UsePower','sr4RunAsPlayer',
+ 'sr12HostApply','shortRest','sr12MoveHero','sr12DamageHero','sr4DamageHero',
+ 'sr12ApplyDamage','sr18MonsterApplyDamage','heal','castSpell','sr3DealToEnemy',
+ 'sr14Spend','sr20ConsumeSupply','sr12SpellAction','sr4HostCombatAction'
+]);
+const SR35_NON_GAMEPLAY_MUTATORS=Object.freeze([
+ 'srEnsureState','sr4NormalizeJoinedHero','sr5Ensure','sr5MapMax','sr5MaxSpellLevel',
+ 'sr7Ensure','sr12PacketSize','sr14EnsureCharacter','sr15EnsureCharacter',
+ 'sr134RunTests','sr135RunTests','sr137RunTests','sr15RunTests','sr12RunTests',
+ 'sr10RunTests','sr9RunTests','sr13RunTests','sr131ClearDowned','sr133RunTests',
+ 'sr12RunNetworkTests'
+]);
+const SR35_RESET_POLICY=Object.freeze({
+ turn:Object.freeze({action:true,bonusAction:true,reaction:true,movement:true}),
+ round:Object.freeze({reaction:true,conditions:true,timedEffects:true}),
+ short:Object.freeze({hitDice:true,shortRestFeatures:true,warlockPactMagic:true}),
+ long:Object.freeze({hitDice:true,spellSlots:true,longRestFeatures:true,exhaustion:true,deathState:true})
+});
+const SR35_CONTENT_REGISTRY=Object.freeze([
+ {id:'dnd-srd-5.2.1',distributionClass:'srd-derived',sourceName:'Dungeons & Dragons System Reference Document',
+  sourceVersion:'5.2.1',license:'CC-BY-4.0',sourceUrl:'https://www.dndbeyond.com/sources/dnd/srd-5-2-1',
+  attribution:'Dungeons & Dragons SRD 5.2.1, © 2024 Wizards of the Coast LLC, CC BY 4.0',
+  scope:'Rules, spells, equipment, monsters, feats and other adapted SRD content'},
+ {id:'adkinn-srd-5.2.1',distributionClass:'third-party-open',sourceName:'adkinn/srd-5.2.1',
+  sourceVersion:'repository mirror; source data attributes SRD 5.2.1 and Open5e',
+  license:'CC-BY-4.0',sourceUrl:'https://github.com/adkinn/srd-5.2.1',
+  attribution:'Community structured-data conversion; underlying SRD 5.2.1 attribution retained',
+  scope:'Structured monster and condition data'},
+ {id:'webnoodles-srd-markdown',distributionClass:'third-party-open',sourceName:'webnoodles/dnd-5e24-srd-markdown',
+  sourceVersion:'repository mirror; SRD 5.2.1 corpus',
+  license:'CC-BY-4.0',sourceUrl:'https://github.com/webnoodles/dnd-5e24-srd-markdown',
+  attribution:'Community Markdown conversion of SRD 5.2.1; official SRD remains authoritative',
+  scope:'Reference corpus for classes, spells, equipment, feats and rules'},
+ {id:'solo-realms-original',distributionClass:'original',sourceName:'Solo Realms project',
+  sourceVersion:'repository history; per-file Git revision is authoritative',
+  license:'Repository terms apply; no separate content license is asserted by this registry',
+  sourceUrl:'https://github.com/daltonjk2001-hub/RPG',
+  attribution:'Original Solo Realms software, campaign material and authored additions',
+  scope:'Original game systems, UI, narrative and campaign additions'},
+ {id:'reference-only',distributionClass:'reference-only',sourceName:'User-designated reference material',
+  sourceVersion:'declared by importer',license:'declared by importer',
+  sourceUrl:'',attribution:'Declared by importer; never executable',
+  scope:'Non-executable notes and reference records'}
+]);
+let SR35_OBSERVER_DEPTH=0;
+let SR35_OBSERVER_TRACE=null;
+
+function sr35Copy(value){
+ if(value===undefined)return null;
+ try{return JSON.parse(JSON.stringify(value));}catch(error){return null;}
+}
+function sr35Stable(value){
+ try{return JSON.stringify(value,Object.keys(value&&typeof value==='object'?value:{}).sort());}
+ catch(error){try{return JSON.stringify(value);}catch(ignore){return String(value);}}
+}
+function sr35EntityId(actor,index=0,kind='actor'){
+ return String(actor?.id??actor?.characterId??actor?.name??(kind+'-'+index)).slice(0,180);
+}
+function sr35ResourceState(actor){
+ const result={};
+ if(!actor||typeof actor!=='object')return result;
+ const keys=Object.keys(actor).filter(key=>
+  /(?:^hp$|^maxHp$|^tempHp$|^guard$|gold|xp|spellSlot|pactSlot|hitDice|resource|Uses$|Used$|Spent$|Available$|movement|rage|focus|kiPoints|sorcery|inspiration|divinity|wildShape|layOnHands|superiority|deathSuccess|deathFailure|mpDowned|mpDead|stable|exhaustion)/i.test(key)
+ );
+ for(const key of keys)result[key]=sr35Copy(actor[key]);
+ if(actor.resourcesByClass)result.resourcesByClass=sr35Copy(actor.resourcesByClass);
+ if(actor.spellSlotsByLevel)result.spellSlotsByLevel=sr35Copy(actor.spellSlotsByLevel);
+ if(actor.maxSpellSlotsByLevel)result.maxSpellSlotsByLevel=sr35Copy(actor.maxSpellSlotsByLevel);
+ if(actor.pactSlotsByLevel)result.pactSlotsByLevel=sr35Copy(actor.pactSlotsByLevel);
+ if(actor.hitDiceRemainingByClass)result.hitDiceRemainingByClass=sr35Copy(actor.hitDiceRemainingByClass);
+ if(actor.materials)result.materials=sr35Copy(actor.materials);
+ return result;
+}
+function sr35InventoryState(actor){
+ return (Array.isArray(actor?.inventory)?actor.inventory:[]).map((item,index)=>({
+  id:String(item?.id??('legacy:'+index+':'+String(item?.name||''))).slice(0,180),
+  name:String(item?.name??item?.label??'').slice(0,180),
+  type:String(item?.type??'item').slice(0,60),
+  count:Number(item?.count??item?.quantity??1),
+  value:Number(item?.value??0),
+  charges:item?.charges===undefined?null:Number(item.charges),
+  equipped:item?.equipped===true,
+  attuned:item?.attuned===true
+ }));
+}
+function sr35WorldSnapshot(){
+ const root=typeof state==='object'&&state?state:{},campaign=root.campaign||{};
+ const actors=[],seen=new Set();
+ const add=(actor,kind,index)=>{
+  if(!actor||typeof actor!=='object'||seen.has(actor))return;
+  seen.add(actor);
+  actors.push({id:sr35EntityId(actor,index,kind),kind,
+   resources:sr35ResourceState(actor),inventory:sr35InventoryState(actor)});
+ };
+ add(root.character,'hero',0);
+ (campaign.multiplayer?.players||[]).forEach((player,index)=>add(player?.character,'party',index));
+ (campaign.companions||[]).forEach((actor,index)=>add(actor,'companion',index));
+ (campaign.npcs||[]).forEach((actor,index)=>add(actor,'npc',index));
+ (root.combat?.enemies||[]).forEach((actor,index)=>add(actor,'enemy',index));
+ const campaignState={
+  day:campaign.day??null,clock:campaign.clock??null,
+  craftingMaterials:sr35Copy(campaign.crafting?.materials),
+  travelFatigue:campaign.travel?.fatigue??null,
+  clockDay:campaign.sr18?.clock?.day??null,
+  clockWatch:campaign.sr18?.clock?.watch??null
+ };
+ return {actors,campaign:campaignState};
+}
+function sr35ValueDiff(before,after){
+ const a=before&&typeof before==='object'&&!Array.isArray(before)?before:{};
+ const b=after&&typeof after==='object'&&!Array.isArray(after)?after:{};
+ const changes={};
+ for(const key of new Set([...Object.keys(a),...Object.keys(b)])){
+  const left=JSON.stringify(a[key]===undefined?null:a[key]),right=JSON.stringify(b[key]===undefined?null:b[key]);
+  if(left!==right)changes[key]={before:sr35Copy(a[key]),after:sr35Copy(b[key])};
+ }
+ return changes;
+}
+function sr35WorldDiff(before,after){
+ const oldActors=new Map((before?.actors||[]).map(actor=>[actor.id,actor]));
+ const newActors=new Map((after?.actors||[]).map(actor=>[actor.id,actor]));
+ const actors=[];
+ for(const id of new Set([...oldActors.keys(),...newActors.keys()])){
+  const a=oldActors.get(id)||{kind:newActors.get(id)?.kind||'actor',resources:{},inventory:[]};
+  const b=newActors.get(id)||{kind:a.kind,resources:{},inventory:[]};
+  const resources=sr35ValueDiff(a.resources,b.resources);
+  const inventory=JSON.stringify(a.inventory)!==JSON.stringify(b.inventory)?{before:sr35Copy(a.inventory),after:sr35Copy(b.inventory)}:null;
+  if(Object.keys(resources).length||inventory)actors.push({id,kind:b.kind||a.kind,resources,inventory});
+ }
+ const campaign=sr35ValueDiff(before?.campaign,after?.campaign);
+ return actors.length||Object.keys(campaign).length?{actors,campaign}:null;
+}
+function sr35EnsureLedger(campaign=state?.campaign){
+ if(!campaign||typeof campaign!=='object')return null;
+ if(campaign.sr35===undefined||campaign.sr35===null){
+  campaign.sr35={schema:SR35_LEDGER_SCHEMA,revision:0,nextSequence:1,events:[],archive:[],contentPacks:[]};
+ }
+ const ledger=campaign.sr35;
+ if(!ledger||typeof ledger!=='object'||ledger.schema!==SR35_LEDGER_SCHEMA||
+   !Array.isArray(ledger.events)||!Array.isArray(ledger.archive)||!Array.isArray(ledger.contentPacks)||
+   ledger.events.length>SR35_MAX_EVENTS||ledger.archive.length>SR35_MAX_ARCHIVE)return null;
+ const revision=Number(ledger.revision),next=Number(ledger.nextSequence);
+ if(!Number.isSafeInteger(revision)||revision<0||!Number.isSafeInteger(next)||next<1)return null;
+ ledger.revision=revision;ledger.nextSequence=Math.max(next,revision+1);
+ return ledger;
+}
+function sr35RulesSnapshot(input={}){
+ let profile=null;
+ try{
+  if(state?.campaign&&typeof sr25EnsureCampaignRules==='function')profile=sr25EnsureCampaignRules(state.campaign);
+  else if(typeof SR25_PROFILE_DEFAULTS!=='undefined')profile=SR25_PROFILE_DEFAULTS['dnd-2024-srd-5.2.1'];
+ }catch(error){throw new Error('Campaign ruleset provenance is invalid: '+String(error?.message||error));}
+ const id=String(profile?.id||'dnd-2024-srd-5.2.1');
+ const houseRules={};
+ for(const key of (typeof SR25_HOUSE_RULES!=='undefined'?SR25_HOUSE_RULES:[]))houseRules[key]=profile?.houseRules?.[key]===true;
+ const selected=input?.dcSource?String(input.dcSource):
+  (id==='solo-realms-v24-enhanced'?'solo-realms-enhanced-profile':
+   (typeof sr25DCSource==='function'?sr25DCSource(input):'2024-typical-or-director'));
+ return {rulesetId:id,sourceVersion:String(profile?.sourceVersion||'5.2.1'),
+  profileSchema:String(profile?.schema||'solo-realms-campaign-rules-v1'),
+  dcSource:selected,dc:input?.dc??input?.targetNumber??input?.saveDC??null,
+  houseRules};
+}
+function sr35AppendEvent(operation,trace,before,after,metadata={}){
+ const difference=sr35WorldDiff(before,after);
+ if(!difference)return null;
+ const ledger=sr35EnsureLedger();
+ if(!ledger)throw new Error('V35 domain ledger is malformed; mutation cannot be committed.');
+ const sequence=ledger.nextSequence++;
+ const rules=sr35RulesSnapshot(metadata);
+ const event={
+  id:'domain-event:'+sequence,sequence,ledgerRevision:++ledger.revision,
+  operation:String(operation).slice(0,100),operationPath:(trace||[]).slice(0,24).map(x=>String(x).slice(0,100)),
+  transactionId:typeof SR33_ACTIVE_TX!=='undefined'&&SR33_ACTIVE_TX?String(SR33_ACTIVE_TX.id||''):null,
+  recordedAt:new Date().toISOString(),rules,
+  actorChanges:difference.actors,campaignChanges:difference.campaign
+ };
+ ledger.events.push(event);
+ while(ledger.events.length>SR35_MAX_EVENTS)ledger.archive.push(ledger.events.shift());
+ while(ledger.archive.length>SR35_MAX_ARCHIVE)ledger.archive.shift();
+ return event;
+}
+function sr35PlanResourceSpend(input={}){
+ const current=Number(input.current),amount=Number(input.amount);
+ if(!Number.isFinite(current)||current<0)return {ok:false,reason:'invalid-resource-balance'};
+ if(!Number.isFinite(amount)||amount<=0||amount>1000000)return {ok:false,reason:'invalid-resource-amount'};
+ if(current<amount)return {ok:false,reason:'insufficient-resource',available:current,required:amount};
+ return {ok:true,before:current,amount,after:current-amount,resource:String(input.resource||'')};
+}
+function sr35PlanResourceReset(input={}){
+ const rest=String(input.rest||'').toLowerCase();
+ if(!Object.prototype.hasOwnProperty.call(SR35_RESET_POLICY,rest))return {ok:false,reason:'unknown-reset-boundary'};
+ if((rest==='short'||rest==='long')&&input.inCombat===true)return {ok:false,reason:'cannot-rest-during-combat'};
+ return {ok:true,rest,policy:sr35Copy(SR35_RESET_POLICY[rest])};
+}
+function sr35PlanPurchase(input={}){
+ const name=String(input.name||''),price=Number(input.price),gold=Number(input.gold);
+ if(!Object.prototype.hasOwnProperty.call(SR35_SHOP_CATALOG,name))return {ok:false,reason:'unknown-shop-item'};
+ if(!Number.isFinite(price)||price!==SR35_SHOP_CATALOG[name])return {ok:false,reason:'price-mismatch'};
+ if(!Number.isFinite(gold)||gold<price)return {ok:false,reason:'insufficient-gold',available:gold,required:price};
+ return {ok:true,name,price,goldAfter:gold-price};
+}
+function sr35PlanInventorySell(input={}){
+ const inventory=Array.isArray(input.inventory)?input.inventory:[];
+ const index=Number(input.index),item=Number.isInteger(index)&&index>=0?inventory[index]:null;
+ if(!item||Number(item.count??item.quantity??1)<1)return {ok:false,reason:'item-not-owned'};
+ if(item.name===input.weapon||item.name===input.armor)return {ok:false,reason:'equipped-item-cannot-be-sold'};
+ const base=Number(input.basePrice)||10,price=Math.max(1,Math.floor(base/2));
+ return {ok:true,index,itemId:String(item.id??item.name??''),quantity:1,price};
+}
+function sr35PlanInventoryEquip(input={}){
+ const inventory=Array.isArray(input.inventory)?input.inventory:[],index=Number(input.index);
+ const item=Number.isInteger(index)&&index>=0?inventory[index]:null;
+ if(!item)return {ok:false,reason:'item-not-owned'};
+ if(item.type!=='weapon'&&item.type!=='armor')return {ok:false,reason:'item-not-equippable'};
+ if(Number(item.count??1)<1)return {ok:false,reason:'item-stack-empty'};
+ return {ok:true,index,itemId:String(item.id??item.name??''),slot:item.type,selected:String(item.name||'')};
+}
+function sr35PlanInventoryConsume(input={}){
+ const inventory=Array.isArray(input.inventory)?input.inventory:[],index=Number(input.index);
+ const item=Number.isInteger(index)&&index>=0?inventory[index]:null;
+ if(!item)return {ok:false,reason:'item-not-owned'};
+ if(Number(item.count??item.quantity??1)<1)return {ok:false,reason:'item-stack-empty'};
+ if(!['potion','supply','consumable','tool'].includes(String(item.type||'')))return {ok:false,reason:'item-not-consumable'};
+ return {ok:true,index,itemId:String(item.id??item.name??''),quantity:1};
+}
+function sr35PlanMaterialSpend(input={}){
+ const available=input.available&&typeof input.available==='object'?input.available:{};
+ const cost=input.cost&&typeof input.cost==='object'?input.cost:{};
+ const after={...available};
+ for(const [name,raw] of Object.entries(cost)){
+  const amount=Number(raw),balance=Number(available[name]||0);
+  if(!Number.isFinite(amount)||amount<=0||!Number.isInteger(amount))return {ok:false,reason:'invalid-material-cost:'+name};
+  if(!Number.isFinite(balance)||balance<amount)return {ok:false,reason:'insufficient-material:'+name};
+  after[name]=balance-amount;
+ }
+ return {ok:true,before:sr35Copy(available),after,cost:sr35Copy(cost)};
+}
+function sr35SafeContentValue(value,depth=0){
+ if(depth>8)return {ok:false,reason:'record-depth-limit'};
+ if(value===null||typeof value==='boolean'||typeof value==='number')return {ok:Number.isFinite(value),reason:'non-finite-number'};
+ if(typeof value==='string')return {ok:value.length<=20000,reason:'string-too-long'};
+ if(Array.isArray(value)){
+  if(value.length>5000)return {ok:false,reason:'array-too-large'};
+  for(const item of value){const r=sr35SafeContentValue(item,depth+1);if(!r.ok)return r;}
+  return {ok:true};
+ }
+ if(!value||typeof value!=='object'||Object.getPrototypeOf(value)!==Object.prototype)return {ok:false,reason:'record-must-be-plain-data'};
+ const keys=Object.keys(value);
+ if(keys.length>200)return {ok:false,reason:'record-too-many-fields'};
+ for(const key of keys){
+  if(['__proto__','prototype','constructor','script','javascript','function','eval','html','onload','onclick'].includes(key.toLowerCase()))return {ok:false,reason:'executable-or-unsafe-field:'+key};
+  const result=sr35SafeContentValue(value[key],depth+1);if(!result.ok)return result;
+ }
+ return {ok:true};
+}
+function sr35ValidateContentPack(input={}){
+ if(!input||typeof input!=='object'||Array.isArray(input))return {ok:false,reason:'pack-must-be-an-object'};
+ const distributionClass=String(input.distributionClass||'');
+ if(!['original','srd-derived','third-party-open','user-imported','reference-only'].includes(distributionClass))return {ok:false,reason:'invalid-distribution-class'};
+ const required=['packId','sourceName','sourceVersion','license','attribution','contentType'];
+ for(const key of required)if(typeof input[key]!=='string'||!input[key].trim()||input[key].length>300)return {ok:false,reason:'missing-or-invalid-'+key};
+ if(!/^[a-z0-9][a-z0-9._-]{1,79}$/i.test(input.packId))return {ok:false,reason:'invalid-pack-id'};
+ if(!['monster','spell','item','feat','class','subclass','condition','encounter','reference'].includes(String(input.contentType)))return {ok:false,reason:'unsupported-content-type'};
+ if(!Array.isArray(input.records)||input.records.length<1||input.records.length>1000)return {ok:false,reason:'record-count-out-of-range'};
+ if(distributionClass==='srd-derived'&&String(input.license)!=='CC-BY-4.0')return {ok:false,reason:'srd-content-must-retain-cc-by-4.0'};
+ if(distributionClass==='user-imported'&&input.permissionAttested!==true)return {ok:false,reason:'user-import-requires-rights-attestation'};
+ if(distributionClass==='reference-only'&&input.executable===true)return {ok:false,reason:'reference-only-content-cannot-be-executable'};
+ if(input.executable===true||input.code!==undefined||input.script!==undefined)return {ok:false,reason:'executable-content-is-not-supported'};
+ for(let i=0;i<input.records.length;i++){
+  const record=input.records[i];
+  if(!record||typeof record!=='object'||Array.isArray(record)||typeof record.id!=='string'||!record.id.trim()||
+     typeof record.name!=='string'||!record.name.trim())return {ok:false,reason:'record-'+i+'-requires-id-and-name'};
+  const safe=sr35SafeContentValue(record);if(!safe.ok)return {ok:false,reason:'record-'+i+':'+safe.reason};
+ }
+ if(distributionClass!=='original'&&distributionClass!=='reference-only'&&
+    (typeof input.sourceUrl!=='string'||!/^https:\/\//i.test(input.sourceUrl)))return {ok:false,reason:'external-source-requires-https-url'};
+ const normalized={
+  schema:'solo-realms-content-pack-v1',packId:String(input.packId),distributionClass,sourceName:String(input.sourceName),
+  sourceVersion:String(input.sourceVersion),license:String(input.license),attribution:String(input.attribution),
+  sourceUrl:String(input.sourceUrl||''),contentType:String(input.contentType),
+  permissionAttested:input.permissionAttested===true,executable:false,
+  records:sr35Copy(input.records)
+ };
+ return {ok:true,normalized};
+}
+async function sr35HashContentPack(pack){
+ if(typeof crypto==='undefined'||!crypto?.subtle||typeof TextEncoder==='undefined')throw new Error('Secure SHA-256 is unavailable in this browser.');
+ const bytes=new TextEncoder().encode(JSON.stringify(pack));
+ const digest=await crypto.subtle.digest('SHA-256',bytes);
+ return 'sha256:'+Array.from(new Uint8Array(digest),x=>x.toString(16).padStart(2,'0')).join('');
+}
+async function sr35ImportContentPack(input){
+ const validation=sr35ValidateContentPack(input);
+ if(!validation.ok)return {status:'rejected',reason:validation.reason};
+ let checksum;
+ try{checksum=await sr35HashContentPack(validation.normalized);}catch(error){return {status:'rejected',reason:String(error?.message||error)};}
+ const supplied=String(input.checksum||'').toLowerCase();
+ if(supplied&&supplied!==checksum)return {status:'rejected',reason:'content-checksum-mismatch',expected:checksum};
+ const pack={...validation.normalized,checksum,importedAt:new Date().toISOString()};
+ if(!state?.campaign)return {status:'rejected',reason:'campaign-required'};
+ const tx=sr33RunLegacy('custom',{actor:state.character,entryPoint:'v35.content.import',
+  summary:'Import validated data-only content pack',
+  payload:{domain:'content.import',packId:pack.packId,distributionClass:pack.distributionClass,
+   sourceName:pack.sourceName,sourceVersion:pack.sourceVersion,license:pack.license,checksum:pack.checksum,
+   recordCount:pack.records.length,executable:false},
+  ruleRef:'content-provenance-v1'},()=>{
+   const ledger=sr35EnsureLedger(state.campaign);if(!ledger)throw new Error('domain-ledger-invalid');
+   if(ledger.contentPacks.some(item=>item.packId===pack.packId))throw new Error('duplicate-content-pack-id');
+   ledger.contentPacks.push(sr35Copy(pack));
+   return {packId:pack.packId,checksum:pack.checksum,recordCount:pack.records.length,executable:false};
+  });
+ if(tx.status==='committed'||tx.status==='nested')return {status:tx.status,result:tx.result,checksum};
+ return {status:'rejected',reason:tx.reason||tx.errors?.[0]||'content-import-not-committed'};
+}
+function sr35PlanContentImport(input){
+ const validated=sr35ValidateContentPack(input);
+ return validated.ok?{ok:true,pack:validated.normalized}:validated;
+}
+function sr35AuthorizationDecision(player,message,campaign=state?.campaign){
+ const mp=campaign?.multiplayer;
+ if(!mp?.active||!Array.isArray(mp.players))return {ok:false,reason:'multiplayer-session-inactive'};
+ if(!player||typeof player.id!=='string'||!player.id)return {ok:false,reason:'connection-actor-required'};
+ const owner=mp.players.find(candidate=>candidate?.id===player.id&&candidate.connected===true);
+ if(!owner||owner!==player)return {ok:false,reason:'connection-does-not-own-actor'};
+ if(!message||typeof message!=='object'||Array.isArray(message))return {ok:false,reason:'invalid-command-envelope'};
+ if(SR12?.sessions instanceof Map&&SR12.sessions.size){
+  const expected=SR12.sessions.get(player.id);
+  if(!expected||message.session!==expected)return {ok:false,reason:'session-capability-mismatch'};
+ }
+ const host=String(mp.hostPeerId||'')===player.id||String(player.role||'')==='Host';
+ const hostOnly=new Set(['AI_ACTION','AI_SETTINGS','AI_SETTING','AI_CHAT_CLEAR','AI_PRESET']);
+ if(hostOnly.has(String(message.type||''))&&!host)return {ok:false,reason:'host-permission-required'};
+ const allowed=new Set(['CHAT','COMBAT','PLAYER_ACTION','CHOICE','CUSTOM','WORLD','V7_ACTION','V5_ACTION','AI_ACTION','AI_CHAT','AI_CHAT_CLEAR','AI_SETTINGS','AI_SETTING','AI_PRESET']);
+ if(!allowed.has(String(message.type||'')))return {ok:false,reason:'message-type-not-authorized'};
+ if(message.type==='PLAYER_ACTION'){
+  const action=String(message.action||''),value=message.value;
+  if(['equip','use-item','sell-item'].includes(action)){
+   const index=Number(value),inventory=player.character?.inventory||[];
+   if(!Number.isInteger(index)||index<0||index>=inventory.length||!inventory[index])return {ok:false,reason:'inventory-index-not-owned'};
+   const item=inventory[index];
+   if(action==='equip'&&!['weapon','armor'].includes(String(item.type)))return {ok:false,reason:'item-not-equippable'};
+   if(action==='use-item'&&(!['potion','supply','consumable','tool'].includes(String(item.type))||Number(item.count??1)<1))return {ok:false,reason:'item-not-consumable'};
+   if(action==='sell-item'&&(Number(item.count??1)<1||item.name===player.character.weapon||item.name===player.character.armor))return {ok:false,reason:'item-cannot-be-sold'};
+  }
+  if(action==='buy'){
+   const plan=sr35PlanPurchase({name:value,price:message.price,gold:player.character?.gold});
+   if(!plan.ok)return {ok:false,reason:plan.reason};
+  }
+ }
+ if(message.type==='V7_ACTION'&&String(message.action||'')==='craft'&&
+    !(Array.isArray(SR7_RECIPES)&&SR7_RECIPES.some(recipe=>recipe.id===message.data?.id)))return {ok:false,reason:'recipe-not-available'};
+ return {ok:true,actorId:player.id,role:host?'Host':'Adventurer'};
+}
+function sr35NotifyAuthorizationFailure(player,reason){
+ const conn=SR4?.conns?.get?.(player?.id);
+ try{if(conn?.open)conn.send({type:'NOTICE',text:'Action denied: '+String(reason||'not authorized').slice(0,120)});}catch(error){}
+}
+function sr35WrapMutation(original,operation,actorResolver,validator,details){
+ if(typeof original!=='function')return original;
+ return function(...args){
+  const actor=typeof actorResolver==='function'?actorResolver(args):state?.character;
+  let validation={ok:true};
+  try{if(typeof validator==='function')validation=validator(args,actor)||{ok:true};}
+  catch(error){validation={ok:false,reason:String(error?.message||error)};}
+  if(validation===false)validation={ok:false,reason:'domain-precondition-failed'};
+  if(validation.ok===false){if(typeof toast==='function')toast('Action not applied: '+String(validation.reason||'invalid precondition'));return false;}
+  if(SR35_OBSERVER_DEPTH>0){
+   if(SR35_OBSERVER_TRACE)SR35_OBSERVER_TRACE.push(operation);
+   return original.apply(this,args);
+  }
+  if(!state?.campaign||typeof sr33RunLegacy!=='function')return original.apply(this,args);
+  const before=sr35WorldSnapshot(),trace=[operation];
+  const payload=typeof details==='function'?details(args,actor,validation):{};
+  const execute=()=>{
+   SR35_OBSERVER_DEPTH=1;SR35_OBSERVER_TRACE=trace;
+   try{
+    const result=original.apply(this,args);
+    const after=sr35WorldSnapshot();
+    sr35AppendEvent(operation,trace,before,after,{dcSource:payload?.dcSource,dc:payload?.dc});
+    return result;
+   }finally{SR35_OBSERVER_DEPTH=0;SR35_OBSERVER_TRACE=null;}
+  };
+  const tx=sr33RunLegacy('custom',{actor,entryPoint:'v35.'+operation,summary:operation,
+   payload:{domain:'v35',operation,...(payload||{})},
+   ruleRef:'solo-realms-v35/'+operation},execute);
+  if(tx.status==='committed'||tx.status==='nested')return tx.result;
+  if(typeof toast==='function')toast('Action was not applied: '+String(tx.reason||tx.errors?.[0]||'transaction rejected'));
+  return false;
+ };
+}
+function sr35ResourcePlanForSpend(args,actor){
+ const klass=String(args[1]||''),key=String(args[2]||''),amount=Number(args[3]??1);
+ const balance=Number(actor?.resourcesByClass?.[klass]?.[key]);
+ return sr35PlanResourceSpend({current:balance,amount,resource:klass+'.'+key});
+}
+function sr35Wrap(name,operation,validator,details,actorResolver){
+ const resolver=actorResolver||((args)=>args?.[0]?.character||args?.[0]||state?.character);
+ if(name==='buy'&&typeof buy==='function')buy=sr35WrapMutation(buy,operation,()=>state?.character,(args,actor)=>sr35PlanPurchase({name:args[0],price:args[1],gold:actor?.gold}),details);
+ else if(name==='equip'&&typeof equip==='function')equip=sr35WrapMutation(equip,operation,()=>state?.character,(args,actor)=>sr35PlanInventoryEquip({inventory:actor?.inventory,index:args[0]}),details);
+ else if(name==='useItem'&&typeof useItem==='function')useItem=sr35WrapMutation(useItem,operation,()=>state?.character,(args,actor)=>sr35PlanInventoryConsume({inventory:actor?.inventory,index:args[0]}),details);
+ else if(name==='sellItem'&&typeof sellItem==='function')sellItem=sr35WrapMutation(sellItem,operation,()=>state?.character,(args,actor)=>sr35PlanInventorySell({inventory:actor?.inventory,index:args[0],weapon:actor?.weapon,armor:actor?.armor,basePrice:WEAPONS?.[actor?.inventory?.[Number(args[0])]?.name]?.price||ARMORS?.[actor?.inventory?.[Number(args[0])]?.name]?.price||10}),details);
+ else if(name==='srSpendMaterials'&&typeof srSpendMaterials==='function')srSpendMaterials=sr35WrapMutation(srSpendMaterials,operation,()=>state?.character,(args,actor)=>sr35PlanMaterialSpend({available:actor?.materials,cost:args[0]}),details);
+ else if(name==='sr14Spend'&&typeof sr14Spend==='function')sr14Spend=sr35WrapMutation(sr14Spend,operation,args=>args[0],sr35ResourcePlanForSpend,details);
+ else if(name==='sr7Craft'&&typeof sr7Craft==='function')sr7Craft=sr35WrapMutation(sr7Craft,operation,()=>state?.character,(args,actor)=>{
+  const recipe=(SR7_RECIPES||[]).find(x=>x.id===args[0]);if(!recipe)return {ok:false,reason:'unknown-recipe'};
+  if(state?.combat)return {ok:false,reason:'cannot-craft-during-combat'};
+  if(Number(actor?.gold)<Number(recipe.gold||0))return {ok:false,reason:'insufficient-gold'};
+  return sr35PlanMaterialSpend({available:state.campaign?.crafting?.materials,cost:recipe.materials||{}});
+ },details);
+ else if(name==='srCraft'&&typeof srCraft==='function')srCraft=sr35WrapMutation(srCraft,operation,()=>state?.character,(args,actor)=>{
+  const recipe=(SR_RECIPES||[]).find(x=>x.id===args[0]);if(!recipe)return {ok:false,reason:'unknown-recipe'};
+  if(state?.combat)return {ok:false,reason:'cannot-craft-during-combat'};
+  return sr35PlanMaterialSpend({available:actor?.materials,cost:recipe.cost||{}});
+ },details);
+ else if(name==='sr14ConsumeMaterial'&&typeof sr14ConsumeMaterial==='function')sr14ConsumeMaterial=sr35WrapMutation(sr14ConsumeMaterial,operation,args=>args[0],(args,actor)=>{
+  const spell=args[1],cost=typeof sr14MaterialCost==='function'?sr14MaterialCost(spell):0;
+  if(!cost)return {ok:true};
+  const item=(actor?.inventory||[]).find(x=>(x.type==='gem'||x.type==='material'||/diamond|ruby|pearl|ivory/i.test(x.name))&&Number(x.value||0)>=cost&&Number(x.count||0)>0);
+  return item?{ok:true}:{ok:false,reason:'spell-material-component-not-owned'};
+ },details);
+ else{
+  const map={
+   addItem:()=>typeof addItem==='function'?addItem:null,
+   srAddMaterial:()=>typeof srAddMaterial==='function'?srAddMaterial:null,
+   srGather:()=>typeof srGather==='function'?srGather:null,
+   srGenerateTreasure:()=>typeof srGenerateTreasure==='function'?srGenerateTreasure:null,
+   srFinishDungeon:()=>typeof srFinishDungeon==='function'?srFinishDungeon:null,
+   srDungeonEncounterComplete:()=>typeof srDungeonEncounterComplete==='function'?srDungeonEncounterComplete:null,
+   srGMPage:()=>typeof srGMPage==='function'?srGMPage:null,
+   rewardEffect:()=>typeof rewardEffect==='function'?rewardEffect:null,
+   advanceSide:()=>typeof advanceSide==='function'?advanceSide:null,
+   chooseChoice:()=>typeof chooseChoice==='function'?chooseChoice:null,
+   winCombat:()=>typeof winCombat==='function'?winCombat:null,
+   tavern:()=>typeof tavern==='function'?tavern:null,
+   sr4RunPlayerAction:()=>typeof sr4RunPlayerAction==='function'?sr4RunPlayerAction:null,
+   sr4HeroAction:()=>typeof sr4HeroAction==='function'?sr4HeroAction:null,
+   sr4WinCombat:()=>typeof sr4WinCombat==='function'?sr4WinCombat:null,
+   srAIApplyReward:()=>typeof srAIApplyReward==='function'?srAIApplyReward:null,
+   srAIApplyDecision:()=>typeof srAIApplyDecision==='function'?srAIApplyDecision:null,
+   srAIApplyPresetV43:()=>typeof srAIApplyPresetV43==='function'?srAIApplyPresetV43:null,
+   sr5RunDowntime:()=>typeof sr5RunDowntime==='function'?sr5RunDowntime:null,
+   sr5ApplyV5Action:()=>typeof sr5ApplyV5Action==='function'?sr5ApplyV5Action:null,
+   sr5AddMagicItem:()=>typeof sr5AddMagicItem==='function'?sr5AddMagicItem:null,
+   sr5TakeBastionTurn:()=>typeof sr5TakeBastionTurn==='function'?sr5TakeBastionTurn:null,
+   sr5Travel:()=>typeof sr5Travel==='function'?sr5Travel:null,
+   sr7ExploreAction:()=>typeof sr7ExploreAction==='function'?sr7ExploreAction:null,
+   srUseBomb:()=>typeof srUseBomb==='function'?srUseBomb:null,
+   usePotion:()=>typeof usePotion==='function'?usePotion:null,
+   sr12Potion:()=>typeof sr12Potion==='function'?sr12Potion:null,
+   sr12HeroAction:()=>typeof sr12HeroAction==='function'?sr12HeroAction:null,
+   sr12HeroAttack:()=>typeof sr12HeroAttack==='function'?sr12HeroAttack:null,
+   sr12CastSpell:()=>typeof sr12CastSpell==='function'?sr12CastSpell:null,
+   sr12ClassPower:()=>typeof sr12ClassPower==='function'?sr12ClassPower:null,
+   sr12ConsumeSlot:()=>typeof sr12ConsumeSlot==='function'?sr12ConsumeSlot:null,
+   sr12BeginHeroTurn:()=>typeof sr12BeginHeroTurn==='function'?sr12BeginHeroTurn:null,
+   sr12EndRound:()=>typeof sr12EndRound==='function'?sr12EndRound:null,
+   sr12StartPartyCombat:()=>typeof sr12StartPartyCombat==='function'?sr12StartPartyCombat:null,
+   sr12WinCombat:()=>typeof sr12WinCombat==='function'?sr12WinCombat:null,
+   sr10ResetHeroTurn:()=>typeof sr10ResetHeroTurn==='function'?sr10ResetHeroTurn:null,
+   sr10Advance:()=>typeof sr10Advance==='function'?sr10Advance:null,
+   sr10EnemyTurn:()=>typeof sr10EnemyTurn==='function'?sr10EnemyTurn:null,
+   sr11HeroAttack:()=>typeof sr11HeroAttack==='function'?sr11HeroAttack:null,
+   sr131OpportunityAttack:()=>typeof sr131OpportunityAttack==='function'?sr131OpportunityAttack:null,
+   sr131Maneuver:()=>typeof sr131Maneuver==='function'?sr131Maneuver:null,
+   sr131EscapeGrapple:()=>typeof sr131EscapeGrapple==='function'?sr131EscapeGrapple:null,
+   sr131EnemyStep:()=>typeof sr131EnemyStep==='function'?sr131EnemyStep:null,
+   sr134RefreshResources:()=>typeof sr134RefreshResources==='function'?sr134RefreshResources:null,
+   sr134WizardRecovery:()=>typeof sr134WizardRecovery==='function'?sr134WizardRecovery:null,
+   sr137CunningAction:()=>typeof sr137CunningAction==='function'?sr137CunningAction:null,
+   sr14RunFeature:()=>typeof sr14RunFeature==='function'?sr14RunFeature:null,
+   sr14SubclassActions:()=>typeof sr14SubclassActions==='function'?sr14SubclassActions:null,
+   sr14PreparedLimit:()=>typeof sr14PreparedLimit==='function'?sr14PreparedLimit:null,
+   sr14CastSpell:()=>typeof sr14CastSpell==='function'?sr14CastSpell:null,
+   sr14CastSpellComplete:()=>typeof sr14CastSpellComplete==='function'?sr14CastSpellComplete:null,
+   sr14CompleteChapter:()=>typeof sr14CompleteChapter==='function'?sr14CompleteChapter:null,
+   sr14ResolveQuest:()=>typeof sr14ResolveQuest==='function'?sr14ResolveQuest:null,
+   sr14StartChapterBoss:()=>typeof sr14StartChapterBoss==='function'?sr14StartChapterBoss:null,
+   sr14TargetListComplete:()=>typeof sr14TargetListComplete==='function'?sr14TargetListComplete:null,
+   sr15RefreshOne:()=>typeof sr15RefreshOne==='function'?sr15RefreshOne:null,
+   sr15UseSecondWind:()=>typeof sr15UseSecondWind==='function'?sr15UseSecondWind:null,
+   sr5CastSpell:()=>typeof sr5CastSpell==='function'?sr5CastSpell:null,
+   sr5TacticalAction:()=>typeof sr5TacticalAction==='function'?sr5TacticalAction:null,
+   sr7CastSpell:()=>typeof sr7CastSpell==='function'?sr7CastSpell:null,
+   sr7UsePower:()=>typeof sr7UsePower==='function'?sr7UsePower:null,
+   sr4RunAsPlayer:()=>typeof sr4RunAsPlayer==='function'?sr4RunAsPlayer:null,
+   sr12MoveHero:()=>typeof sr12MoveHero==='function'?sr12MoveHero:null,
+   sr12DamageHero:()=>typeof sr12DamageHero==='function'?sr12DamageHero:null,
+   sr4DamageHero:()=>typeof sr4DamageHero==='function'?sr4DamageHero:null,
+   sr12ApplyDamage:()=>typeof sr12ApplyDamage==='function'?sr12ApplyDamage:null,
+   sr18MonsterApplyDamage:()=>typeof sr18MonsterApplyDamage==='function'?sr18MonsterApplyDamage:null,
+   heal:()=>typeof heal==='function'?heal:null,
+   castSpell:()=>typeof castSpell==='function'?castSpell:null,
+   sr3DealToEnemy:()=>typeof sr3DealToEnemy==='function'?sr3DealToEnemy:null,
+   sr14Spend:()=>typeof sr14Spend==='function'?sr14Spend:null
+  };
+  const original=map[name]?.();
+  if(original)map[name] = ()=>{};
+  if(!original)return;
+  const wrapped=sr35WrapMutation(original,operation,resolver,validator,details);
+  switch(name){
+   case'addItem':addItem=wrapped;break;case'srAddMaterial':srAddMaterial=wrapped;break;
+   case'srGather':srGather=wrapped;break;case'srGenerateTreasure':srGenerateTreasure=wrapped;break;
+   case'srFinishDungeon':srFinishDungeon=wrapped;break;case'srDungeonEncounterComplete':srDungeonEncounterComplete=wrapped;break;
+   case'srGMPage':srGMPage=wrapped;break;case'rewardEffect':rewardEffect=wrapped;break;case'advanceSide':advanceSide=wrapped;break;
+   case'chooseChoice':chooseChoice=wrapped;break;case'winCombat':winCombat=wrapped;break;case'tavern':tavern=wrapped;break;
+   case'sr4RunPlayerAction':sr4RunPlayerAction=wrapped;break;case'sr4HeroAction':sr4HeroAction=wrapped;break;case'sr4WinCombat':sr4WinCombat=wrapped;break;
+   case'srAIApplyReward':srAIApplyReward=wrapped;break;case'srAIApplyDecision':srAIApplyDecision=wrapped;break;case'srAIApplyPresetV43':srAIApplyPresetV43=wrapped;break;
+   case'sr5RunDowntime':sr5RunDowntime=wrapped;break;case'sr5ApplyV5Action':sr5ApplyV5Action=wrapped;break;case'sr5AddMagicItem':sr5AddMagicItem=wrapped;break;
+   case'sr5TakeBastionTurn':sr5TakeBastionTurn=wrapped;break;case'sr5Travel':sr5Travel=wrapped;break;case'sr7ExploreAction':sr7ExploreAction=wrapped;break;
+   case'srUseBomb':srUseBomb=wrapped;break;case'usePotion':usePotion=wrapped;break;case'sr12Potion':sr12Potion=wrapped;break;
+   case'sr12HeroAction':sr12HeroAction=wrapped;break;case'sr12HeroAttack':sr12HeroAttack=wrapped;break;case'sr12CastSpell':sr12CastSpell=wrapped;break;
+   case'sr12ClassPower':sr12ClassPower=wrapped;break;case'sr12ConsumeSlot':sr12ConsumeSlot=wrapped;break;case'sr12BeginHeroTurn':sr12BeginHeroTurn=wrapped;break;
+   case'sr12EndRound':sr12EndRound=wrapped;break;case'sr12StartPartyCombat':sr12StartPartyCombat=wrapped;break;case'sr12WinCombat':sr12WinCombat=wrapped;break;
+   case'sr10ResetHeroTurn':sr10ResetHeroTurn=wrapped;break;case'sr10Advance':sr10Advance=wrapped;break;case'sr10EnemyTurn':sr10EnemyTurn=wrapped;break;
+   case'sr11HeroAttack':sr11HeroAttack=wrapped;break;case'sr131OpportunityAttack':sr131OpportunityAttack=wrapped;break;case'sr131Maneuver':sr131Maneuver=wrapped;break;
+   case'sr131EscapeGrapple':sr131EscapeGrapple=wrapped;break;case'sr131EnemyStep':sr131EnemyStep=wrapped;break;case'sr134RefreshResources':sr134RefreshResources=wrapped;break;
+   case'sr134WizardRecovery':sr134WizardRecovery=wrapped;break;case'sr137CunningAction':sr137CunningAction=wrapped;break;case'sr14RunFeature':sr14RunFeature=wrapped;break;
+   case'sr14SubclassActions':sr14SubclassActions=wrapped;break;case'sr14PreparedLimit':sr14PreparedLimit=wrapped;break;case'sr14CastSpell':sr14CastSpell=wrapped;break;
+   case'sr14CastSpellComplete':sr14CastSpellComplete=wrapped;break;case'sr14CompleteChapter':sr14CompleteChapter=wrapped;break;case'sr14ResolveQuest':sr14ResolveQuest=wrapped;break;
+   case'sr14StartChapterBoss':sr14StartChapterBoss=wrapped;break;case'sr14TargetListComplete':sr14TargetListComplete=wrapped;break;case'sr15RefreshOne':sr15RefreshOne=wrapped;break;
+   case'sr15UseSecondWind':sr15UseSecondWind=wrapped;break;case'sr5CastSpell':sr5CastSpell=wrapped;break;case'sr5TacticalAction':sr5TacticalAction=wrapped;break;
+   case'sr7CastSpell':sr7CastSpell=wrapped;break;case'sr7UsePower':sr7UsePower=wrapped;break;case'sr4RunAsPlayer':sr4RunAsPlayer=wrapped;break;case'sr12MoveHero':sr12MoveHero=wrapped;break;
+   case'sr12DamageHero':sr12DamageHero=wrapped;break;case'sr4DamageHero':sr4DamageHero=wrapped;break;case'sr12ApplyDamage':sr12ApplyDamage=wrapped;break;
+   case'sr18MonsterApplyDamage':sr18MonsterApplyDamage=wrapped;break;case'heal':heal=wrapped;break;case'castSpell':castSpell=wrapped;break;
+   case'sr3DealToEnemy':sr3DealToEnemy=wrapped;break;case'sr14Spend':sr14Spend=wrapped;break;
+  }
+}
+function sr35WrapCore(name,operation,validator,details){
+ const resolver=args=>args?.[0]?.character||args?.[0]||state?.character;
+ sr35Wrap(name,operation,validator,details,resolver);
+}
+function sr35InstallMutationBoundary(){
+ sr35Wrap('buy','inventory.purchase',null,args=>({itemName:String(args[0]||''),price:Number(args[1])}));
+ sr35Wrap('equip','inventory.equip');
+ sr35Wrap('useItem','inventory.consume');
+ sr35Wrap('sellItem','inventory.sell');
+ sr35Wrap('addItem','inventory.add',(args)=>({itemName:String(args[0]?.name||''),itemType:String(args[0]?.type||''),quantity:Number(args[0]?.count||1)}));
+ sr35Wrap('srSpendMaterials','materials.spend',null,args=>({cost:sr35Copy(args[0]||{})}));
+ sr35Wrap('srAddMaterial','materials.add',null,args=>({material:String(args[0]||''),quantity:Number(args[1]||1)}));
+ sr35Wrap('srGather','materials.gather');
+ sr35Wrap('srGenerateTreasure','reward.treasure');
+ sr35Wrap('srCraft','inventory.craft',null,args=>({recipeId:String(args[0]||'')}));
+ sr35Wrap('sr7Craft','inventory.craft.advanced',null,args=>({recipeId:String(args[0]||'')}));
+ sr35Wrap('sr7ExploreAction','exploration.resource',null,args=>({kind:String(args[0]||'')}));
+ sr35Wrap('sr5AddMagicItem','inventory.magic-item.add',null,args=>({itemName:String(args[0]||'')}));
+ sr35Wrap('sr14ConsumeMaterial','spell.material.consume',null,args=>({spellName:String(args[1]?.name||'')}));
+ sr35Wrap('sr14Spend','resource.spend',null,args=>({classId:String(args[1]||''),resource:String(args[2]||''),amount:Number(args[3]??1)}),args=>args?.[0]);
+ const entries=[
+  ['advanceSide','quest.progress'],['rewardEffect','reward.apply'],['chooseChoice','scene.choice'],
+  ['winCombat','combat.reward'],['longRest','rest.long'],['shortRest','rest.short'],['tavern','companion.recruit'],
+  ['srFinishDungeon','dungeon.reward'],['srDungeonEncounterComplete','dungeon.complete'],['srGMPage','gm.feature'],
+  ['sr3ChoiceAction','scene.choice.legacy'],['sr3NpcScene','npc.scene'],['sr3DeathSave','death-save.legacy'],
+  ['sr3AasimarHeal','species.feature.heal'],['sr3EnsureCampaign','campaign.migration.reconcile'],
+  ['sr4RunPlayerAction','multiplayer.player-action'],['sr4HeroAction','multiplayer.hero-action'],
+  ['sr4WinCombat','multiplayer.combat.reward'],['srAIApplyReward','director.reward'],
+  ['srAIApplyDecision','director.decision'],['srAIApplyPresetV43','director.preset'],
+  ['sr5RunDowntime','downtime.resolve'],['sr5ApplyV5Action','feature.v5.resolve'],
+  ['sr5TakeBastionTurn','bastion.turn'],['sr5Travel','travel.resolve'],['srUseBomb','item.bomb.use'],
+  ['usePotion','item.potion.use.legacy'],['sr12Potion','item.potion.use.multiplayer'],
+  ['sr12HeroAction','combat.hero-action'],['sr12HeroAttack','combat.hero-attack'],
+  ['sr12CastSpell','combat.spell-cast'],['sr12ClassPower','class-power.use'],
+  ['sr12ConsumeSlot','spell.slot.consume'],['sr12BeginHeroTurn','turn.hero.begin'],
+  ['sr12EndRound','turn.round.end'],['sr12StartPartyCombat','combat.party.start'],
+  ['sr12WinCombat','combat.party.reward'],['sr10ResetHeroTurn','turn.solo.reset'],
+  ['sr10Advance','turn.solo.advance'],['sr10EnemyTurn','turn.monster.resolve'],
+  ['sr11HeroAttack','combat.solo.hero-attack'],['sr131OpportunityAttack','combat.reaction.opportunity'],
+  ['sr131Maneuver','combat.feature.maneuver'],['sr131EscapeGrapple','combat.feature.escape-grapple'],
+  ['sr131EnemyStep','combat.monster.movement'],['sr134RefreshResources','resource.rest.reset'],
+  ['sr134WizardRecovery','resource.arcane-recovery'],['sr137CunningAction','class-feature.cunning-action'],
+  ['sr14RunFeature','class-feature.resolve'],['sr14SubclassActions','subclass-feature.resolve'],
+  ['sr14PreparedLimit','feat-feature.resolve'],['sr14CastSpell','spell.cast.legacy'],
+  ['sr14CastSpellComplete','spell.cast.complete'],['sr14CompleteChapter','chapter.complete'],
+  ['sr14ResolveQuest','quest.resolve'],['sr14StartChapterBoss','chapter.boss.reward'],
+  ['sr14TargetListComplete','chapter.target-list.complete'],['sr15RefreshOne','resource.class.reset'],
+  ['sr15UseSecondWind','class-feature.second-wind'],['sr5CastSpell','spell.cast.v5'],
+  ['sr5TacticalAction','combat.tactical-action'],['sr7CastSpell','spell.cast.v7'],
+  ['sr7UsePower','class-feature.v7'],['sr12MoveHero','combat.movement'],
+  ['sr12DamageHero','damage.multiplayer.hero'],['sr4DamageHero','damage.legacy.hero'],
+  ['sr12ApplyDamage','damage.apply.legacy'],['sr18MonsterApplyDamage','damage.monster.apply'],
+  ['heal','healing.apply'],['castSpell','spell.cast.v17'],['sr3DealToEnemy','damage.legacy.enemy']
+ ];
+ for(const [name,operation] of entries)sr35WrapCore(name,operation);
+}
+function sr35InstallRulesBoundary(){
+ if(typeof sr25EnsureCampaignRules==='function'){
+  const prior=sr25EnsureCampaignRules;
+  sr25EnsureCampaignRules=function(campaign,options){
+   const profile=prior(campaign,options);
+   if(profile?.id==='dnd-2024-srd-5.2.1'&&Object.values(profile.houseRules||{}).some(value=>value===true))
+    throw new Error('Strict 2024 SRD profile cannot enable Solo Realms house rules.');
+   if(profile?.id==='solo-realms-v24-enhanced'&&String(profile.edition)==='2014')
+    throw new Error('Solo Realms Enhanced is not a faithful 2014 rules profile.');
+   return profile;
+  };
+ }
+ if(typeof sr25SetHouseRule==='function'){
+  const prior=sr25SetHouseRule;
+  sr25SetHouseRule=function(campaign,key,enabled){
+   const profile=sr25EnsureCampaignRules(campaign);
+   if(profile?.id==='dnd-2024-srd-5.2.1'&&enabled===true)
+    throw new Error('House rules are disabled in the strict 2024 SRD profile.');
+   return prior(campaign,key,enabled);
+  };
+ }
+ if(typeof sr25ResolveD20==='function'){
+  const prior=sr25ResolveD20;
+  sr25ResolveD20=function(input){
+   const result=prior(input),rules=sr35RulesSnapshot({dc:input?.targetNumber,dcSource:input?.dcSource});
+   return {...result,rulesetId:rules.rulesetId,rulesetVersion:rules.sourceVersion,
+    dcSource:rules.dcSource,houseRules:rules.houseRules};
+  };
+ }
+ if(typeof sr33BuildCommand==='function'){
+  const prior=sr33BuildCommand;
+  sr33BuildCommand=function(actionType,details){
+   const command=prior(actionType,details);
+   const rules=sr35RulesSnapshot(details?.payload||{});
+   command.payload={...(command.payload||{}),rulesetId:rules.rulesetId,
+    rulesetVersion:rules.sourceVersion,dcSource:rules.dcSource,houseRules:rules.houseRules};
+   if(!command.ruleRef)command.ruleRef='ruleset:'+rules.rulesetId+'@'+rules.sourceVersion;
+   return command;
+  };
+ }
+}
+function sr35InstallMultiplayerAuthorization(){
+ if(typeof sr12ValidPlayerAction==='function'){
+  const prior=sr12ValidPlayerAction;
+  sr12ValidPlayerAction=function(message,player){
+   if(!prior(message,player))return false;
+   const decision=sr35AuthorizationDecision(player,{...message,type:'PLAYER_ACTION'});
+   if(!decision.ok)return false;
+   return true;
+  };
+ }
+ if(typeof sr12HostApply==='function'){
+  const prior=sr12HostApply;
+  sr12HostApply=function(player,message){
+   const decision=sr35AuthorizationDecision(player,message);
+   if(!decision.ok){sr35NotifyAuthorizationFailure(player,decision.reason);return false;}
+   return prior(player,message);
+  };
+ }
+ /* A client-generated persistent playerKey is not an identity credential.
+  * Only a host-issued, per-player resume capability may reclaim a character. */
+ if(typeof sr4AttachHostConnection==='function'){
+  sr4AttachHostConnection=function(conn){
+   conn.on('open',()=>{SR4.conns.set(conn.peer,conn);});
+   conn.on('data',message=>{
+    if(!message||typeof message!=='object'||Array.isArray(message)||sr12PacketSize(message)>6500)return;
+    if(!sr12RateOK(conn.peer)){try{conn.send({type:'NOTICE',text:'Too many actions. Slow down for a moment.'});}catch(error){}return;}
+    if(message.type==='JOIN'){
+     const mp=state.campaign?.multiplayer;if(!mp)return;
+     const resumeToken=String(message.resumeToken||'');
+     if(+message.protocol!==20||!sr4ValidHero(message.character)||
+       (resumeToken&&(!/^[0-9a-f]{48,64}$/i.test(resumeToken)))){
+      try{conn.send({type:'REJECT',reason:'The join request or character record is invalid.'});}catch(error){}conn.close();return;
+     }
+     let player=resumeToken?mp.players.find(item=>item.resumeToken===resumeToken):null;
+     if(resumeToken&&!player){
+      try{conn.send({type:'REJECT',reason:'The resume credential is invalid for this party. Clear the saved room credential to join as a new hero.'});}catch(error){}conn.close();return;
+     }
+     if(player&&player.connected&&player.id!==conn.peer){
+      const old=SR4.conns.get(player.id);
+      if(old?.open){try{conn.send({type:'REJECT',reason:'That hero is already connected. Disconnect the other device first.'});}catch(error){}conn.close();return;}
+     }
+     if(!player){
+      if(mp.players.filter(item=>item.connected).length>=SR4_MAX_PLAYERS){
+       conn.send({type:'REJECT',reason:'This party is full (maximum four player heroes).'});conn.close();return;
+      }
+      const character=sr4NormalizeJoinedHero(message.character);
+      player={id:conn.peer,playerKey:'v35-capability',resumeToken:sr12Token(),name:character.name,
+       role:'Adventurer',character,connected:true,joinedAt:Date.now()};
+      mp.players.push(player);
+      log(player.name+' joins the adventuring party.','goodlog');
+      sr4RecordConsequence(player.name+' joined the company at '+state.campaign.location+'.','party');
+     }else{
+      const oldId=player.id;player.id=conn.peer;player.connected=true;
+      player.name=player.character?.name||player.name;sr12MigratePeerId(oldId,conn.peer);
+      const old=SR4.conns.get(oldId);if(old&&old!==conn&&old.open)try{old.close();}catch(error){}
+      log(player.name+' reconnects to the adventuring party.','rolllog');
+     }
+     player.character=player.character||sr4NormalizeJoinedHero(message.character);
+     SR4.conns.set(conn.peer,conn);
+     const session=sr12Token();SR12.sessions.set(conn.peer,session);
+     try{
+      conn.send({type:'WELCOME',protocol:20,session,playerId:conn.peer,resumeToken:player.resumeToken});
+      conn.send(sr12Snapshot());
+     }catch(error){console.warn('V35 authenticated join response failed',error);}
+     sr4Broadcast();render();save();return;
+    }
+    const player=state.campaign?.multiplayer?.players?.find(item=>item.id===conn.peer&&item.connected);
+    if(!player)return;
+    const expected=SR12.sessions.get(conn.peer);
+    if(!expected||message.session!==expected||+message.protocol!==20)return;
+    sr12HostApply(player,message);
+   });
+   conn.on('close',()=>{
+    SR4.conns.delete(conn.peer);SR12.sessions.delete(conn.peer);
+    const player=state.campaign?.multiplayer?.players?.find(item=>item.id===conn.peer);
+    if(player){player.connected=false;log(player.name+' disconnected. Their hero remains in the chronicle.','rolllog');
+     if(state.combat?.mp?.turnOrder?.[state.combat.mp.index]?.id===player.id)sr12AdvanceCombat();
+     save();render();sr4Broadcast();}
+   });
+   conn.on('error',error=>console.warn('Peer connection error',error));
+  };
+ }
+ if(typeof sr12Snapshot==='function'){
+  const prior=sr12Snapshot;
+  sr12Snapshot=function(){
+   const snapshot=prior();
+   const players=snapshot?.state?.campaign?.multiplayer?.players;
+   if(Array.isArray(players))for(const player of players)if(player&&typeof player==='object')delete player.resumeToken;
+   return snapshot;
+  };
+ }
+ if(typeof sr4JoinRoom==='function'){
+  sr4JoinRoom=async function(code){
+   code=String(code||'').toUpperCase().replace(/[^A-Z0-9]/g,'');
+   if(code.length!==8){toast('Enter the eight-character room code.');return;}
+   if(!state.character){toast('Create a character before joining a party.');return;}
+   if(SR4.peer){try{SR4.peer.destroy();}catch(error){}}
+   try{
+    const Peer=await sr4LoadPeerJS();SR4.status='Connecting…';SR12.sessionToken='';render();
+    if(!SR4.soloBackup){SR4.soloBackup=sr4Clone(state);try{localStorage.setItem('solo-realms-v4-solo-backup',JSON.stringify(SR4.soloBackup));}catch(error){}}
+    const peer=new Peer(undefined,sr4PeerOptions());SR4.peer=peer;
+    peer.on('open',id=>{
+     SR4.myPlayerId=id;
+     const conn=peer.connect('sr20'+code.toLowerCase(),{reliable:true,metadata:{name:state.character.name,version:SR12_VERSION}});
+     SR4.conn=conn;SR4.roomCode=code;SR4.pendingJoin=true;
+     conn.on('open',()=>{
+      SR4.role='guest';SR4.status='Connected · requesting a place in the party';
+      let resumeToken='';try{resumeToken=localStorage.getItem('solo-realms-v35-resume:'+code.toLowerCase())||'';}catch(error){}
+      conn.send({type:'JOIN',protocol:20,version:SR12_VERSION,resumeToken,character:sr4Clone(state.character)});render();
+     });
+     conn.on('data',message=>{
+      if(message?.type==='REJECT'){SR4.status='Join rejected';toast(message.reason||'The host could not accept you.');sr4RestoreSolo(false);render();return;}
+      if(message?.type==='NOTICE'){toast(message.text||'Host notice');return;}
+      if(message?.type==='WELCOME'&&Number(message.protocol)===20){
+       SR12.sessionToken=String(message.session||'');SR4.myPlayerId=String(message.playerId||peer.id);SR4.status='Authenticated · synchronizing';
+       const resume=String(message.resumeToken||'');
+       if(/^[0-9a-f]{48,64}$/i.test(resume))try{localStorage.setItem('solo-realms-v35-resume:'+code.toLowerCase(),resume);}catch(error){}
+       return;
+      }
+      if(message?.type==='SNAPSHOT'&&message.state&&Number(message.protocol)===20){
+       const revision=Number(message.revision)||0;if(revision<=SR12.lastRevision)return;SR12.lastRevision=revision;
+       const ownView=state.view==='multiplayer'?'adventure':state.view;
+       state=message.state;sr4EnsureCampaign();
+       const player=state.campaign.multiplayer.players.find(item=>item.id===peer.id);
+       if(player){SR4.myPlayerId=peer.id;state.character=player.character;player.connected=true;}
+       SR4.role='guest';SR4.status='Connected · '+(state.campaign.multiplayer.hostName||'party host');
+       state.view=ownView==='adventure'?'adventure':ownView;SR4.pendingJoin=false;
+       try{localStorage.setItem('solo-realms-v4-mp-cache',JSON.stringify(state));}catch(error){}
+       render();
+      }
+     });
+     conn.on('close',()=>{SR4.status='Disconnected · rejoin with the room code';SR4.role='guest';SR12.sessionToken='';render();toast('Connection to the campaign host was lost.');});
+     conn.on('error',error=>{SR4.status='Connection error';toast('Connection failed: '+(error.type||'unknown'));});
+    });
+    peer.on('error',error=>{console.error('Peer join error',error);SR4.status='Could not connect · '+(error.type||'unknown');render();toast('Could not join this room. Check the code and network.');});
+   }catch(error){SR4.status=error.message||'Could not join this party.';render();toast(SR4.status);}
+  };
+ }
+}
+function sr35DomainDiagnostics(){
+ return {version:SR35_VERSION,ledgerSchema:SR35_LEDGER_SCHEMA,
+  auditedMutators:SR35_AUDITED_MUTATORS.slice(),nonGameplayMutators:SR35_NON_GAMEPLAY_MUTATORS.slice(),
+  resetPolicy:sr35Copy(SR35_RESET_POLICY),contentSources:sr35Copy(SR35_CONTENT_REGISTRY),
+  currentLedger:()=>sr35EnsureLedger(),rules:()=>sr35RulesSnapshot(),
+  authorization:(player,message)=>sr35AuthorizationDecision(player,message),
+  mutationLedger:()=>sr35EnsureLedger()?.events||[],
+  contentPacks:()=>sr35EnsureLedger()?.contentPacks||[]};
+}
+sr35InstallRulesBoundary();
+sr35InstallMultiplayerAuthorization();
+sr35InstallMutationBoundary();
+window.__SR35_TEST={
+ version:SR35_VERSION,ledgerSchema:SR35_LEDGER_SCHEMA,
+ planResourceSpend:sr35PlanResourceSpend,planResourceReset:sr35PlanResourceReset,
+ planPurchase:sr35PlanPurchase,planInventorySell:sr35PlanInventorySell,
+ planInventoryEquip:sr35PlanInventoryEquip,planInventoryConsume:sr35PlanInventoryConsume,
+ planMaterialSpend:sr35PlanMaterialSpend,planContentImport:sr35PlanContentImport,
+ validateContentPack:sr35ValidateContentPack,hashContentPack:sr35HashContentPack,
+ importContentPack:sr35ImportContentPack,ensureLedger:sr35EnsureLedger,
+ snapshotWorld:sr35WorldSnapshot,worldDiff:sr35WorldDiff,rulesSnapshot:sr35RulesSnapshot,
+ authorize:sr35AuthorizationDecision,diagnostics:sr35DomainDiagnostics,
+ auditedMutators:SR35_AUDITED_MUTATORS,nonGameplayMutators:SR35_NON_GAMEPLAY_MUTATORS
+};
+window.sr35ImportContentPack=sr35ImportContentPack;
