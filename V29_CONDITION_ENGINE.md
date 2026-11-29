@@ -460,3 +460,7 @@ Still incomplete: Reincarnate's complete species-specific trait automation and p
 - If either traveler's intended arrival space is occupied by a creature or completely filled by objects, the spell is still cast and consumes its normal Action and spell slot, but neither traveler moves. The caster and any selected companion each take a separate 4d6 Force damage roll.
 - Player damage flows through the normal hero damage pipeline after applying Force resistance/immunity/vulnerability; companion damage uses the normal typed creature-damage pipeline. The creature or object occupying the arrival square is not damaged.
 - Regression coverage verifies the warning label, blocked companion arrival damage to both travelers, caster-only collision damage, no movement on failure, unchanged blocker HP, and exactly one slot/Action committed.
+
+## V29.77 — Multiple Charmed sources
+
+Source-specific Charmed restrictions now evaluate every active Charmed instance rather than only the first one. A creature cannot harm any resolved charmer that currently applies Charmed to it, and every recorded charmer receives Advantage on social interaction checks against the affected creature. Unrelated targets and unrelated speakers remain unaffected. Regression coverage includes the pure helpers plus live multiplayer attack prevention and Director-resolved NPC social checks.
