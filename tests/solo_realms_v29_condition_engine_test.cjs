@@ -1844,6 +1844,26 @@ for(const pattern of revivalCodePatterns){
  const otherNoAlert=actor({id:'other-hero',name:'Other Hero',feats:[]});
  T18.state={character:noAlertHero,campaign:{multiplayer:{players:[{id:'no-alert',character:noAlertHero},{id:'other-hero',character:otherNoAlert}]}},combat:{round:1,turnIndex:0,mp:{index:0,turnOrder:[{id:'no-alert',kind:'hero',initiative:14},{id:'other-hero',kind:'hero',initiative:10}]}},log:[]};
  assert('A character without the Alert feat cannot request an initiative exchange',!T.gameplay.initiativeSwapAvailable('no-alert')&&T.gameplay.createInitiativeSwapOffer('no-alert','other-hero').ok===false);
+  const incapacitatedAlert=actor({id:'incap-alert',name:'Incapacitated Alert',feats:['Alert'],conditions:['stunned']});
+  const incapacitatedAlly=actor({id:'incap-ally',name:'Incapacitated Ally',conditions:['paralyzed']});
+  const neutralNpc=actor({id:'neutral-npc',name:'Neutral NPC'});
+  T18.state={character:incapacitatedAlert,campaign:{multiplayer:{players:[{id:'incap-alert',character:incapacitatedAlert},{id:'incap-ally',character:incapacitatedAlly}]},npcs:[neutralNpc]},combat:{round:1,turnIndex:0,mp:{index:0,turnOrder:[{id:'incap-alert',kind:'hero',faction:'hero',initiative:17},{id:'incap-ally',kind:'hero',faction:'hero',initiative:12},{id:'neutral-npc',kind:'npc',faction:'neutral',initiative:8}]}},log:[]};
+  assert('An Incapacitated Alert character cannot initiate Initiative Swap',!T.gameplay.initiativeSwapAvailable('incap-alert')&&T.gameplay.createInitiativeSwapOffer('incap-alert','incap-ally').ok===false);
+  const incapSource=actor({id:'able-alert',name:'Able Alert',feats:['Alert']});
+  const incapTarget=actor({id:'incap-ally-2',name:'Incapacitated Ally',conditions:['paralyzed']});
+  const neutralTarget=actor({id:'neutral-target',name:'Neutral Target'});
+  T18.state={character:incapSource,campaign:{multiplayer:{players:[{id:'able-alert',character:incapSource},{id:'incap-ally-2',character:incapTarget}]},npcs:[neutralTarget]},combat:{round:1,turnIndex:0,mp:{index:0,turnOrder:[{id:'able-alert',kind:'hero',faction:'hero',initiative:16},{id:'incap-ally-2',kind:'hero',faction:'hero',initiative:11},{id:'neutral-target',kind:'npc',faction:'neutral',initiative:8}]}},log:[]};
+  const eligibleAlertTargets=T.gameplay.initiativeSwapTargets('able-alert');
+  assert('An Incapacitated ally and a neutral NPC cannot be selected for Alert Initiative Swap',!eligibleAlertTargets.some(item=>item.id==='incap-ally-2'||item.id==='neutral-target')&&T.gameplay.createInitiativeSwapOffer('able-alert','incap-ally-2').ok===false,JSON.stringify(eligibleAlertTargets.map(item=>item.id)));
+  const disconnectSource=actor({id:'disconnect-source',name:'Disconnect Source',feats:['Alert']});
+  const disconnectTarget=actor({id:'disconnect-target',name:'Disconnect Target'});
+  const disconnectSourcePlayer={id:'disconnect-source',connected:true,character:disconnectSource};
+  const disconnectTargetPlayer={id:'disconnect-target',connected:true,character:disconnectTarget};
+  T18.state={character:disconnectSource,campaign:{multiplayer:{players:[disconnectSourcePlayer,disconnectTargetPlayer]}},combat:{round:1,turnIndex:0,mp:{index:0,turnOrder:[{id:'disconnect-source',kind:'hero',faction:'hero',initiative:15},{id:'disconnect-target',kind:'hero',faction:'hero',initiative:9}]}},log:[]};
+  const disconnectOffer=T.gameplay.createInitiativeSwapOffer('disconnect-source','disconnect-target');
+  disconnectTargetPlayer.connected=false;
+  const staleOfferPruned=T.gameplay.pruneInitiativeSwap();
+  assert('A pending Alert swap is cleared when the selected ally disconnects before responding',disconnectOffer.ok&&staleOfferPruned&&!T18.state.combat.mp.pendingInitiativeSwap);
 
 for(const check of checks)console.log((check.pass?'PASS ':'FAIL ')+check.name+(check.detail?' — '+check.detail:''));
 const passed=checks.filter(x=>x.pass).length;
