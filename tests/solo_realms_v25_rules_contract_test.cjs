@@ -77,6 +77,15 @@ try{
  assert('Negative campaign revisions are rejected',!T25.validateRequest({...request.request,campaignRevision:-1}).ok);
  assert('Oversized mechanic context is rejected',!T25.validateRequest({...request.request,context:{notes:'x'.repeat(20001)}}).ok);
  assert('Unstructured action-cost values are rejected',!T25.validateRequest({...request.request,actionCost:'action'}).ok);
+ const groupRequest=T25.createRequest({id:'group-stealth',mechanic:'group-ability-check',actorId:'hero-1',action:'The party moves quietly through the courtyard',skill:'Stealth',context:{dc:15,participants:[{actorId:'hero-1',skill:'Stealth'},{actorId:'ally-2',skill:'Stealth'}]}},requestCampaign);
+ const opposedRequest=T25.createRequest({id:'opposed-grapple',mechanic:'opposed-ability-check',actorId:'hero-1',action:'Compete in a contested Athletics check',context:{participants:[{actorId:'hero-1',skill:'Athletics'},{actorId:'guard-2',skill:'Athletics'}]}},requestCampaign);
+ assert('Structured group-check requests accept a valid participant list and DC',groupRequest.ok&&groupRequest.request.mechanic==='group-ability-check'&&T25.validateRequest(groupRequest.request).ok,JSON.stringify(groupRequest));
+ assert('Structured opposed-check requests require exactly two uniquely identified participants',opposedRequest.ok&&opposedRequest.request.mechanic==='opposed-ability-check'&&T25.validateRequest(opposedRequest.request).ok,JSON.stringify(opposedRequest));
+ const groupMissingDc={...groupRequest.request,context:{...groupRequest.request.context}};delete groupMissingDc.context.dc;
+ const groupDuplicateIds={...groupRequest.request,context:{dc:15,participants:[{actorId:'same',skill:'Stealth'},{actorId:'same',skill:'Stealth'}]}};
+ const opposedWrongCount={...opposedRequest.request,context:{participants:[{actorId:'only-one',skill:'Athletics'}]}};
+ assert('Structured group/opposed requests reject missing DCs, duplicate actor IDs, and incorrect participant counts',!T25.validateRequest(groupMissingDc).ok&&!T25.validateRequest(groupDuplicateIds).ok&&!T25.validateRequest(opposedWrongCount).ok);
+
 
  assert('Ability modifier service follows the score-to-modifier formula',T25.abilityModifier(8)===-1&&T25.abilityModifier(10)===0&&T25.abilityModifier(16)===3);
  assert('Proficiency service follows the level 1–20 progression',[[1,2],[5,3],[9,4],[13,5],[17,6],[20,6]].every(([level,bonus])=>T25.proficiencyBonus(level)===bonus));
