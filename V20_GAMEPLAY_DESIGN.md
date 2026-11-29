@@ -98,3 +98,21 @@ The player-stage review identified several usability and rules-integration impro
 The new regression assertions cover guard/social classification, Expertise, challenge tiers, objective matching, legacy context, the new controls and onboarding. These changes remain subject to the full test runner (`bash tests/run_v18.sh`) and live human playtesting before release.
 
 The complete regression runner is now wired to GitHub Actions for the V20.1 hardening branch and pull requests targeting `main`.
+
+
+## V20.2 — Reliable NPC target recognition
+
+- Explicit NPC target selections now require an exact case-insensitive name match. An invalid selected name no longer falls through and silently targets a different NPC mentioned in the action text.
+- Free-text target recognition uses complete name boundaries, chooses the first named NPC in the player's sentence rather than campaign roster order, and prefers the longest complete name where names overlap.
+- This improves social checks and any other gameplay actions that resolve a named NPC through the shared V20 target helper.
+- Regression coverage includes substring collisions ("Ann" versus "Joanne"), first-mentioned ordering, overlapping prefixes ("Ann" versus "Anna Vale"), explicit selection priority, and invalid explicit targets.
+
+- Name-boundary checks use Unicode letter/number categories, so an ASCII NPC name does not partially match the beginning or end of a name containing accented letters.
+
+
+## V20.3 — Quote-aware social target recognition
+
+- Free-text NPC targeting now ignores names inside quoted dialogue, quoted evidence, and reported speech by using the Director's shared quote-masking helper when available.
+- The player can discuss or quote accusations without silently redirecting a social check to the person named inside the quotation.
+- Explicit target selection remains authoritative and is not affected by quotation parsing.
+- Regression coverage verifies that a quoted-only NPC name does not resolve a target and that the actual unquoted addressee still wins when a different name appears inside quoted speech.

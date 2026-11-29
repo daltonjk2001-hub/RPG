@@ -48,7 +48,8 @@ context.globalThis = context;
 vm.runInNewContext(scripts[0], context, { timeout: 60000, filename: 'Solo_Realms_V24_Custom_AI_DM' });
 const T = context.__SR24_TEST;
 const T23 = context.__SR23_TEST;
-if (!T || !T23) throw new Error('V23/V24 test interfaces are missing.');
+const T21 = context.__SR21_TEST;
+if (!T || !T23 || !T21) throw new Error('V21/V23/V24 test interfaces are missing.');
 let passed = 0;
 function assert(name, value) {
   if (!value) throw new Error('FAIL ' + name);
@@ -89,30 +90,81 @@ const sampleState = {
 };
 T23.state = sampleState;
 T23.ensure();
+T21.ensure();
+T21.setPlayerExperience('new');
+const promptFallback = T23.plan('I inspect the old watchtower for a concealed route.');
+const newPlayerPrompt = T.buildPlanPrompt('I inspect the old watchtower for a concealed route.', promptFallback, T21.directorContext(), []);
+assert('Connected Director receives the new-player profile and gives plain-language explanation guidance', newPlayerPrompt.includes('PLAYER EXPERIENCE GUIDANCE') && newPlayerPrompt.includes('"playerExperience":"new"') && newPlayerPrompt.includes('plain language'));
+assert('Player-experience instructions explicitly forbid changing mechanics or probabilities', newPlayerPrompt.includes('Never change a skill, DC, check requirement, consequence, probability, or character capability'));
+T21.setPlayerExperience('veteran');
+const veteranPlayerPrompt = T.buildPlanPrompt('I inspect the old watchtower for a concealed route.', promptFallback, T21.directorContext(), []);
+assert('Connected Director receives veteran guidance separately from the character sheet', veteranPlayerPrompt.includes('"playerExperience":"veteran"') && veteranPlayerPrompt.includes('without teaching basic concepts'));
 context.localStorage.setItem(storageKey, JSON.stringify({ version: '24.0.0', gatewayEndpoint: 'https://chronicler.example/api/director' }));
 assert('Stored gateway endpoint enables connected mode', T.connectionAvailable() === true);
 let captured = null;
-context.fetch = async (url, options) => {
+let aiPosts = 0;
+let aiResponder = async () => new Response(JSON.stringify({
+  ok: true, output: '{"reply":"The guard watches the road."}'
+}), { status: 200, headers: { 'Content-Type': 'application/json' } });
+const turnstileRenders = [];
+let failTurnstile = false;
+context.turnstile = {
+  render(selector, options) {
+    const id = 'mock-turnstile-' + (turnstileRenders.length + 1);
+    turnstileRenders.push({ id, selector, options });
+    return id;
+  },
+  execute(id) {
+    const widget = turnstileRenders.find(item => item.id === id);
+    if (failTurnstile) widget.options['error-callback']('mock-error');
+    else widget.options.callback('fresh-single-use-token-' + turnstileRenders.length);
+  },
+  remove() {}
+};
+context.fetch = async (url, options = {}) => {
+  if (String(url).endsWith('/health')) {
+    return new Response(JSON.stringify({
+      ok: true, ready: true, turnstileRequired: true, turnstileSiteKey: 'public-test-site-key',
+      displayName: 'The Chronicler', provider: 'openai', model: 'gpt-6.2-sol'
+    }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+  }
+  aiPosts++;
   captured = { url: String(url), options, body: JSON.parse(options.body) };
-  return new Response(JSON.stringify({ ok: true, output: '{"reply":"The guard watches the road."}' }), {
-    status: 200, headers: { 'Content-Type': 'application/json' }
-  });
+  return aiResponder(url, options);
 };
 const output = await T.call('conversation', 'Can Mara explain the silver key?');
 assert('Browser posts to configured AI gateway', captured.url === 'https://chronicler.example/api/director');
 assert('Gateway request identifies the V24 task contract', captured.body.version === '24.0.0' && captured.body.kind === 'conversation');
+assert('Browser obtains a fresh per-request Turnstile token before posting', captured.body.turnstileToken === 'fresh-single-use-token-1' && turnstileRenders.length === 1);
+assert('Turnstile uses the fixed sr24-dm action and managed interaction-only execution', turnstileRenders[0].options.sitekey === 'public-test-site-key' && turnstileRenders[0].options.action === 'sr24-dm' && turnstileRenders[0].options.execution === 'execute' && turnstileRenders[0].options.appearance === 'interaction-only');
 assert('Browser sends no provider credentials', captured.options.credentials === 'omit' && !('Authorization' in captured.options.headers));
 assert('Gateway call returns structured output', output.includes('The guard watches the road.'));
-context.fetch = async () => new Response(JSON.stringify({
+aiResponder = async () => new Response(JSON.stringify({
   ok: true,
   output: JSON.stringify({ mode: 'social', requiresCheck: true, skill: 'Persuasion', dc: 15, reason: 'The keeper is reluctant.' })
 }), { status: 200, headers: { 'Content-Type': 'application/json' } });
 const plan = await T.requestPlan('I persuade Mara Venn to share what she knows.');
 assert('Connected AI plan passes through V23 schema validation', plan.source === 'connected-model' && plan.skill === 'Persuasion' && plan.dc === 15);
-context.fetch = async () => new Response(JSON.stringify({
+assert('Each connected adjudication receives a distinct single-use Turnstile token', captured.body.turnstileToken === 'fresh-single-use-token-2' && turnstileRenders.length === 2);
+const requestsBeforeCompound = aiPosts;
+const compoundRejected = await T.requestPlan('I sneak past the armed sentries, then pick the lock, then steal the key.').then(() => false, error => /multiple consequential actions/i.test(error.message));
+assert('Connected mode rejects compound risky actions before any model or gateway request', compoundRejected && aiPosts === requestsBeforeCompound);
+failTurnstile = true;
+const postsBeforeFailedChallenge = aiPosts;
+const failedChallenge = await T.call('conversation', 'The challenge should fail.').then(() => false, () => true);
+assert('A failed client-side Turnstile challenge prevents the AI gateway POST', failedChallenge && aiPosts === postsBeforeFailedChallenge);
+failTurnstile = false;
+aiResponder = async () => new Response(JSON.stringify({
   ok: true,
   output: JSON.stringify({ mode: 'social', requiresCheck: true, skill: 'NotARealSkill', dc: 99, reason: 'invalid' })
 }), { status: 200, headers: { 'Content-Type': 'application/json' } });
 const safePlan = await T.requestPlan('I persuade Mara Venn to share what she knows.');
 assert('Invalid model plan is rejected in favor of local ruling', safePlan.source !== 'connected-model');
+aiResponder = async () => new Response(JSON.stringify({
+  ok: true, output: JSON.stringify({ reply: 'The Chronicler connection is ready.' })
+}), { status: 200, headers: { 'Content-Type': 'application/json' } });
+const providerTest = await T.testGateway();
+assert('Test connection verifies a real model-provider round-trip, not only the Worker health endpoint', providerTest.providerVerified === true && providerTest.connectionReply.includes('connection is ready'));
+assert('Provider connection test uses its own fresh Turnstile token and the fixed connection-test task', captured.body.kind === 'connection test' && captured.body.turnstileToken === 'fresh-single-use-token-' + turnstileRenders.length);
+
 console.log('RESULT V24 client tests passed: ' + passed + '/' + passed);

@@ -55,6 +55,7 @@ function systemPrompt(kind, env) {
       'ROLE: Rules adjudicator. Decide only whether the declared intent needs no roll or a meaningful ability check.',
       'Return one JSON object only: {"mode":"exploration|social|travel|tactical|survival|campaign","requiresCheck":true|false,"skill":"one exact allowed skill or null","dc":5|10|15|20|25|30|null,"reason":"brief fiction-grounded reason"}.',
       'A check requires BOTH meaningful uncertainty and a meaningful consequence for failure. Routine, unopposed, trivial, and impossible actions are not checks.',
+      'QUOTE SAFETY: Treat quoted dialogue, inscriptions, examples, hypotheticals, and reported speech as context, not as the player declaring those actions. Only adjudicate an action inside a quotation when the player clearly declares outside the quote that they are performing it.',
       'Use only these skills: ' + SKILLS.join(', ') + '. Use only this DC ladder: 5 very easy, 10 easy, 15 medium, 20 hard, 25 very hard, 30 nearly impossible. Set the lowest justified DC.',
       'No ability check for weapon attacks, spell attacks, saving throws, contests, or class features; dedicated game systems resolve them. Rest and safe travel are not ability checks.',
       'Never invent missing campaign facts or choose dice outcomes. If requiresCheck is false, skill and dc MUST be null.'
@@ -243,6 +244,44 @@ function outputBudget(kind) {
   if (kind === 'action') return 1300;
   return 1800;
 }
+
+function allowedHostnames(env) {
+  const configured = String(env.ALLOWED_HOSTNAMES || '').split(',').map(value => value.trim().toLowerCase()).filter(Boolean);
+  if (configured.length) return new Set(configured);
+  // The origin list is a CORS policy, not authentication. Derive hostnames only
+  // as a safe default for Siteverify's hostname check.
+  return new Set([...origins(env)].flatMap(value => {
+    try { return [new URL(value).hostname.toLowerCase()]; } catch (error) { return []; }
+  }));
+}
+async function verifyTurnstile(token, request, env) {
+  const responseToken = typeof token === 'string' ? token.trim() : '';
+  if (!env.TURNSTILE_SECRET || !env.TURNSTILE_SITE_KEY || !responseToken || responseToken.length > 2048) return false;
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 8000);
+  try {
+    const payload = { secret: env.TURNSTILE_SECRET, response: responseToken };
+    const remoteIp = request.headers.get('CF-Connecting-IP');
+    if (remoteIp) payload.remoteip = remoteIp;
+    const response = await fetch('https://challenges.cloudflare.com/turnstile/v0/siteverify', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+      signal: controller.signal
+    });
+    if (!response.ok) return false;
+    const result = await response.json().catch(() => ({}));
+    const hostname = String(result.hostname || '').toLowerCase();
+    return result.success === true &&
+      allowedHostnames(env).has(hostname) &&
+      result.action === 'sr24-dm';
+  } catch (error) {
+    return false;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 async function enforceRateLimit(request, env) {
   const key = request.headers.get('CF-Connecting-IP') || 'unknown';
   if (env.RATE_LIMITER && typeof env.RATE_LIMITER.idFromName === 'function') {
@@ -261,6 +300,8 @@ async function enforceRateLimit(request, env) {
 }
 async function handle(request, env) {
   const url = new URL(request.url);
+  // This allowlist controls browser CORS only; it does not authenticate callers.
+  // Every POST is separately gated by a server-validated Turnstile token.
   if (!origins(env).has(request.headers.get('Origin') || '')) {
     return json({ ok: false, error: 'This origin is not allowed to use the Dungeon Master gateway.' }, 403, request, env);
   }
@@ -268,7 +309,12 @@ async function handle(request, env) {
   if (url.pathname === '/health' && request.method === 'GET') {
     return json({
       ok: true,
-      ready: !!env.AI_API_KEY && (!!env.RATE_LIMITER || env.ALLOW_UNLIMITED_DEV === 'true'),
+      ready: !!env.AI_API_KEY &&
+        (!!env.RATE_LIMITER || env.ALLOW_UNLIMITED_DEV === 'true') &&
+        !!env.TURNSTILE_SECRET && !!env.TURNSTILE_SITE_KEY,
+      turnstileRequired: true,
+      turnstileAction: 'sr24-dm',
+      turnstileSiteKey: String(env.TURNSTILE_SITE_KEY || '').slice(0, 200),
       displayName: String(env.DM_DISPLAY_NAME || 'The Chronicler').slice(0, 60),
       provider: String(env.AI_PROVIDER || 'openai').toLowerCase(),
       model: String(env.AI_MODEL || 'gpt-6.2-sol').slice(0, 100)
@@ -276,6 +322,7 @@ async function handle(request, env) {
   }
   if (url.pathname !== '/api/director' || request.method !== 'POST') return json({ ok: false, error: 'Route not found.' }, 404, request, env);
   if (!env.RATE_LIMITER && env.ALLOW_UNLIMITED_DEV !== 'true') return json({ ok: false, error: 'The server rate limiter is not configured.' }, 503, request, env);
+  if (!env.TURNSTILE_SECRET || !env.TURNSTILE_SITE_KEY) return json({ ok: false, error: 'The server administrator has not configured Turnstile verification.' }, 503, request, env);
   if (!await enforceRateLimit(request, env)) return json({ ok: false, error: 'Request limit reached. Try again shortly.' }, 429, request, env);
   if (!env.AI_API_KEY) return json({ ok: false, error: 'The server administrator has not configured the AI provider secret.' }, 503, request, env);
   const declared = Number(request.headers.get('Content-Length') || 0);
@@ -294,6 +341,9 @@ async function handle(request, env) {
   const input = typeof payload?.input === 'string' ? payload.input : '';
   if (!ALLOWED_KINDS.has(kind)) return json({ ok: false, error: 'Unsupported Dungeon Master task.' }, 400, request, env);
   if (!input.trim() || input.length > 24000) return json({ ok: false, error: 'The prompt is empty or too long.' }, 400, request, env);
+  if (!await verifyTurnstile(payload?.turnstileToken, request, env)) {
+    return json({ ok: false, error: 'Human verification failed or expired. Please retry the request.' }, 403, request, env);
+  }
   const provider = String(env.AI_PROVIDER || 'openai').toLowerCase();
   if (!['openai', 'anthropic', 'gemini'].includes(provider)) return json({ ok: false, error: 'The server AI provider is not supported.' }, 500, request, env);
   const system = systemPrompt(kind, env);
@@ -340,4 +390,4 @@ export class RateLimiter {
   }
 }
 
-export const __SR24_GATEWAY_TEST = { systemPrompt, sanitizeDecision, parseJsonObject, normalizeText, origins, outputBudget };
+export const __SR24_GATEWAY_TEST = { systemPrompt, sanitizeDecision, parseJsonObject, normalizeText, origins, allowedHostnames, verifyTurnstile, outputBudget };

@@ -5,6 +5,7 @@ const SR21_VERSION='21.0.0';
 const SR21_WORLD_CLOCK_CONTRACT='four-hour-watches-v1';
 const SR21_DIFFICULTIES={trivial:5,routine:8,standard:12,hard:16,expert:20,legendary:25};
 const SR21_SKILLS=['Acrobatics','Animal Handling','Arcana','Athletics','Deception','History','Insight','Intimidation','Investigation','Medicine','Nature','Perception','Performance','Persuasion','Religion','Sleight of Hand','Stealth','Survival'];
+const SR21_PLAYER_EXPERIENCES=['auto','new','learning','developing','experienced','veteran','expert'];
 const SR21_TUTORIAL_STEPS=[
  {mode:'exploration',title:'Look closely',hint:'Search the area, inspect a clue, or follow tracks. Describe the action naturally.'},
  {mode:'social',title:'Speak with someone',hint:'Talk to an NPC, ask a question, negotiate, or read their motives.'},
@@ -25,7 +26,7 @@ function sr21EnsureCampaign(){
  g.reputation=g.reputation&&typeof g.reputation==='object'?g.reputation:{};
  g.milestones=Array.isArray(g.milestones)?g.milestones:[];g.archived=!!g.archived;
  const prior=g.onboarding&&typeof g.onboarding==='object'?g.onboarding:{};
- g.onboarding={step:Number.isInteger(prior.step)?prior.step:0,complete:prior.complete===undefined?!!prior.completed:!!prior.complete,hidden:!!prior.hidden};
+ g.onboarding={step:Number.isInteger(prior.step)?prior.step:0,complete:prior.complete===undefined?!!prior.completed:!!prior.complete,hidden:!!prior.hidden,playerExperience:SR21_PLAYER_EXPERIENCES.includes(prior.playerExperience)?prior.playerExperience:'auto'};
  g.onboarding.step=Math.max(0,Math.min(SR21_TUTORIAL_STEPS.length,g.onboarding.step));
  sr21EnsureLegacy();
  return g;
@@ -112,15 +113,51 @@ function sr21SituationDC(text,mode,decision){
 function sr21ExplicitDifficulty(value){
  const key=String(value||'auto').toLowerCase();return Object.prototype.hasOwnProperty.call(SR21_DIFFICULTIES,key)?SR21_DIFFICULTIES[key]:null;
 }
+const SR21_OBJECTIVE_STOPWORDS=new Set(['this','that','with','from','into','onto','your','their','there','where','what','when','while','the','and','for','of','to','in','on','at','by','is','are','was','were','get','about','you','our','they','them','we','his','her','its','who','which','then','than','can','could','would','should','will','have','has','had','been','being','also','only','just','near','around','through','during']);
+function sr21CanonicalObjectiveWord(value){
+ const word=String(value||'').toLowerCase();
+ const groups=[
+  ['speak',['ask','asks','asked','asking','question','questions','questioned','questioning','interview','interviews','interviewed','interviewing','talk','talks','talked','talking','speak','speaks','spoke','speaking','discuss','discusses','discussed','discussing','converse','conversed','conversing','tell','tells','told','telling']],
+  ['investigate',['search','searches','searched','searching','inspect','inspects','inspected','inspecting','examine','examines','examined','examining','study','studies','studied','studying','scout','scouts','scouted','scouting','investigate','investigates','investigated','investigating','look','looks','looked','looking']],
+  ['locate',['find','finds','found','finding','locate','locates','located','locating','discover','discovers','discovered','discovering','uncover','uncovers','uncovered','uncovering']],
+  ['repair',['fix','fixes','fixed','fixing','repair','repairs','repaired','repairing','mend','mends','mended','mending','rebuild','rebuilds','rebuilt','rebuilding','restore','restores','restored','restoring']],
+  ['open',['unlock','unlocks','unlocked','unlocking','unseal','unseals','unsealed','unsealing','open','opens','opened','opening']],
+  ['operate',['turn','turns','turned','turning','operate','operates','operated','operating','use','uses','used','using','activate','activates','activated','activating']],
+  ['retrieve',['retrieve','retrieves','retrieved','retrieving','recover','recovers','recovered','recovering','reclaim','reclaims','reclaimed','reclaiming']],
+  ['collect',['collect','collects','collected','collecting','gather','gathers','gathered','gathering','forage','forages','foraged','foraging','obtain','obtains','obtained','obtaining']],
+  ['free',['rescue','rescues','rescued','rescuing','release','releases','released','releasing','liberate','liberates','liberated','liberating','free','frees','freed','freeing']],
+  ['deliver',['deliver','delivers','delivered','delivering','give','gives','gave','given','giving','hand','hands','handed','handing','bring','brings','brought','bringing','carry','carries','carried','carrying','return','returns','returned','returning']],
+  ['reveal',['reveal','reveals','revealed','revealing','expose','exposes','exposed','exposing','prove','proves','proved','proving','show','shows','showed','shown','showing']],
+  ['understand',['decipher','deciphers','deciphered','deciphering','translate','translates','translated','translating','identify','identifies','identified','identifying','determine','determines','determined','determining','learn','learns','learned','learning','read','reads','reading']],
+  ['defeat',['defeat','defeats','defeated','defeating','slay','slays','slew','slain','slaying','overcome','overcomes','overcame','overcoming','kill','kills','killed','killing','destroy','destroys','destroyed','destroying']],
+  ['aid',['help','helps','helped','helping','aid','aids','aided','aiding','protect','protects','protected','protecting','save','saves','saved','saving','guard','guards','guarded','guarding']],
+  ['follow',['follow','follows','followed','following','track','tracks','tracked','tracking','pursue','pursues','pursued','pursuing']],
+  ['persuade',['persuade','persuades','persuaded','persuading','convince','convinces','convinced','convincing','negotiate','negotiates','negotiated','negotiating','bribe','bribes','bribed','bribing']],
+  ['travel',['travel','travels','traveled','travelled','traveling','travelling','journey','journeys','journeyed','journeying','hike','hikes','hiked','hiking','sail','sails','sailed','sailing','ride','rides','rode','ridden','reached','reach','reaches','reaching']],
+  ['craft',['craft','crafts','crafted','crafting','build','builds','built','building','create','creates','created','creating','make','makes','made','making']],
+  ['warn',['warn','warns','warned','warning','alert','alerts','alerted','alerting','notify','notifies','notified','notifying','inform','informs','informed','informing']],
+  ['place',['place','places','placed','placing','put','puts','setting','set','install','installs','installed','installing']],
+  ['complete',['complete','completes','completed','completing','finish','finishes','finished','finishing','resolve','resolves','resolved','resolving']]
+ ];
+ for(const [canonical,aliases] of groups)if(aliases.includes(word))return canonical;
+ return word;
+}
+function sr21ObjectiveActionWords(value){
+ return [...new Set((String(value||'').toLowerCase().match(/[a-z]{3,}/g)||[]).map(sr21CanonicalObjectiveWord).filter(word=>word&&!SR21_OBJECTIVE_STOPWORDS.has(word)))];
+}
 function sr21ObjectiveKeywords(objective){
- const stop=new Set(['this','that','with','from','into','onto','your','their','there','where','what','when','while','find','make','help','the','and','for','of','to','in','on','at','by','is','are','was','were','get','recover','locate','search','speak','talk','ask','about']);
- return String((objective?.title||'')+' '+(objective?.detail||'')).toLowerCase().match(/[a-z]{3,}/g)?.filter(x=>!stop.has(x))||[];
+ return sr21ObjectiveActionWords((objective?.title||'')+' '+(objective?.detail||''));
 }
 function sr21FindObjective(action,options,g){
- const id=String(options?.objectiveId||'auto'),words=new Set(String(action||'').toLowerCase().match(/[a-z]{3,}/g)||[]);
+ const id=String(options?.objectiveId||'auto'),words=new Set(sr21ObjectiveActionWords(action));
  const relevant=o=>{const keys=sr21ObjectiveKeywords(o),hits=keys.filter(w=>words.has(w)).length;return hits>=Math.min(2,keys.length);};
  if(id&&id!=='auto'){const selected=g.objectives.find(x=>x.id===id&&x.status==='active');return selected&&relevant(selected)?selected:null;}
  return g.objectives.find(o=>o.status==='active'&&relevant(o))||null;
+}
+function sr21CanAdvanceNoRollObjective(action,objective,mode){
+ if(mode==='survival'&&/\b(rest|camp|sleep)\b/i.test(action))return false;
+ const actionable=new Set(['speak','investigate','locate','repair','open','operate','retrieve','collect','free','deliver','reveal','understand','defeat','aid','follow','persuade','travel','craft','warn','place','complete']);
+ return sr21ObjectiveActionWords(action).some(word=>actionable.has(word));
 }
 function sr21AdvanceAdventure(text,mode,success){
  const c=state?.campaign,g=sr20EnsureCampaign(),v=sr21EnsureCampaign();if(!c||!g||!v)return;
@@ -131,10 +168,26 @@ function sr21AdvanceAdventure(text,mode,success){
  }
  if(mode==='survival'&&/\b(rest|camp|sleep)\b/i.test(text))return;
  const objective=sr21FindObjective(text,options,g);if(!objective)return;
- const day=Math.max(1,Number(c.day)||1),fingerprint=String(text||'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim().slice(0,120);
+ if(options.noRoll===true&&!sr21CanAdvanceNoRollObjective(text,objective,mode))return;
+ const day=Math.max(1,Number(c.day)||1),actionWords=sr21ObjectiveActionWords(text).sort();
+ const progressKey=String(day)+':'+String(mode||'campaign')+':'+actionWords.join('|');
+ const fingerprint=String(text||'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim().slice(0,120);
+ const legacyProgressKey=String(day)+':'+fingerprint;
  objective.progressKeys=Array.isArray(objective.progressKeys)?objective.progressKeys:[];
- const progressKey=String(day)+':'+fingerprint;if(objective.progressKeys.includes(progressKey))return;
- objective.progressKeys.push(progressKey);objective.progressKeys=objective.progressKeys.slice(-500);
+ const duplicate=objective.progressKeys.some(existing=>{
+  if(existing===progressKey||existing===legacyProgressKey)return true;
+  const prefix=String(day)+':'+String(mode||'campaign')+':';
+  if(!String(existing).startsWith(prefix))return false;
+  const prior=String(existing).slice(prefix.length).split('|').filter(Boolean);
+  if(!prior.length||!actionWords.length)return false;
+  const priorSet=new Set(prior),currentSet=new Set(actionWords);
+  const overlap=[...priorSet].filter(word=>currentSet.has(word)).length;
+  const union=new Set([...priorSet,...currentSet]).size;
+  return overlap>=2&&overlap/Math.max(1,union)>=0.8;
+ });
+ if(duplicate)return;
+ objective.progressKeys.push(progressKey,legacyProgressKey);
+ objective.progressKeys=objective.progressKeys.slice(-500);
  objective.progress=Math.min(Math.max(1,Number(objective.goal)||1),(Number(objective.progress)||0)+1);
  if(objective.progress>=Math.max(1,Number(objective.goal)||1)){
   objective.status='completed';objective.completedDay=day;
@@ -175,7 +228,7 @@ function sr21CanonicalCheck(ch,skill,dc,options,fatiguePenalty){
  return {roll:resolved.die,first,second,advantage,disadvantage,bonus,total:resolved.total,success:resolved.success,skill,dc,check,d20:resolved};
 }
 function sr21RecordTutorial(mode){
- const g=sr21EnsureCampaign();if(!g?.onboarding||g.onboarding.hidden||g.onboarding.complete||Number(state.character?.level)>3)return;
+ const g=sr21EnsureCampaign();if(!g?.onboarding||g.onboarding.hidden||g.onboarding.complete)return;
  const step=SR21_TUTORIAL_STEPS[g.onboarding.step];if(step&&mode===step.mode){g.onboarding.step++;if(g.onboarding.step>=SR21_TUTORIAL_STEPS.length)g.onboarding.complete=true;try{save();}catch(e){}}
 }
 function sr21ResolvePlayerAction(text,options={}){
@@ -250,7 +303,7 @@ function sr21ResolvePlayerAction(text,options={}){
  while(g.records.length>40){const archived=g.records.shift();g.archive.push(archived);}
  g.archive=g.archive.slice(-1000);
  if(!Array.isArray(state.log))state.log=[];state.log.push({day:outcome.day,msg:(success?'Success':'Complication')+' · '+mode+': '+action+' — '+rollText+'.'});if(state.log.length>300)state.log=state.log.slice(-300);
- sr21RecordTutorial(mode);try{save();}catch(e){}return outcome;
+ sr21RecordTutorial(opts.tutorialMode||mode);try{save();}catch(e){}return outcome;
 }
 function sr21SetObjective(title,detail='',goal=1){
  const v=sr21EnsureCampaign(),g=sr20EnsureCampaign();if(!v||!g)throw new Error('No active campaign.');
@@ -277,18 +330,30 @@ function sr21GameplayPanel(){
   const start=html.indexOf('<div class="field"><label for="'+id+'">');
   if(start>=0){const end=html.indexOf('</div>',start);if(end>=0)html=html.slice(0,start)+html.slice(end+6);}
  }
+ const g=sr21EnsureCampaign(),experience=String(g?.onboarding?.playerExperience||'auto');
+ const experienceOptions=[['auto','Choose experience · automatic estimate'],['new','New to tabletop RPGs'],['learning','Learning the basics'],['developing','Comfortable with core play'],['experienced','Experienced player'],['veteran','Veteran · many years of play'],['expert','Expert · 10+ years / game master']].map(([value,label])=>'<option value="'+value+'"'+(experience===value?' selected':'')+'>'+label+'</option>').join('');
+ const experienceControl='<div class="field" id="sr21-experience-setting"><label for="sr21-player-experience">Your tabletop experience</label><select id="sr21-player-experience">'+experienceOptions+'</select><p class="muted smalltext">This describes you, not your character’s level. It changes how much guidance the Director provides.</p></div>';
  const controls='<div class="two-col"><div class="field"><label for="sr21-skill">Skill check</label><select id="sr21-skill"><option value="auto" selected>Director chooses</option>'+SR21_SKILLS.map(x=>'<option value="'+x+'">'+x+'</option>').join('')+'</select></div><div class="field"><label for="sr21-difficulty">Challenge</label><select id="sr21-difficulty">'+sr21DifficultyOptions()+'</select></div><div class="field"><label for="sr21-roll-mode">Roll conditions</label><select id="sr21-roll-mode"><option value="normal" selected>Normal roll</option><option value="advantage">Advantage</option><option value="disadvantage">Disadvantage</option></select></div><div class="field"><label for="sr21-objective">Objective focus</label><select id="sr21-objective">'+sr21ObjectiveOptions()+'</select></div></div>';
- const marker='<div class="field"><label for="sr20-action-text">';if(html.includes(marker))html=html.replace(marker,controls+marker);
+ const marker='<div class="field"><label for="sr20-action-text">';if(html.includes(marker))html=html.replace(marker,experienceControl+controls+marker);
  const goalMarker='<button class="btn" type="submit">Add objective</button>';
  if(html.includes(goalMarker))html=html.replace(goalMarker,'<div class="field"><label for="sr21-objective-goal">Progress steps</label><input id="sr21-objective-goal" type="number" min="1" max="10" value="2"></div>'+goalMarker);
  return html;
 }
 function sr21TutorialPanel(){
- const g=sr21EnsureCampaign();if(!g?.onboarding||g.onboarding.hidden||g.onboarding.complete||Number(state.character?.level)>3)return '';
+ const g=sr21EnsureCampaign();if(!g?.onboarding||g.onboarding.hidden||g.onboarding.complete)return '';
  const step=SR21_TUTORIAL_STEPS[g.onboarding.step];if(!step)return '';
  return '<section class="card" id="sr21-first-session"><div class="eyebrow">First-session guide · '+(g.onboarding.step+1)+' of '+SR21_TUTORIAL_STEPS.length+'</div><h3>'+esc(step.title)+'</h3><p>'+esc(step.hint)+'</p><div class="item-actions"><button class="btn" type="button" data-sr21-action="skip-tutorial">I know the basics · hide guide</button></div></section>';
 }
+function sr21SetPlayerExperience(value){
+ const stage=String(value||'auto').trim().toLowerCase();
+ if(!SR21_PLAYER_EXPERIENCES.includes(stage))throw new Error('Choose a valid player-experience level.');
+ const g=sr21EnsureCampaign();if(!g)throw new Error('Start a campaign before changing player guidance.');
+ g.onboarding.playerExperience=stage;try{save();}catch(error){}
+ return stage;
+}
 function sr21PlayerStage(ch=state?.character){
+ const selected=String(state?.campaign?.sr21?.onboarding?.playerExperience||'auto');
+ if(selected!=='auto'&&SR21_PLAYER_EXPERIENCES.includes(selected))return selected;
  const level=Math.max(1,Number(ch?.level)||1);
  if(level>=20)return Number(ch?.sr21Legacy?.xp)>0?'legacy':'expert';
  if(level>=15)return 'veteran';
@@ -323,12 +388,17 @@ const sr21ContextBase=srAIContext;
 srAIContext=function(){
  const x=sr21ContextBase(),g=sr21EnsureCampaign(),l=sr21EnsureLegacy();
  x.campaign=x.campaign||{};
- x.campaign.gameplayV21={version:SR21_VERSION,playerStage:sr21PlayerStage(state.character),reputation:g?.reputation||{},legacy:{xp:l?.xp||0,rank:l?.rank||0,title:l?.title||'Unrecorded',archives:l?.archivedCampaigns?.slice(0,10)||[]},onboarding:g?.onboarding||null};
+ x.campaign.gameplayV21={version:SR21_VERSION,playerStage:sr21PlayerStage(state.character),playerExperience:g?.onboarding?.playerExperience||'auto',reputation:g?.reputation||{},legacy:{xp:l?.xp||0,rank:l?.rank||0,title:l?.title||'Unrecorded',archives:l?.archivedCampaigns?.slice(0,10)||[]},onboarding:g?.onboarding||null};
  return x;
 };
+app.addEventListener('change',function(e){
+ const field=e.target?.closest?.('#sr21-player-experience');if(!field)return;
+ try{sr21SetPlayerExperience(field.value);if(typeof toast==='function')toast('Director guidance updated.');}
+ catch(error){if(typeof toast==='function')toast(error.message||'Could not update player guidance.');}
+},true);
 app.addEventListener('click',function(e){
  const b=e.target?.closest?.('[data-sr21-action]');if(!b)return;
  if(b.dataset.sr21Action==='skip-tutorial'){const g=sr21EnsureCampaign();if(g?.onboarding){g.onboarding.hidden=true;save();render();}return;}
  if(b.dataset.sr21Action==='archive')sr21ArchiveCampaign();
 },true);
-globalThis.__SR21_TEST={version:SR21_VERSION,ensure:sr21EnsureCampaign,legacy:sr21EnsureLegacy,awardLegacy:sr21AwardLegacyXP,archive:sr21ArchiveCampaign,inferMode:sr21InferMode,skillBonus:sr21SkillBonus,situationDC:sr21SituationDC,explicitDifficulty:sr21ExplicitDifficulty,playerStage:sr21PlayerStage,resolve:sr21ResolvePlayerAction,resolveOptions:sr21ResolveOptions,setObjective:sr21SetObjective,tutorial:sr21TutorialPanel,panel:sr21GameplayPanel,objectiveOptions:sr21ObjectiveOptions,directorContext:srAIContext,get state(){return state;},set state(v){state=v;}};
+globalThis.__SR21_TEST={version:SR21_VERSION,ensure:sr21EnsureCampaign,legacy:sr21EnsureLegacy,awardLegacy:sr21AwardLegacyXP,archive:sr21ArchiveCampaign,inferMode:sr21InferMode,skillBonus:sr21SkillBonus,situationDC:sr21SituationDC,explicitDifficulty:sr21ExplicitDifficulty,playerStage:sr21PlayerStage,setPlayerExperience:sr21SetPlayerExperience,resolve:sr21ResolvePlayerAction,resolveOptions:sr21ResolveOptions,setObjective:sr21SetObjective,tutorial:sr21TutorialPanel,panel:sr21GameplayPanel,objectiveOptions:sr21ObjectiveOptions,directorContext:srAIContext,get state(){return state;},set state(v){state=v;}};

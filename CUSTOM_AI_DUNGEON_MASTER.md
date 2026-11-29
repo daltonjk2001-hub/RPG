@@ -88,3 +88,17 @@ Automated contract tests cannot prove that a campaign feels good. Human playtest
 ## Current limitation
 
 This repository includes the client, Worker, provider adapters, and deployment instructions. It cannot create a Cloudflare account, add your private provider key, or deploy the Worker on your behalf. Until the Worker is deployed and the key is configured as a secret, Solo Realms continues using its offline Director.
+
+## Turnstile verification (required for connected requests)
+
+The gateway now requires Cloudflare Turnstile verification in addition to CORS and its per-IP Durable Object rate limit. CORS is only a browser cross-origin policy; it is not caller authentication. Turnstile is an anti-automation gate, not a user-account identity system.
+
+1. In Cloudflare, create a **Managed** Turnstile widget for the exact GitHub Pages hostname `daltonjk2001-hub.github.io`. Add any custom Pages hostname you actually use. The widget action is `sr24-dm`.
+2. Copy the public site key into `TURNSTILE_SITE_KEY` in `worker/wrangler.toml`. Set `ALLOWED_HOSTNAMES` to the comma-separated hostnames registered on the widget. Keep `ALLOWED_ORIGINS` as the exact browser origins, including scheme.
+3. From `worker/`, store the private secret as a Worker secret: `wrangler secret put TURNSTILE_SECRET`. Never add the secret to `wrangler.toml`, the game client, GitHub Pages, or a commit.
+4. Deploy the Worker. Its `/health` response reports `ready: true` only when the provider key, rate limiter, public Turnstile site key, and private Turnstile secret are all configured.
+5. The client loads Turnstile explicitly for this single-page application and requests a fresh token for every connected AI POST. The Worker validates that token through Cloudflare Siteverify and checks both the exact hostname and `sr24-dm` action before it calls the model provider.
+
+Turnstile tokens are valid for five minutes and intended for a single Siteverify validation. Cloudflare documents duplicate-detection as eventually consistent: most repeats received five or more seconds after the first successful redemption are rejected, but very closely spaced or concurrent validations can pass before redemption state propagates. This is an anti-automation control, not user authentication. A missing, invalid, expired, detected-duplicate, or wrong-host/action token is rejected; the client obtains a fresh challenge token for each new request. A Siteverify outage fails closed. The Worker never returns or logs the private Turnstile secret, and the browser never receives the provider API key.
+
+- The settings-page **Test connection** action now performs a real connection-test request through the provider after checking Worker health. It confirms the provider can answer and that Turnstile verification and the configured model are actually usable; a healthy Worker with a misconfigured provider key no longer appears fully verified.

@@ -21,6 +21,15 @@ try{
  assert('V21 adds state without replacing V18/V20 campaign data',T.state.campaign.sr20.version==='20.0.0'&&T.state.campaign.sr21.version==='21.0.0'&&T.state.campaign.mainQuest.title==='Find the hidden cistern');
  for(const [level,stage] of [[1,'new'],[3,'learning'],[5,'developing'],[10,'experienced'],[15,'veteran'],[20,'expert']]){T.state.character.level=level;assert('Player-stage mapping · level '+level,T.playerStage()===stage);assert('Director stage context · level '+level,T.directorContext().campaign.gameplayV21.playerStage===stage);}
  T.state.character.level=20;T.state.character.sr21Legacy={xp:1000};assert('Level-20 legacy stage is distinct from normal expert stage',T.playerStage()==='legacy');
+ reset(1);T.setPlayerExperience('veteran');
+ assert('A level-1 character can belong to a veteran player',T.playerStage()==='veteran'&&T.directorContext().campaign.gameplayV21.playerStage==='veteran'&&T.directorContext().campaign.gameplayV21.playerExperience==='veteran');
+ assert('Adventure controls expose an editable tabletop-experience preference',T.panel().includes('sr21-player-experience')&&T.panel().includes('Your tabletop experience'));
+ assert('Player experience is visible in the normal action flow rather than hidden among rule overrides',T.panel().indexOf('sr21-player-experience')>=0&&T.panel().indexOf('sr21-player-experience')<T.panel().indexOf('sr21-skill'));
+ reset(20);T.setPlayerExperience('new');
+ assert('A level-20 character can belong to a brand-new player',T.playerStage()==='new'&&T.directorContext().campaign.gameplayV21.playerStage==='new');
+ const preferenceSnapshot=T18.snapshot('Player experience preference'),preferenceRestore=T18.validateSave(JSON.parse(JSON.stringify(preferenceSnapshot)));
+ assert('Player experience preference survives Save Center validation',preferenceRestore.ok===true&&preferenceRestore.state.campaign.sr21.onboarding.playerExperience==='new');
+ assert('Invalid player-experience choices are rejected',(()=>{try{T.setPlayerExperience('fake-stage');return false;}catch(e){return true;}})());
  assert('Talk about a guard routes to social',T.inferMode('I talk to the guard about the missing cart')==='social');
  assert('Sneaking past a guard routes to exploration',T.inferMode('I sneak past the guard without being seen')==='exploration');
  assert('An attack routes to tactical',T.inferMode('I attack the guard and take cover')==='tactical');
@@ -82,6 +91,19 @@ try{
  assert('V21 state survives the existing Save Center JSON snapshot and validation',!!valid.ok&&valid.state.campaign.sr21.version==='21.0.0'&&!!valid.state.character.sr21Legacy,JSON.stringify({reason:valid.reason,classId:round.state.character?.classId,ancestry:round.state.character?.ancestry,stats:round.state.character?.stats,inventory:Array.isArray(round.state.character?.inventory),proficiencies:Array.isArray(round.state.character?.proficiencies),log:Array.isArray(round.state.log)}));
  reset(1);T.state.campaign.sr21.onboarding={step:0,complete:false,hidden:false};
  assert('New-player first-session guide is optional and visible',T.tutorial().includes('First-session guide'));
+ reset(12);T.state.campaign.sr21.onboarding={step:0,complete:false,hidden:false};
+ assert('A first-time player using a high-level character still sees onboarding',T.tutorial().includes('First-session guide'));
+ T.state.campaign.sr21.onboarding.hidden=true;
+ assert('A high-level newcomer can dismiss onboarding',T.tutorial()==='');
+ reset(12);T.state.campaign.sr21.onboarding={step:0,complete:false,hidden:false};
+ const highLevelTutorialActions=[['I search the old tower for a clue','exploration'],['I talk to the guard about the bridge','social'],['We travel onward for one watch','travel'],['We make camp and rest for the night','survival']];
+ for(let i=0;i<highLevelTutorialActions.length;i++){
+  const [text,mode]=highLevelTutorialActions[i];
+  T.resolve(text,{mode,roll:18,dc:5,target:mode==='social'?'Town Guard':undefined});
+  assert('High-level newcomer tutorial stage '+(i+1)+' advances after '+mode,T.state.campaign.sr21.onboarding.step===i+1);
+ }
+ assert('High-level newcomer can complete the full first-session guide',T.state.campaign.sr21.onboarding.complete===true);
+ reset(1);T.state.campaign.sr21.onboarding={step:0,complete:false,hidden:false};
  const tutorialActions=[['I search the old tower for a clue','exploration'],['I talk to the guard about the bridge','social'],['We travel onward for one watch','travel'],['We make camp and rest for the night','survival']];
  for(let i=0;i<tutorialActions.length;i++){
   const [text,mode]=tutorialActions[i];
