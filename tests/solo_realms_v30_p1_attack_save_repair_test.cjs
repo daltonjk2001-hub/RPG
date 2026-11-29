@@ -133,7 +133,7 @@ try{
  const soloWarCasterState=T18.state;
  withUniforms([0.1,0.9],()=>D.damagePlayer(10));
  assert('AS-03 War Caster Advantage is used for a solo concentration save',
-  !!soloWarCaster.concentration&&concentrationLogs(soloWarCasterState).length===1,
+  !!soloWarCaster.concentration&&concentrationLogs(soloWarCasterState).length===1&&/19 vs DC 10/.test(concentrationLogs(soloWarCasterState)[0]?.msg||''),
   JSON.stringify({concentration:soloWarCaster.concentration,checks:concentrationLogs(soloWarCasterState)}));
  const mpWarCaster=actor({id:'mp-war-caster',classId:'Rogue',classLevels:{Rogue:5},level:5,
   feats:['WarCaster'],concentration:{spell:'Ward',rounds:10}});
@@ -141,7 +141,7 @@ try{
  const mpWarCasterState=T18.state;
  withUniforms([0.1,0.9],()=>D.multiplayerDamageHero(mpPlayer,10,'physical',null));
  assert('AS-03 War Caster Advantage is used for a multiplayer concentration save',
-  !!mpWarCaster.concentration&&concentrationLogs(mpWarCasterState).length===1,
+  !!mpWarCaster.concentration&&concentrationLogs(mpWarCasterState).length===1&&/19 vs DC 10/.test(concentrationLogs(mpWarCasterState)[0]?.msg||''),
   JSON.stringify({concentration:mpWarCaster.concentration,checks:concentrationLogs(mpWarCasterState)}));
 
  const resistantConcentration=actor({id:'resistant-concentration',resistances:['fire'],concentration:{spell:'Ward',rounds:10}});
@@ -153,8 +153,16 @@ try{
   });
   assert('AS-03 separate damage events each cause one check and damage resistance is included before the DC is capped at 30',
    concentrationLogs(resistantState).length===2&&!!resistantConcentration.concentration&&
-    concentrationLogs(resistantState).every(x=>/vs DC 30/.test(x.msg||'')),
+    concentrationLogs(resistantState).every(x=>/vs DC 25/.test(x.msg||'')),
    JSON.stringify({checks:concentrationLogs(resistantState),concentration:resistantConcentration.concentration}));
+
+  const cappedConcentration=actor({id:'capped-concentration',concentration:{spell:'Ward',rounds:10}});
+  stateFor(cappedConcentration);
+  const cappedState=T18.state;
+  withUniforms([0.999999],()=>D.damagePlayer(100,'fire'));
+  assert('AS-03 concentration DC is capped at 30 after damage reductions and before Temporary HP',
+   concentrationLogs(cappedState).length===1&&/vs DC 30/.test(concentrationLogs(cappedState)[0]?.msg||''),
+   JSON.stringify({checks:concentrationLogs(cappedState),concentration:cappedConcentration.concentration}));
 
   // AS-04: Indomitable arms a use and spends it only after a failed-save reroll.
  const indomitableHero=actor({id:'indomitable-fighter',classId:'Fighter',classLevels:{Fighter:9},level:9,
