@@ -460,3 +460,7 @@ Still incomplete: Reincarnate's complete species-specific trait automation and p
 - If either traveler's intended arrival space is occupied by a creature or completely filled by objects, the spell is still cast and consumes its normal Action and spell slot, but neither traveler moves. The caster and any selected companion each take a separate 4d6 Force damage roll.
 - Player damage flows through the normal hero damage pipeline after applying Force resistance/immunity/vulnerability; companion damage uses the normal typed creature-damage pipeline. The creature or object occupying the arrival square is not damaged.
 - Regression coverage verifies the warning label, blocked companion arrival damage to both travelers, caster-only collision damage, no movement on failure, unchanged blocker HP, and exactly one slot/Action committed.
+
+## V29.77 — Petrified monster-damage parity
+
+Petrified resistance to all damage now applies through the live monster-damage adapter in both solo and multiplayer combat. The adapter temporarily adds the `all` resistance only while resolving the hit, then restores the character's original resistance metadata exactly (including string-form legacy values). Regression coverage exercises actual monster damage in both modes, not only the pure damage-multiplier helper.
