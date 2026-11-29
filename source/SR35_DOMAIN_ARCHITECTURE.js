@@ -22,7 +22,7 @@ const SR35_AUDITED_MUTATORS=Object.freeze([
  'sr12ClassPower','sr12ConsumeSlot','sr12BeginHeroTurn','sr12EndRound','sr12StartPartyCombat',
  'sr12WinCombat','sr10ResetHeroTurn','sr10Advance','sr10EnemyTurn','sr11HeroAttack',
  'sr131OpportunityAttack','sr131Maneuver','sr131EscapeGrapple','sr131EnemyStep','sr134RefreshResources',
- 'sr134WizardRecovery','sr137CunningAction','sr14RunFeature','sr14SubclassActions','sr14PreparedLimit',
+ 'sr134WizardRecovery','sr137CunningAction','sr14RunFeature','sr14PreparedLimit',
  'sr14CastSpell','sr14CastSpellComplete','sr14ConsumeMaterial','sr14CompleteChapter','sr14ResolveQuest',
  'sr14StartChapterBoss','sr14TargetListComplete','sr15RefreshOne','sr15UseSecondWind','sr5CastSpell',
  'sr5TacticalAction','sr7CastSpell','sr7UsePower','sr4RunAsPlayer','sr12HostApply',
@@ -730,8 +730,7 @@ function sr35Wrap(name,operation,validator,details,actorResolver){
    sr134WizardRecovery:()=>typeof sr134WizardRecovery==='function'?sr134WizardRecovery:null,
    sr137CunningAction:()=>typeof sr137CunningAction==='function'?sr137CunningAction:null,
    sr14RunFeature:()=>typeof sr14RunFeature==='function'?sr14RunFeature:null,
-   sr14SubclassActions:()=>typeof sr14SubclassActions==='function'?sr14SubclassActions:null,
-   sr14PreparedLimit:()=>typeof sr14PreparedLimit==='function'?sr14PreparedLimit:null,
+      sr14PreparedLimit:()=>typeof sr14PreparedLimit==='function'?sr14PreparedLimit:null,
    sr14CastSpell:()=>typeof sr14CastSpell==='function'?sr14CastSpell:null,
    sr14CastSpellComplete:()=>typeof sr14CastSpellComplete==='function'?sr14CastSpellComplete:null,
    sr14CompleteChapter:()=>typeof sr14CompleteChapter==='function'?sr14CompleteChapter:null,
@@ -784,7 +783,7 @@ function sr35Wrap(name,operation,validator,details,actorResolver){
    case'sr11HeroAttack':sr11HeroAttack=wrapped;break;case'sr131OpportunityAttack':sr131OpportunityAttack=wrapped;break;case'sr131Maneuver':sr131Maneuver=wrapped;break;
    case'sr131EscapeGrapple':sr131EscapeGrapple=wrapped;break;case'sr131EnemyStep':sr131EnemyStep=wrapped;break;case'sr134RefreshResources':sr134RefreshResources=wrapped;break;
    case'sr134WizardRecovery':sr134WizardRecovery=wrapped;break;case'sr137CunningAction':sr137CunningAction=wrapped;break;case'sr14RunFeature':sr14RunFeature=wrapped;break;
-   case'sr14SubclassActions':sr14SubclassActions=wrapped;break;case'sr14PreparedLimit':sr14PreparedLimit=wrapped;break;case'sr14CastSpell':sr14CastSpell=wrapped;break;
+   case'sr14PreparedLimit':sr14PreparedLimit=wrapped;break;case'sr14CastSpell':sr14CastSpell=wrapped;break;
    case'sr14CastSpellComplete':sr14CastSpellComplete=wrapped;break;case'sr14CompleteChapter':sr14CompleteChapter=wrapped;break;case'sr14ResolveQuest':sr14ResolveQuest=wrapped;break;
    case'sr14StartChapterBoss':sr14StartChapterBoss=wrapped;break;case'sr14TargetListComplete':sr14TargetListComplete=wrapped;break;case'sr15RefreshOne':sr15RefreshOne=wrapped;break;
    case'sr15UseSecondWind':sr15UseSecondWind=wrapped;break;case'sr5CastSpell':sr5CastSpell=wrapped;break;case'sr5TacticalAction':sr5TacticalAction=wrapped;break;
