@@ -37,6 +37,8 @@ try{
   log:[],combat:null,view:'adventure'
  };
  const campaign=T.ensure(),objective=campaign.objectives.find(x=>x.type==='main');
+ const restPanel=T.panel();
+ extra('Adventure offers distinct Short Rest and Long Rest buttons with explicit fictional durations',restPanel.includes('data-sr20-quick="rest"')&&restPanel.includes('Short Rest · 1 in-game hour')&&restPanel.includes('data-sr20-quick="long-rest"')&&restPanel.includes('Long Rest · 8 in-game hours'));
  const first=T.resolve('I repair the beacon with the spare iron gear',{mode:'campaign',roll:20,dc:5});
  extra('Multi-step objective records first progress without prematurely awarding legacy',first.success&&objective.progress===1&&objective.status==='active'&&campaign.legacy.completedObjectives===0&&campaign.legacy.renown===0);
  const second=T.resolve('I repair the beacon from the opposite side with the spare gear',{mode:'campaign',roll:20,dc:5});
