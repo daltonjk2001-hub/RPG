@@ -747,6 +747,47 @@ function sr31WeaponProfile(actor,distance=0){
         "if(distance>5){sr12EnemyStep(enemy,target.pos);distance=sr12Distance(enemy.pos,target.pos);if(!sr30AbjureCanUse(enemy,'action'))return;}"
     )
 
+    # V35: migrate the built-in V12 network self-test to the strengthened
+    # host-issued resume-capability handshake. It must exercise the actual V35
+    # transport contract rather than the retired client-controlled playerKey.
+    network_start = base.find("function sr12RunNetworkTests(){")
+    network_end = base.find("\\nglobalThis.__SR12_TEST", network_start)
+    if network_start < 0 or network_end < 0:
+        raise SystemExit("Expected the V12 simulated network test boundary.")
+    network_test = base[network_start:network_end]
+    network_replacements = [
+        ("c1.fire('data',{type:'JOIN',protocol:20,version:'18.0.0',playerKey:'guest-key-012345678901234567890',character:guestHero});",
+         "c1.fire('data',{type:'JOIN',protocol:20,version:'18.0.0',character:guestHero});"),
+        ("const welcome1=c1.sent.find(x=>x.type==='WELCOME'),player=state.campaign.multiplayer.players.find(x=>x.playerKey==='guest-key-012345678901234567890');",
+         "const welcome1=c1.sent.find(x=>x.type==='WELCOME'),player=state.campaign.multiplayer.players.find(x=>x.id==='guest-peer-one');"),
+        ("state.campaign.multiplayer.players.some(x=>x.playerKey===player.playerKey&&x.character.name==='Network Guest')",
+         "state.campaign.multiplayer.players.some(x=>x.id===player.id&&x.character.name==='Network Guest')"),
+        ("c2.fire('data',{type:'JOIN',protocol:20,version:'18.0.0',playerKey:'guest-key-012345678901234567890',character:guestHero});",
+         "c2.fire('data',{type:'JOIN',protocol:20,version:'18.0.0',resumeToken:player.resumeToken,character:guestHero});"),
+        ("state.campaign.multiplayer.players.filter(x=>x.playerKey===player.playerKey).length===1",
+         "state.campaign.multiplayer.players.filter(x=>x.character?.name==='Network Guest').length===1"),
+    ]
+    for old_value, new_value in network_replacements:
+        if network_test.count(old_value) != 1:
+            raise SystemExit("Expected one V35 V12 network-test migration anchor: " + old_value[:100])
+        network_test = network_test.replace(old_value, new_value, 1)
+    base = base[:network_start] + network_test + base[network_end:]
+
+    # Keep the legacy V13 diagnostics actionable when a resource or save adapter
+    # changes a result; these additions affect test output only.
+    diagnostic_replacements = [
+        ("ok('V13.7 Dodge grants Advantage on Dexterity saves and class save proficiency',sv.advantage&&sv.bonus===profBonus()+2&&sv.success);",
+         "ok('V13.7 Dodge grants Advantage on Dexterity saves and class save proficiency',sv.advantage&&sv.bonus===profBonus()+2&&sv.success,JSON.stringify(sv));"),
+        ("ok('V13.7 cover adds its bonus to Dexterity saves',sv.cover===5&&sv.total===20+profBonus()+2+5);",
+         "ok('V13.7 cover adds its bonus to Dexterity saves',sv.cover===5&&sv.total===20+profBonus()+2+5,JSON.stringify(sv));"),
+        ("ok('Short Rest restores one Rage, Action Surge, Channel Divinity and Wild Shape use',samples.Barbarian.rageUses===1&&samples.Fighter.actionSurgeUses===1&&samples.Cleric.channelDivinityUses===1&&samples.Druid.wildShapeUses===1);",
+         "ok('Short Rest restores one Rage, Action Surge, Channel Divinity and Wild Shape use',samples.Barbarian.rageUses===1&&samples.Fighter.actionSurgeUses===1&&samples.Cleric.channelDivinityUses===1&&samples.Druid.wildShapeUses===1,JSON.stringify(Object.fromEntries(['Barbarian','Fighter','Cleric','Druid'].map(k=>[k,{uses:samples[k].rageUses??samples[k].actionSurgeUses??samples[k].channelDivinityUses??samples[k].wildShapeUses}]))));"),
+    ]
+    for old_value, new_value in diagnostic_replacements:
+        if base.count(old_value) != 1:
+            raise SystemExit("Expected one regression diagnostic anchor: " + old_value[:90])
+        base = base.replace(old_value, new_value, 1)
+
     # V29 long casts use the same V7 regular/Pact slot pools as ordinary casts.
     combined = base + save_guard + "\n\n" + legacy_ledger + "\n\n" + layer + "\n\n" + studio + "\n\n" + behavior + "\n\n" + gameplay + "\n\n" + screen_layout + "\n\n" + playtest_hardening + "\n\n" + director + "\n\n" + custom_ai_dm + "\n\n" + rules_contract + "\n\n" + condition_engine + "\n\n" + grapple_gameplay + "\n\n" + death_saves + "\n\n" + attack_save_repair + "\n\n" + combat_interactions + "\n\n" + action_transactions + "\n\n" + typed_commands + "\n\n" + domain_architecture + "\n})();\n"
     required_contracts = {
