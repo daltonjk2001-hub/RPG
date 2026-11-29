@@ -875,7 +875,7 @@ def write_content_provenance(combined: str) -> dict[str, object]:
             "executable_content_allowed": False,
         },
     }
-    encoded = json.dumps(manifest, ensure_ascii=False, sort_keys=True, indent=2) + "\\n"
+    encoded = json.dumps(manifest, ensure_ascii=False, sort_keys=True, indent=2) + "\n"
     CONTENT_PROVENANCE.write_text(encoded, encoding="utf-8")
     PWA_CONTENT_PROVENANCE.write_text(encoded, encoding="utf-8")
     return manifest
@@ -886,6 +886,7 @@ def main() -> None:
         require_file(path)
 
     combined = build_runtime()
+    subprocess.run([sys.executable, str(ACTIVE_MUTATION_AUDIT), "--check"], cwd=ROOT, check=True)
     provenance = write_content_provenance(combined)
     (ROOT / "source" / "solo_realms_v18.js").write_text(combined, encoding="utf-8")
 
