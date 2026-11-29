@@ -23,11 +23,21 @@ WRITE_PATTERNS = {
     "gold": re.compile(r"\.(?:gold|gp)\s*(?:\+\+|--|[+\-*/]?=)"),
     "materials": re.compile(r"\.(?:materials|crafting\.materials)(?:\[[^\]]+\])?\s*(?:\+\+|--|[+\-*/]?=)"),
     "resource_or_turn": re.compile(
-        r"\.(?:resourcesByClass|spellSlotsByLevel|spellSlots|pactSlotsByLevel|"
-        r"hitDiceRemaining|hitDiceRemainingByClass|actionSpent|bonusActionSpent|"
-        r"reactionAvailable|movementSpent|movement|rageUses|secondWindUses|"
-        r"actionSurgeUses|channelDivinityUses|wildShapeUses|focus|inspirationUses|"
-        r"layOnHandsUses|sorceryPoints|kiPoints|superiorityDice)\s*(?:\+\+|--|[+\-*/]?=)"
+        r"\.(?:hp|maxHp|tempHP|tempHp|gold|gp|xp|exhaustion|"
+        r"resourcesByClass|spellSlotsByLevel|spellSlots|maxSpellSlots|pactSlotsByLevel|"
+        r"hitDiceRemaining|hitDiceRemainingByClass|hitDice|actionSpent|bonusActionSpent|"
+        r"reactionAvailable|reactionSpent|movementSpent|movement|movementAllowance|"
+        r"rageUses|secondWindUses|actionSurgeUses|channelDivinityUses|wildShapeUses|"
+        r"focus|inspirationUses|layOnHands|layOnHandsUses|sorceryPoints|kiPoints|"
+        r"superiorityDice|deathSuccess|deathFailure|dragonbornBreathUses|"
+        r"spellSlotSpentThisTurn|legendaryRemaining|legendaryActionsUsed|"
+        r"[A-Za-z_$][\w$]*(?:Uses|Points|Dice|Slots|Remaining|Available|Spent))"
+        r"\s*(?<![=!<>])(?:\+\+|--|(?:\+|-|\*|/)?=(?!=))"
+    ),
+    "prefix_increment": re.compile(
+        r"(?:\+\+|--)\s*[A-Za-z_$][\w$]*\."
+        r"(?:hp|gold|xp|spellSlots|actionSpent|bonusActionSpent|reactionAvailable|"
+        r"movementSpent|deathSuccess|deathFailure|[A-Za-z_$][\w$]*(?:Uses|Points|Dice|Slots|Remaining))"
     ),
 }
 FUNCTION_RE = re.compile(r"function\s+([A-Za-z_$][\w$]*)\s*\(")
@@ -78,12 +88,15 @@ def self_test() -> None:
       actor.gold -= 1;
       actor.materials.herbs--;
       actor.spellSlots = 1;
+      if (actor.actionSpent === true) actor.actionSpent = false;
+      actor.featureUses++;
+      ++actor.deathSuccess;
     }
     function normalize(actor) { actor.resourcesByClass = {}; }
     """
     owners = find_write_owners(sample)
     assert set(owners) == {"inventoryMutation", "normalize"}, owners
-    assert owners["inventoryMutation"] == {"inventory", "gold", "materials", "resource_or_turn"}
+    assert owners["inventoryMutation"] == {"inventory", "gold", "materials", "resource_or_turn", "prefix_increment"}
     assert owners["normalize"] == {"resource_or_turn"}
     assert "inventoryMutation" not in {"normalize"}
     print("PASS mutation-owner scanner recognizes inventory, currency, material and reset writes")
