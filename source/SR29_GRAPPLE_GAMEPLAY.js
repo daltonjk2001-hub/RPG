@@ -996,19 +996,17 @@ function sr29TeleportPassengerLandingCandidates(player,destination,passengerId,o
 function sr29TeleportApplyForceDamage(target,amount,asHero=false){
   const rolled=Math.max(0,Math.floor(Number(amount)||0));
   if(asHero||target?.character){
+    if(typeof sr12DamageHero!=='function')return {rolled,dealt:0,damageType:'force',failed:true,reason:'typed-hero-damage-unavailable'};
     const character=asHero?target?.character:target.character;
+    if(!character)return {rolled,dealt:0,damageType:'force',failed:true,reason:'missing-character'};
     const multiplier=typeof sr29DamageMultiplier==='function'?sr29DamageMultiplier(character,'force'):1;
     const adjusted=Math.floor(rolled*Math.max(0,Number(multiplier)||0));
     const hero=asHero?target:{id:String(target?.id||'companion'),name:String(target?.name||'Companion'),character};
-    const dealt=typeof sr12DamageHero==='function'?sr12DamageHero(hero,adjusted,'force'):Math.min(Number(character?.hp)||0,adjusted);
-    if(typeof sr12DamageHero!=='function'&&character)character.hp=Math.max(0,(Number(character.hp)||0)-dealt);
-    return {rolled,dealt,damageType:'force'};
+    const dealt=sr12DamageHero(hero,adjusted,'force');
+    return {rolled,dealt:Number(dealt)||0,damageType:'force'};
   }
-  if(target&&typeof sr12ApplyDamage==='function')return {rolled,dealt:sr12ApplyDamage(target,rolled,'force'),damageType:'force'};
-  const multiplier=typeof sr29DamageMultiplier==='function'?sr29DamageMultiplier(target,'force'):1;
-  const dealt=Math.min(Math.max(0,Number(target?.hp)||0),Math.floor(rolled*Math.max(0,Number(multiplier)||0)));
-  if(target)target.hp=Math.max(0,(Number(target.hp)||0)-dealt);
-  return {rolled,dealt,damageType:'force'};
+  if(!target||typeof sr12ApplyDamage!=='function')return {rolled,dealt:0,damageType:'force',failed:true,reason:'typed-creature-damage-unavailable'};
+  return {rolled,dealt:Number(sr12ApplyDamage(target,rolled,'force'))||0,damageType:'force'};
 }
 function sr29TeleportFailOnOccupiedArrival(player,companion,arrival){
   const casterRoll=typeof rollDice==='function'?rollDice('4d6'):14;
