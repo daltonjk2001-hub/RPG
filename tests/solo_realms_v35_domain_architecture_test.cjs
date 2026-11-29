@@ -97,6 +97,51 @@ async function run(){
  assert('Pure crafting planner returns a new material balance without changing its inputs',
   materialPlan.ok&&materialPlan.after.Herbs===1&&materialPlan.after.Ore===1&&hero().materials.Herbs===2);
 
+ const pureActor={id:'pure-hero',actionSpent:false,bonusActionSpent:false,hp:12,deathSuccess:0,deathFailure:0};
+ const pureTarget={id:'pure-target',hp:14,dead:false};
+ const beforePure=JSON.stringify({pureActor,pureTarget});
+ const attackPlan=T35.planDomainCommand({type:'attack.resolve',actor:pureActor,target:pureTarget,
+  payload:{distanceFt:5,rangeFt:5,actionCost:'action'}});
+ const rangeReject=T35.planDomainCommand({type:'attack.resolve',actor:pureActor,target:pureTarget,
+  payload:{distanceFt:35,rangeFt:30}});
+ const spellPlan=T35.planDomainCommand({type:'spell.cast',actor:pureActor,target:pureTarget,
+  payload:{spellId:'guiding-bolt',known:true,spellLevel:1,slotLevel:2,availableSlots:1,targetRequired:true,distanceFt:30,rangeFt:120}});
+ assert('Pure typed attack and spell handlers return command plans while rejecting out-of-range attacks',
+  attackPlan.ok&&attackPlan.effectsApplied===false&&rangeReject.reason==='target-out-of-range'&&spellPlan.ok&&spellPlan.plan.slotLevel===2);
+
+ const damagePlan=T35.planDomainCommand({type:'damage.apply',target:pureTarget,payload:{amount:7,damageType:'fire'}});
+ const badDamage=T35.planDomainCommand({type:'damage.apply',target:pureTarget,payload:{amount:7,damageType:'unknown'}});
+ const healPlan=T35.planDomainCommand({type:'healing.apply',target:{id:'downed',hp:0,dead:false},payload:{amount:5}});
+ const deadHeal=T35.planDomainCommand({type:'healing.apply',target:{id:'dead',hp:0,dead:true},payload:{amount:5}});
+ assert('Pure damage and healing handlers validate typed damage and living/downed target semantics',
+  damagePlan.ok&&badDamage.reason==='unrecognized-damage-type'&&healPlan.ok&&deadHeal.reason==='dead-target-cannot-be-healed');
+
+ const savePlan=T35.planDomainCommand({type:'death_save.resolve',actor:{id:'downed',hp:0,deathSuccess:1,deathFailure:0},
+  payload:{inCombat:true}});
+ const movementPlan=T35.planDomainCommand({type:'movement.apply',actor:pureActor,
+  payload:{distanceFt:20,remainingMovementFt:30}});
+ const overMove=T35.planDomainCommand({type:'movement.apply',actor:pureActor,
+  payload:{distanceFt:35,remainingMovementFt:30}});
+ assert('Pure death-save and movement handlers enforce downed-state and movement-budget preconditions',
+  savePlan.ok&&movementPlan.ok&&overMove.reason==='movement-budget-exceeded'&&
+  JSON.stringify({pureActor,pureTarget})===beforePure);
+
+ const strictProvenance=T35.planRulesProvenance({profile:{id:'dnd-2024-srd-5.2.1',sourceVersion:'5.2.1'},
+  houseRules:{classIdentityEdge:true},houseRuleKeys:['classIdentityEdge'],dcSource:'2024-typical'});
+ const enhancedProvenance=T35.planRulesProvenance({profile:{id:'solo-realms-v24-enhanced',sourceVersion:'24.0.0'},
+  houseRules:{classIdentityEdge:true},houseRuleKeys:['classIdentityEdge'],dcSource:'solo-realms-house-profile'});
+ assert('Pure rules-provenance planner isolates strict SRD settings from the Enhanced house-rule profile',
+  strictProvenance.houseRules.classIdentityEdge===false&&enhancedProvenance.houseRules.classIdentityEdge===true);
+
+ const purePlayer={id:'pure-peer',connected:true,role:'Adventurer',character:{inventory:[]}};
+ const pureAuth=T35.evaluateAuthorization({player:purePlayer,players:[purePlayer],multiplayerActive:true,
+  expectedSession:'pure-session',hostPeerId:'host-peer',message:{type:'CHAT',session:'pure-session'}});
+ const pureDenied=T35.evaluateAuthorization({player:purePlayer,players:[purePlayer],multiplayerActive:true,
+  expectedSession:'pure-session',hostPeerId:'host-peer',message:{type:'AI_SETTINGS',session:'pure-session'}});
+ assert('Pure authorization handler accepts the bound connected actor and rejects host-only actions',
+  pureAuth.ok&&pureDenied.reason==='host-permission-required');
+
+
  let state=install();
  const goldBefore=state.character.gold;
  const buyRevision=T33.revision();
