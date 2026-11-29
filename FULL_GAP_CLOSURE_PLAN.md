@@ -198,3 +198,10 @@ The following targeted changes have been made on `feature/full-system-gap-closur
 - Added an Adventure-page DM tool with player-party auto-detection, optional campaign companions, editable monster name/XP/quantity rows, validation that refuses missing XP or invalid levels, persistent draft state, and a clear above-High result. It warns that XP is guidance and situational details still require DM review.
 - Added unexecuted V18 acceptance cases for mixed levels, no multiplier, above-High results, invalid XP/levels, companion inclusion, and rendered UI. Encounter balance remains Partial pending final execution, situation analysis, and actual playtest calibration.
 - Rules reference: [D&D Beyond Basic Rules — 2024 DM's Toolbox encounter XP budgets](https://www.dndbeyond.com/sources/dnd/br-2024/dms-toolbox).
+
+
+### Short Rest / Long Rest time correction increment
+
+- Corrected the active V21 player-action path so an explicit Short Rest advances 60 in-game minutes and an explicit Long Rest / overnight rest advances 480 in-game minutes. Unspecified rest defaults to the shorter one-hour activity; it no longer silently consumes an eight-hour rest. This uses the existing campaign minute clock and does not create real-world waiting.
+- Long Rest behavior continues to consume food and recover additional fatigue; Short Rest consumes no ration and receives only the shorter activity's fatigue relief. This change intentionally does not claim full rules recovery: Hit Dice selection/spending, class feature and spell slot refresh, eligibility, interruption, and all recovery edge cases remain open.
+- Added unexecuted V21 acceptance cases for duration classification, exact 60/480 minute advances, watch rollover, and Short Rest not consuming a ration. No test has been run.
