@@ -1458,6 +1458,38 @@ if(typeof sr12CastSpell==='function'){
   };
 }
 
+let SR29_DAMAGE_RESOLUTION=null;
+function sr29WithDamageResolution(action){
+  const root=!SR29_DAMAGE_RESOLUTION;
+  if(root)SR29_DAMAGE_RESOLUTION={concentrationTargets:new Set(),repeatSaveTargets:new Set()};
+  try{return action(SR29_DAMAGE_RESOLUTION);}
+  finally{if(root)SR29_DAMAGE_RESOLUTION=null;}
+}
+function sr29ConcentrationAfterDamage(target,amount){
+  const damage=Math.max(0,Number(amount)||0);
+  if(!target||damage<=0||!target.concentration?.spell)return {checked:false,reason:'no-active-concentration'};
+  const spellName=String(target.concentration.spell);
+  if(target.mpDead===true||target.dead===true||target.unconscious===true||Number(target.hp)<=0||
+      (typeof sr29Has==='function'&&sr29Has(target,'incapacitated'))){
+    if(typeof sr29BreakConcentration==='function')sr29BreakConcentration(target);
+    else target.concentration=null;
+    if(typeof log==='function')log(`${target.name||'The creature'} loses concentration on ${spellName} because it is incapacitated.`,'badlog');
+    if(typeof save==='function')save();
+    return {checked:false,broken:true,reason:'incapacitated'};
+  }
+  if(typeof sr14SavingThrow!=='function')return {checked:false,reason:'saving-throw-service-unavailable'};
+  const dc=Math.max(10,Math.floor(damage/2));
+  const result=sr14SavingThrow(target,'CON',dc);
+  if(!result?.success){
+    if(typeof sr29BreakConcentration==='function')sr29BreakConcentration(target);
+    else target.concentration=null;
+    if(typeof log==='function')log(`${target.name||'The creature'} loses concentration on ${spellName} (${result?.total??'—'} vs DC ${dc}).`,'badlog');
+    if(typeof save==='function')save();
+    return {checked:true,success:false,dc,result,spell:spellName};
+  }
+  if(typeof log==='function')log(`${target.name||'The creature'} maintains concentration on ${spellName} (${result.total} vs DC ${dc}).`,'rolllog');
+  return {checked:true,success:true,dc,result,spell:spellName};
+}
 function sr29RepeatSaveAfterDamage(target,amount,rolls=null){
   if(Number(amount)<=0||!target)return {attempted:0,ended:0,failed:0,skipped:0};
   const result=sr29ProcessRepeatSaves(target,'damage',sr29NextDamageEventKey(),rolls);
@@ -1473,39 +1505,66 @@ function sr29RepeatSaveAfterDamage(target,amount,rolls=null){
 if(typeof damagePlayer==='function'){
   const sr29PriorDamagePlayer=damagePlayer;
   damagePlayer=function(amount,...args){
-    const target=state?.character,hpBefore=Number(target?.hp)||0,tempBefore=Number(target?.tempHP)||0;
-    const result=sr29PriorDamagePlayer.call(this,amount,...args);
-    // Temporary HP absorbs damage but does not prevent a "takes damage" trigger.
-    const damageTaken=Math.max(0,hpBefore-(Number(target?.hp)||0))+Math.max(0,tempBefore-(Number(target?.tempHP)||0));
-    if(target&&damageTaken>0)sr29RepeatSaveAfterDamage(target,damageTaken);
-    return result;
+    return sr29WithDamageResolution(context=>{
+      const target=state?.character,hpBefore=Number(target?.hp)||0,tempBefore=Number(target?.tempHP)||0;
+      const result=sr29PriorDamagePlayer.call(this,amount,...args);
+      const damageTaken=Math.max(0,hpBefore-(Number(target?.hp)||0))+Math.max(0,tempBefore-(Number(target?.tempHP)||0));
+      if(target&&damageTaken>0&&!context.concentrationTargets.has(target)){
+        context.concentrationTargets.add(target);
+        sr29ConcentrationAfterDamage(target,damageTaken);
+      }
+      if(target&&damageTaken>0&&!context.repeatSaveTargets.has(target)){
+        context.repeatSaveTargets.add(target);
+        sr29RepeatSaveAfterDamage(target,damageTaken);
+      }
+      return result;
+    });
   };
 }
 if(typeof sr12DamageHero==='function'){
   const sr29PriorDamageHero=sr12DamageHero;
   sr12DamageHero=function(player,amount,damageType='physical',...args){
-    const target=player?.character,hpBefore=Number(target?.hp)||0,tempBefore=Number(target?.tempHP)||0;
-    const result=sr29PriorDamageHero.call(this,player,amount,damageType,...args);
-    // Count HP and temporary-HP loss. Damage to an already-downed, non-dead
-    // hero still counts when it creates a failed death save.
-    const damageTaken=Math.max(0,hpBefore-(Number(target?.hp)||0))+Math.max(0,tempBefore-(Number(target?.tempHP)||0));
-    const multiplier=target&&typeof sr14DamageMultiplier==='function'?sr14DamageMultiplier(target,damageType):1;
-    const downedDamage=hpBefore<=0&&target&&!target.mpDead&&Math.floor(Math.max(0,Number(amount)||0)*multiplier)>0;
-    if(target&&(damageTaken>0||downedDamage))sr29RepeatSaveAfterDamage(target,damageTaken||Math.max(1,Math.floor(Math.max(0,Number(amount)||0)*multiplier)));
-    return result;
+    return sr29WithDamageResolution(context=>{
+      const target=player?.character,hpBefore=Number(target?.hp)||0,tempBefore=Number(target?.tempHP)||0;
+      const result=sr29PriorDamageHero.call(this,player,amount,damageType,...args);
+      const damageTaken=Math.max(0,hpBefore-(Number(target?.hp)||0))+Math.max(0,tempBefore-(Number(target?.tempHP)||0));
+      const multiplier=target&&typeof sr14DamageMultiplier==='function'?sr14DamageMultiplier(target,damageType):1;
+      const downedDamage=hpBefore<=0&&target&&!target.mpDead&&Math.floor(Math.max(0,Number(amount)||0)*multiplier)>0;
+      if(target&&(damageTaken>0||downedDamage)){
+        const taken=damageTaken||Math.max(1,Math.floor(Math.max(0,Number(amount)||0)*multiplier));
+        if(damageTaken>0&&!context.concentrationTargets.has(target)){
+          context.concentrationTargets.add(target);
+          sr29ConcentrationAfterDamage(target,damageTaken);
+        }
+        if(!context.repeatSaveTargets.has(target)){
+          context.repeatSaveTargets.add(target);
+          sr29RepeatSaveAfterDamage(target,taken);
+        }
+      }
+      return result;
+    });
   };
 }
 if(typeof sr12ApplyDamage==='function'){
   const sr29PriorCreatureDamage=sr12ApplyDamage;
   sr12ApplyDamage=function(target,amount,...args){
-    const hpBefore=Number(target?.hp)||0;
-    const result=sr29PriorCreatureDamage.call(this,target,amount,...args);
-    const damageTaken=Math.max(0,hpBefore-(Number(target?.hp)||0));
-    if(target&&hpBefore>0&&damageTaken>0){
-      if(SR29_DAMAGE_TRACK)SR29_DAMAGE_TRACK.processed.add(target);
-      sr29RepeatSaveAfterDamage(target,damageTaken);
-    }
-    return result;
+    return sr29WithDamageResolution(context=>{
+      const hpBefore=Number(target?.hp)||0;
+      const result=sr29PriorCreatureDamage.call(this,target,amount,...args);
+      const damageTaken=Math.max(0,hpBefore-(Number(target?.hp)||0));
+      if(target&&hpBefore>0&&damageTaken>0){
+        if(SR29_DAMAGE_TRACK)SR29_DAMAGE_TRACK.processed.add(target);
+        if(!context.concentrationTargets.has(target)){
+          context.concentrationTargets.add(target);
+          sr29ConcentrationAfterDamage(target,damageTaken);
+        }
+        if(!context.repeatSaveTargets.has(target)){
+          context.repeatSaveTargets.add(target);
+          sr29RepeatSaveAfterDamage(target,damageTaken);
+        }
+      }
+      return result;
+    });
   };
 }
 // Legacy SRD feature/spell handlers still contain a few direct creature HP writes.
@@ -2042,5 +2101,5 @@ if(typeof sr10EnemyTurn==='function'){
 }
 
 if(globalThis.__SR29_TEST){
-  globalThis.__SR29_TEST.gameplay={version:SR29_GRAPPLE_GAMEPLAY_VERSION,initiativeSwapPanel:sr29InitiativeSwapPanel,pruneInitiativeSwap:sr29PruneInitiativeSwap,initiativeSwapAvailable:sr29InitiativeSwapAvailable,initiativeSwapTargets:sr29InitiativeSwapTargets,createInitiativeSwapOffer:sr29CreateInitiativeSwapOffer,resolveInitiativeSwapConsent:sr29ResolveInitiativeSwapConsent,closeInitiativeSwapWindow:sr29CloseInitiativeSwapWindow,actionEconomyGate:sr29ActionEconomyGate,finalizeCastResources:sr29FinalizeCastResources,runFeature:typeof sr14RunFeature==='function'?sr14RunFeature:null,classPower:typeof sr12ClassPower==='function'?sr12ClassPower:null,cunningAction:typeof sr137CunningAction==='function'?sr137CunningAction:null,heroAction:typeof sr12HeroAction==='function'?sr12HeroAction:null,heroAttack:typeof sr12HeroAttack==='function'?sr12HeroAttack:null,castSpell:typeof sr14CastSpellComplete==='function'?sr14CastSpellComplete:null,freeHands:sr29SoloFreeHands,activeGrapples:sr29SoloActiveGrapples,soloShove:sr29SoloShove,parseForcedDisplacement:sr29ParseForcedDisplacement,spellDisplacementSpec:sr29SpellDisplacementSpec,parseRepeatSave:sr29ParseRepeatSave,repeatSaveSpecForSpell:sr29RepeatSaveSpecForSpell,spellEffectComplete:typeof sr14SpellEffectComplete==='function'?sr14SpellEffectComplete:null,attachRepeatSave:sr29AttachRepeatSave,spellTargetFailedSave:sr29SpellTargetFailedSave,playerSpellDisplace:sr29ApplyPlayerSpellDisplacement,playerTeleportRange:sr29PlayerTeleportRange,playerTeleportCandidates:sr29PlayerTeleportCandidates,playerTeleportPlan:sr29PlayerTeleportPlan,teleportPassengers:sr29TeleportPassengers,teleportPassengerLandingCandidates:sr29TeleportPassengerLandingCandidates,teleportArrivalState:sr29TeleportArrivalState,selectTeleportPassenger:sr29SelectTeleportPassenger,applyTeleportPassenger:sr29ApplyTeleportPassenger,applyTeleportForceDamage:sr29TeleportApplyForceDamage,withDamageAdapterOverrides:(overrides,action)=>{if(!overrides||typeof overrides!=='object'||typeof action!=='function')throw new Error('Damage adapter overrides and an action are required.');const previousCreature=sr12ApplyDamage,previousHero=sr12DamageHero;try{if(Object.prototype.hasOwnProperty.call(overrides,'creature'))sr12ApplyDamage=overrides.creature;if(Object.prototype.hasOwnProperty.call(overrides,'hero'))sr12DamageHero=overrides.hero;return action();}finally{sr12ApplyDamage=previousCreature;sr12DamageHero=previousHero;}},pendingTeleport:()=>sr29TeleportState()?.pendingTeleport||null,teleportDestinationPanel:sr29TeleportDestinationPanel,resolvePendingTeleport:sr29ResolvePendingTeleport,cancelPendingTeleport:sr29CancelPendingTeleport,handleCombat:typeof sr12HandleCombat==='function'?sr12HandleCombat:null,withRenderSuppressed:fn=>{const prior=render;render=()=>{};try{return fn();}finally{render=prior;}},castSlotSnapshot:(caster,level)=>{const slot=sr14GetCastSlot(caster,level),slotLevel=Number(slot?.level??slot),kind=String(slot?.kind||'regular'),map=kind==='pact'?caster?.pactSlotsByLevel:caster?.spellSlotsByLevel;return {slot,slotLevel,kind,count:Number(map?.[slotLevel])||0,scalar:Number(caster?.spellSlots)||0};},lastCastCommitTrace:()=>SR29_LAST_CAST_COMMIT_TRACE,applyPlayerTeleport:sr29ApplyPlayerTeleport,setSpellData:(name,spell)=>{if(typeof SRD52_SPELLS==='object')SRD52_SPELLS[name]=spell;},setLegacySpellData:(name,spell)=>{if(typeof SPELLS==='object')SPELLS[name]=spell;if(typeof SR9_SPELLS==='object')SR9_SPELLS[name]=spell;if(typeof SRD52_SPELLS==='object')delete SRD52_SPELLS[name];},castLegacySpell:(player,name,allyId=null)=>sr12CastSpell(player,name,allyId),gridMove:typeof sr9Move==='function'?sr9Move:null,moveHero:typeof sr12MoveHero==='function'?sr12MoveHero:null,enemyMove:typeof sr10EnemyMove==='function'?sr10EnemyMove:null,enemyStep:typeof sr12EnemyStep==='function'?sr12EnemyStep:null,resetHeroTurn:typeof sr10ResetHeroTurn==='function'?sr10ResetHeroTurn:null,beginHeroTurn:typeof sr12BeginHeroTurn==='function'?sr12BeginHeroTurn:null,cunningAction:typeof sr137CunningAction==='function'?sr137CunningAction:null,runFeature:typeof sr14RunFeature==='function'?sr14RunFeature:null,setConnection:(id,connection)=>{if(typeof SR4!=='undefined'&&SR4.conns instanceof Map)SR4.conns.set(String(id),connection);},gridEnemyPhase:typeof sr9EnemyPhase==='function'?sr9EnemyPhase:null,spellDiagnostics:(c,name)=>{const sp=SRD52_SPELLS?.[name],klass=sp?sr14CasterClass(c,sp):null;return {exists:!!sp,known:sr14SpellKnown(c,name),classCanCast:!!sp&&sr14ClassCanCast(c,sp),prepared:!!sp&&sr14SpellPrepared(c,name),effect:sp?sr14SpellEffectComplete(name,sp):null,klass,maxLevel:sp?sr14MaxSpellLevel(c,klass):0,slot:sp?sr14GetCastSlot(c,sp.level):null,actionGate:sr29ActionEconomyGate(c,'bonus-action',true)};},applyMastery:typeof sr7ApplyMastery==='function'?sr7ApplyMastery:null,weaponMasteryFor:sr29WeaponMasteryFor,canPushTarget:sr29CanPushTarget,applyMasteryPush:sr29ApplyMasteryPush,repeatSaveAfterDamage:sr29RepeatSaveAfterDamage,damagePlayer:typeof damagePlayer==='function'?damagePlayer:null,damageHero:typeof sr12DamageHero==='function'?sr12DamageHero:null,damageEnemy:typeof sr12ApplyDamage==='function'?sr12ApplyDamage:null,advanceIndex:typeof sr12AdvanceIndex==='function'?sr12AdvanceIndex:null,endRound:typeof sr12EndRound==='function'?sr12EndRound:null,beginHeroTurn:typeof sr12BeginHeroTurn==='function'?sr12BeginHeroTurn:null,beginEnemyTurn:sr29BeginEnemyTurn,enemyTurn:typeof sr12EnemyTurn==='function'?sr12EnemyTurn:null,chooseTargetSave:sr29SoloChooseTargetSaveAbility,multiplayerStartGrapple:sr29MpStartGrapple,multiplayerResolveGrappleSave:sr29MpResolveGrappleSave,multiplayerPruneGrappleChallenges:sr29MpPruneGrappleChallenges,multiplayerGrappleMovePlan:sr29MpGrappleMovePlan,multiplayerVoluntaryMovementEligibility:sr29MpVoluntaryMovementEligibility,multiplayerEscapeGrapple:sr29MpEscapeGrapple,reconcileAbstractGrapples:sr29ReconcileAbstractGrapples,appendageCapacity:sr29CreatureGrappleAppendageCapacity,nextAppendageSlot:sr29NextMonsterAppendageSlot};
+  globalThis.__SR29_TEST.gameplay={version:SR29_GRAPPLE_GAMEPLAY_VERSION,initiativeSwapPanel:sr29InitiativeSwapPanel,pruneInitiativeSwap:sr29PruneInitiativeSwap,initiativeSwapAvailable:sr29InitiativeSwapAvailable,initiativeSwapTargets:sr29InitiativeSwapTargets,createInitiativeSwapOffer:sr29CreateInitiativeSwapOffer,resolveInitiativeSwapConsent:sr29ResolveInitiativeSwapConsent,closeInitiativeSwapWindow:sr29CloseInitiativeSwapWindow,actionEconomyGate:sr29ActionEconomyGate,finalizeCastResources:sr29FinalizeCastResources,runFeature:typeof sr14RunFeature==='function'?sr14RunFeature:null,classPower:typeof sr12ClassPower==='function'?sr12ClassPower:null,cunningAction:typeof sr137CunningAction==='function'?sr137CunningAction:null,heroAction:typeof sr12HeroAction==='function'?sr12HeroAction:null,heroAttack:typeof sr12HeroAttack==='function'?sr12HeroAttack:null,castSpell:typeof sr14CastSpellComplete==='function'?sr14CastSpellComplete:null,freeHands:sr29SoloFreeHands,activeGrapples:sr29SoloActiveGrapples,soloShove:sr29SoloShove,parseForcedDisplacement:sr29ParseForcedDisplacement,spellDisplacementSpec:sr29SpellDisplacementSpec,parseRepeatSave:sr29ParseRepeatSave,repeatSaveSpecForSpell:sr29RepeatSaveSpecForSpell,spellEffectComplete:typeof sr14SpellEffectComplete==='function'?sr14SpellEffectComplete:null,attachRepeatSave:sr29AttachRepeatSave,spellTargetFailedSave:sr29SpellTargetFailedSave,playerSpellDisplace:sr29ApplyPlayerSpellDisplacement,playerTeleportRange:sr29PlayerTeleportRange,playerTeleportCandidates:sr29PlayerTeleportCandidates,playerTeleportPlan:sr29PlayerTeleportPlan,teleportPassengers:sr29TeleportPassengers,teleportPassengerLandingCandidates:sr29TeleportPassengerLandingCandidates,teleportArrivalState:sr29TeleportArrivalState,selectTeleportPassenger:sr29SelectTeleportPassenger,applyTeleportPassenger:sr29ApplyTeleportPassenger,applyTeleportForceDamage:sr29TeleportApplyForceDamage,concentrationAfterDamage:sr29ConcentrationAfterDamage,withDamageAdapterOverrides:(overrides,action)=>{if(!overrides||typeof overrides!=='object'||typeof action!=='function')throw new Error('Damage adapter overrides and an action are required.');const previousCreature=sr12ApplyDamage,previousHero=sr12DamageHero;try{if(Object.prototype.hasOwnProperty.call(overrides,'creature'))sr12ApplyDamage=overrides.creature;if(Object.prototype.hasOwnProperty.call(overrides,'hero'))sr12DamageHero=overrides.hero;return action();}finally{sr12ApplyDamage=previousCreature;sr12DamageHero=previousHero;}},pendingTeleport:()=>sr29TeleportState()?.pendingTeleport||null,teleportDestinationPanel:sr29TeleportDestinationPanel,resolvePendingTeleport:sr29ResolvePendingTeleport,cancelPendingTeleport:sr29CancelPendingTeleport,handleCombat:typeof sr12HandleCombat==='function'?sr12HandleCombat:null,withRenderSuppressed:fn=>{const prior=render;render=()=>{};try{return fn();}finally{render=prior;}},castSlotSnapshot:(caster,level)=>{const slot=sr14GetCastSlot(caster,level),slotLevel=Number(slot?.level??slot),kind=String(slot?.kind||'regular'),map=kind==='pact'?caster?.pactSlotsByLevel:caster?.spellSlotsByLevel;return {slot,slotLevel,kind,count:Number(map?.[slotLevel])||0,scalar:Number(caster?.spellSlots)||0};},lastCastCommitTrace:()=>SR29_LAST_CAST_COMMIT_TRACE,applyPlayerTeleport:sr29ApplyPlayerTeleport,setSpellData:(name,spell)=>{if(typeof SRD52_SPELLS==='object')SRD52_SPELLS[name]=spell;},setLegacySpellData:(name,spell)=>{if(typeof SPELLS==='object')SPELLS[name]=spell;if(typeof SR9_SPELLS==='object')SR9_SPELLS[name]=spell;if(typeof SRD52_SPELLS==='object')delete SRD52_SPELLS[name];},castLegacySpell:(player,name,allyId=null)=>sr12CastSpell(player,name,allyId),gridMove:typeof sr9Move==='function'?sr9Move:null,moveHero:typeof sr12MoveHero==='function'?sr12MoveHero:null,enemyMove:typeof sr10EnemyMove==='function'?sr10EnemyMove:null,enemyStep:typeof sr12EnemyStep==='function'?sr12EnemyStep:null,resetHeroTurn:typeof sr10ResetHeroTurn==='function'?sr10ResetHeroTurn:null,beginHeroTurn:typeof sr12BeginHeroTurn==='function'?sr12BeginHeroTurn:null,cunningAction:typeof sr137CunningAction==='function'?sr137CunningAction:null,runFeature:typeof sr14RunFeature==='function'?sr14RunFeature:null,setConnection:(id,connection)=>{if(typeof SR4!=='undefined'&&SR4.conns instanceof Map)SR4.conns.set(String(id),connection);},gridEnemyPhase:typeof sr9EnemyPhase==='function'?sr9EnemyPhase:null,spellDiagnostics:(c,name)=>{const sp=SRD52_SPELLS?.[name],klass=sp?sr14CasterClass(c,sp):null;return {exists:!!sp,known:sr14SpellKnown(c,name),classCanCast:!!sp&&sr14ClassCanCast(c,sp),prepared:!!sp&&sr14SpellPrepared(c,name),effect:sp?sr14SpellEffectComplete(name,sp):null,klass,maxLevel:sp?sr14MaxSpellLevel(c,klass):0,slot:sp?sr14GetCastSlot(c,sp.level):null,actionGate:sr29ActionEconomyGate(c,'bonus-action',true)};},applyMastery:typeof sr7ApplyMastery==='function'?sr7ApplyMastery:null,weaponMasteryFor:sr29WeaponMasteryFor,canPushTarget:sr29CanPushTarget,applyMasteryPush:sr29ApplyMasteryPush,repeatSaveAfterDamage:sr29RepeatSaveAfterDamage,damagePlayer:typeof damagePlayer==='function'?damagePlayer:null,damageHero:typeof sr12DamageHero==='function'?sr12DamageHero:null,damageEnemy:typeof sr12ApplyDamage==='function'?sr12ApplyDamage:null,advanceIndex:typeof sr12AdvanceIndex==='function'?sr12AdvanceIndex:null,endRound:typeof sr12EndRound==='function'?sr12EndRound:null,beginHeroTurn:typeof sr12BeginHeroTurn==='function'?sr12BeginHeroTurn:null,beginEnemyTurn:sr29BeginEnemyTurn,enemyTurn:typeof sr12EnemyTurn==='function'?sr12EnemyTurn:null,chooseTargetSave:sr29SoloChooseTargetSaveAbility,multiplayerStartGrapple:sr29MpStartGrapple,multiplayerResolveGrappleSave:sr29MpResolveGrappleSave,multiplayerPruneGrappleChallenges:sr29MpPruneGrappleChallenges,multiplayerGrappleMovePlan:sr29MpGrappleMovePlan,multiplayerVoluntaryMovementEligibility:sr29MpVoluntaryMovementEligibility,multiplayerEscapeGrapple:sr29MpEscapeGrapple,reconcileAbstractGrapples:sr29ReconcileAbstractGrapples,appendageCapacity:sr29CreatureGrappleAppendageCapacity,nextAppendageSlot:sr29NextMonsterAppendageSlot};
 }
