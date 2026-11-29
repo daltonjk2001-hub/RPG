@@ -423,6 +423,11 @@ function sr35ResourcePlanForSpend(args,actor){
 }
 function sr35Wrap(name,operation,validator,details,actorResolver){
  const resolver=actorResolver||((args)=>args?.[0]?.character||args?.[0]||state?.character);
+ if(name==='longRest'||name==='shortRest'){
+  validator=()=>sr35PlanResourceReset({rest:name==='longRest'?'long':'short',inCombat:!!state?.combat});
+ }else if(name==='sr134RefreshResources'||name==='sr15RefreshOne'){
+  validator=args=>sr35PlanResourceReset({rest:String(args?.[1]||''),inCombat:!!state?.combat});
+ }
  if(name==='buy'&&typeof buy==='function')buy=sr35WrapMutation(buy,operation,()=>state?.character,(args,actor)=>sr35PlanPurchase({name:args[0],price:args[1],gold:actor?.gold}),details);
  else if(name==='equip'&&typeof equip==='function')equip=sr35WrapMutation(equip,operation,()=>state?.character,(args,actor)=>sr35PlanInventoryEquip({inventory:actor?.inventory,index:args[0]}),details);
  else if(name==='useItem'&&typeof useItem==='function')useItem=sr35WrapMutation(useItem,operation,()=>state?.character,(args,actor)=>sr35PlanInventoryConsume({inventory:actor?.inventory,index:args[0]}),details);
@@ -519,7 +524,14 @@ function sr35Wrap(name,operation,validator,details,actorResolver){
    heal:()=>typeof heal==='function'?heal:null,
    castSpell:()=>typeof castSpell==='function'?castSpell:null,
    sr3DealToEnemy:()=>typeof sr3DealToEnemy==='function'?sr3DealToEnemy:null,
-   sr14Spend:()=>typeof sr14Spend==='function'?sr14Spend:null
+   sr14Spend:()=>typeof sr14Spend==='function'?sr14Spend:null,
+   longRest:()=>typeof longRest==='function'?longRest:null,
+   shortRest:()=>typeof shortRest==='function'?shortRest:null,
+   sr12HostApply:()=>typeof sr12HostApply==='function'?sr12HostApply:null,
+   sr20ConsumeSupply:()=>typeof sr20ConsumeSupply==='function'?sr20ConsumeSupply:null,
+   sr29SoloDeathSave:()=>typeof sr29SoloDeathSave==='function'?sr29SoloDeathSave:null,
+   sr12DeathSave:()=>typeof sr12DeathSave==='function'?sr12DeathSave:null,
+   sr10CompanionTurn:()=>typeof sr10CompanionTurn==='function'?sr10CompanionTurn:null
   };
   const original=map[name]?.();
   if(original)map[name] = ()=>{};
@@ -551,6 +563,10 @@ function sr35Wrap(name,operation,validator,details,actorResolver){
    case'sr12DamageHero':sr12DamageHero=wrapped;break;case'sr4DamageHero':sr4DamageHero=wrapped;break;case'sr12ApplyDamage':sr12ApplyDamage=wrapped;break;
    case'sr18MonsterApplyDamage':sr18MonsterApplyDamage=wrapped;break;case'heal':heal=wrapped;break;case'castSpell':castSpell=wrapped;break;
    case'sr3DealToEnemy':sr3DealToEnemy=wrapped;break;case'sr14Spend':sr14Spend=wrapped;break;
+   case'longRest':longRest=wrapped;break;case'shortRest':shortRest=wrapped;break;
+   case'sr12HostApply':sr12HostApply=wrapped;break;case'sr20ConsumeSupply':sr20ConsumeSupply=wrapped;break;
+   case'sr29SoloDeathSave':sr29SoloDeathSave=wrapped;break;case'sr12DeathSave':sr12DeathSave=wrapped;break;
+   case'sr10CompanionTurn':sr10CompanionTurn=wrapped;break;
   }
 }
 function sr35WrapCore(name,operation,validator,details){
