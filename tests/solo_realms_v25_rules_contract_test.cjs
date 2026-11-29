@@ -215,6 +215,11 @@ try{
  T25.setNextSavingThrowChoice(saveChoiceHero,'fail');
  const voluntarySavePanel=T25.rulesetPanel();
  assert('Adventure UI exposes an explicit one-shot choice to fail the next saving throw',voluntarySavePanel.includes('id="sr25-saving-throw-choice"')&&voluntarySavePanel.includes('data-sr25-save-choice="fail"')&&voluntarySavePanel.includes('data-sr25-save-choice="roll"')&&voluntarySavePanel.includes('set to fail voluntarily'));
+ const rulesQuickReference=T25.rulesQuickReference();
+ assert('Adventure quick reference is generated from the rules registry and includes the official DC ladder',rulesQuickReference.includes('id="sr25-quick-rules"')&&rulesQuickReference.includes('DC 5')&&rulesQuickReference.includes('DC 30'));
+ assert('Quick reference explains group checks, opposed-check ties, concentration and fictional rest time',rulesQuickReference.includes('at least half the group succeeds')&&rulesQuickReference.includes('tie leaves the situation unchanged')&&rulesQuickReference.includes('Constitution save')&&rulesQuickReference.includes('1 in-game hour')&&rulesQuickReference.includes('8 in-game hours'));
+ assert('Quick reference labels its limits rather than claiming complete class/spell rules coverage',rulesQuickReference.includes('not a full rules glossary')&&rulesQuickReference.includes('Resource recovery has additional class and eligibility rules'));
+
  const voluntarySave=T25.resolveCreatureSavingThrow(saveChoiceHero,'WIS',[20],3,15,{});
  const followingSave=T25.resolveCreatureSavingThrow(saveChoiceHero,'WIS',[15],3,15,{});
  assert('Voluntary failure consumes the next-save choice even when a natural 20 was rolled',voluntarySave.chosenToFail===true&&voluntarySave.success===false&&voluntarySave.total===null&&!saveChoiceHero._sr25NextSaveChoice,JSON.stringify(voluntarySave));
