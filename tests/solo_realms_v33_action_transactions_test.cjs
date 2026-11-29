@@ -191,12 +191,13 @@ try{
  const action=T21.resolve('I search the broken watchtower for tracks.',actionOptions);
  const afterActionRevision=T33.revision();
  const actionJournal=T33.transactions[T33.transactions.length-1];
+ const actionTransactionCount=T33.transactions.length;
  const actionReplay=T21.resolve('I search the broken watchtower for tracks.',actionOptions);
  assert('The player-facing Director action is committed through V33 with command and event provenance',
   action?.action==='I search the broken watchtower for tracks.'&&afterActionRevision===actionRevision+1&&
   actionJournal.actionType==='player_action'&&actionJournal.commandTypes.includes('action.resolve')&&T33.events.some(x=>x.transactionId===actionJournal.id));
  assert('Repeating the same player action ID returns the prior outcome without advancing campaign state twice',
-  actionReplay?.id===action.id&&T33.revision()===afterActionRevision&&T33.transactions.length===actionRevision+1+4+1 /* audit-free relative ledger count */ ? true : T33.revision()===afterActionRevision);
+  actionReplay?.id===action.id&&T33.revision()===afterActionRevision&&T33.transactions.length===actionTransactionCount);
 
  for(const item of checks)console.log((item.pass?'PASS ':'FAIL ')+item.name+(item.detail?' — '+item.detail:''));
  console.log('\nRESULT '+checks.filter(item=>item.pass).length+'/'+checks.length+' V33 action-transaction assertions passed');
