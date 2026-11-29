@@ -786,6 +786,26 @@ try{
  const repeatedStepOfWind=T.gameplay.runFeature(windMonkPlayer,'stepOfWind','dash');
  assert('Step of the Wind cannot be used twice in one combat turn or spend a second Focus point',repeatedStepOfWind===false&&windMonk.resourcesByClass.Monk.focus===1&&windMonk.bonusActionSpent===true&&windMonk.movement===40,JSON.stringify({repeatedStepOfWind,focus:windMonk.resourcesByClass?.Monk?.focus,bonusActionSpent:windMonk.bonusActionSpent,movement:windMonk.movement}));
 
+ const priorDivineSparkRandom=math.random;
+ try{
+   math.random=()=>0.5;
+   const divineSparkCaster=actor({id:'divine-spark-caster',name:'Divine Spark Cleric',classId:'Cleric',level:5,classLevels:{Cleric:5},stats:{STR:10,DEX:10,CON:12,INT:10,WIS:18,CHA:10},resourcesByClass:{Cleric:{channel:1,channelMax:2}},actionSpent:false,bonusActionSpent:false});
+   const divineSparkCasterPlayer={id:'divine-spark-caster',name:'Divine Spark Cleric',connected:true,character:divineSparkCaster};
+   const proficientConTarget=actor({id:'divine-spark-proficient-target',name:'Constitution-Skilled Target',hp:40,maxHp:40,stats:{STR:10,DEX:10,CON:10,INT:10,WIS:10,CHA:10},saves:{CON:7},pos:{x:2,y:1}});
+   T18.state={character:divineSparkCaster,campaign:{day:1,region:'Divine Spark Test',location:'Divine Spark Test',visited:[],companions:[],npcs:[],sideQuests:[],story:{},flags:{},mainQuest:{kind:'test',title:'Divine Spark Test',goal:'Validate typed Constitution save'},multiplayer:{active:false,players:[divineSparkCasterPlayer]}},combat:{mp:null,heroPos:{x:1,y:1},target:0,enemies:[proficientConTarget],round:1,map:{width:8,height:6,terrain:[]}},log:[]};
+   const proficientBefore=proficientConTarget.hp;
+   const proficientCast=T.gameplay.runFeature(divineSparkCasterPlayer,'divineSpark','harm');
+   const proficientDamage=proficientBefore-proficientConTarget.hp;
+   assert('Divine Spark uses the creature CON save bonus through V25 and halves damage on a successful save',proficientCast===true&&proficientDamage===4&&proficientConTarget.hp===36&&divineSparkCaster.resourcesByClass.Cleric.channel===0&&divineSparkCaster.actionSpent===true,JSON.stringify({proficientCast,proficientDamage,hp:proficientConTarget.hp,remainingChannel:divineSparkCaster.resourcesByClass.Cleric.channel,log:T18.state.log}));
+   const legendarySparkCaster=actor({id:'legendary-spark-caster',name:'Legendary Spark Cleric',classId:'Cleric',level:5,classLevels:{Cleric:5},stats:{STR:10,DEX:10,CON:12,INT:10,WIS:18,CHA:10},resourcesByClass:{Cleric:{channel:1,channelMax:2}},actionSpent:false,bonusActionSpent:false});
+   const legendarySparkPlayer={id:'legendary-spark-caster',name:'Legendary Spark Cleric',connected:true,character:legendarySparkCaster};
+   const legendarySparkTarget=actor({id:'legendary-spark-target',name:'Legendary Target',hp:40,maxHp:40,stats:{STR:10,DEX:10,CON:10,INT:10,WIS:10,CHA:10},saves:{CON:0},legendaryResistance:{maxUses:1,remainingUses:1},pos:{x:2,y:1}});
+   T18.state={character:legendarySparkCaster,campaign:{day:1,region:'Divine Spark LR Test',location:'Divine Spark LR Test',visited:[],companions:[],npcs:[],sideQuests:[],story:{},flags:{},mainQuest:{kind:'test',title:'Divine Spark LR Test',goal:'Validate Legendary Resistance'},multiplayer:{active:false,players:[legendarySparkPlayer]}},combat:{mp:null,heroPos:{x:1,y:1},target:0,enemies:[legendarySparkTarget],round:1,map:{width:8,height:6,terrain:[]}},log:[]};
+   const legendaryBefore=legendarySparkTarget.hp;
+   const legendaryCast=T.gameplay.runFeature(legendarySparkPlayer,'divineSpark','harm');
+   const legendaryDamage=legendaryBefore-legendarySparkTarget.hp;
+   assert('Divine Spark respects Legendary Resistance and consumes one use to turn a failed CON save into half damage',legendaryCast===true&&legendaryDamage===4&&legendarySparkTarget._sr25LegendaryResistance?.remainingUses===0&&legendarySparkTarget.hp===36,JSON.stringify({legendaryCast,legendaryDamage,hp:legendarySparkTarget.hp,resistance:legendarySparkTarget._sr25LegendaryResistance,log:T18.state.log}));
+ }finally{math.random=priorDivineSparkRandom;T18.state={character:actor(),campaign:{},combat:null,log:[]};}
  const fatigueMonster=actor({id:'fatigue-monster',name:'Fatigued Monster',pos:{x:1,y:1},baseSpeed:30,speed:30,exhaustion:2,speedPenalty:5});
  const fatigueMonsterHero=actor({id:'fatigue-monster-target',name:'Fatigue Monster Target'});
  const fatigueTerrain=[];for(let x=0;x<8;x++)for(let y=0;y<6;y++)fatigueTerrain.push({x,y,kind:'floor'});
