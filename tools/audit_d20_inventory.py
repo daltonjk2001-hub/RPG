@@ -109,32 +109,89 @@ class Candidate:
     excerpt: str
 
 
-def _owner(text: str, pos: int) -> str:
-    prefix = text[max(0, pos - 6000):pos]
-    patterns = (
-        re.compile(r"\bfunction\s+([A-Za-z_$][\w$]*)\s*\("),
-        re.compile(r"\b([A-Za-z_$][\w$]*)\s*:\s*function\s*\("),
-        re.compile(r"\b(?:const|let|var)\s+([A-Za-z_$][\w$]*)\s*=\s*function\s*\("),
-    )
-    latest = (-1, "")
-    for pattern in patterns:
-        for match in pattern.finditer(prefix):
-            if match.start() > latest[0]:
-                latest = (match.start(), match.group(1))
-    return latest[1] or "<top-level-or-anonymous>"
+
+def _skip_literal_or_comment(text: str, index: int) -> int:
+    """Skip a quoted string, template literal, or comment, returning its end."""
+    if text.startswith("//", index):
+        end = text.find("\n", index + 2)
+        return len(text) if end < 0 else end
+    if text.startswith("/*", index):
+        end = text.find("*/", index + 2)
+        return len(text) if end < 0 else end + 2
+    quote = text[index]
+    if quote in ("'", '"', "\`"):
+        i = index + 1
+        while i < len(text):
+            if text[i] == "\\":
+                i += 2
+                continue
+            if text[i] == quote:
+                return i + 1
+            i += 1
+        return len(text)
+    return index
+
+
+def _matching_delimiter(text: str, opening: int, left: str, right: str) -> int:
+    """Return the matching delimiter, ignoring string and comment contents."""
+    depth = 0
+    i = opening
+    while i < len(text):
+        skipped = _skip_literal_or_comment(text, i)
+        if skipped != i:
+            i = skipped
+            continue
+        char = text[i]
+        if char == left:
+            depth += 1
+        elif char == right:
+            depth -= 1
+            if depth == 0:
+                return i
+        i += 1
+    return len(text) - 1
+
+
+def _function_ranges(text: str) -> list[tuple[int, int, int, str]]:
+    """Find ordinary declarations and named function expressions with real body ranges."""
+    pattern = re.compile(r"\bfunction\s*([A-Za-z_$][\w$]*)?\s*\(")
+    ranges: list[tuple[int, int, int, str]] = []
+    for match in pattern.finditer(text):
+        open_paren = text.find("(", match.start(), match.end())
+        close_paren = _matching_delimiter(text, open_paren, "(", ")")
+        i = close_paren + 1
+        while i < len(text) and text[i].isspace():
+            i += 1
+        if i >= len(text) or text[i] != "{":
+            continue
+        end = _matching_delimiter(text, i, "{", "}") + 1
+        name = match.group(1) or ""
+        if not name:
+            before = text[max(0, match.start() - 180):match.start()]
+            assigned = re.search(r"([A-Za-z_$][\w$]*)\s*=\s*$", before)
+            property_name = re.search(r"([A-Za-z_$][\w$]*)\s*:\s*$", before)
+            name = (assigned or property_name).group(1) if (assigned or property_name) else "<anonymous>"
+        ranges.append((match.start(), i, end, name))
+    return ranges
 
 
 def inventory(text: str) -> list[Candidate]:
     found: list[Candidate] = []
+    ranges = _function_ranges(text)
     for match in ROLL.finditer(text):
-        start = max(0, match.start() - 550)
-        end = min(len(text), match.end() + 1200)
-        window = text[start:end]
-        # A d20 roll is attack/save-like only when its nearby calculation includes
-        # both a target/defence term and an adjudicating comparison.
-        if not CONTEXT.search(window) or not COMPARISON.search(window):
+        owners = [item for item in ranges if item[1] <= match.start() < item[2]]
+        if not owners:
+            owner = "<top-level-or-anonymous>"
+            scope = text[max(0, match.start() - 500):min(len(text), match.end() + 900)]
+        else:
+            # The smallest enclosing function is the actual call owner, not whichever
+            # unrelated function declaration happened to occur most recently in 6 KB.
+            _, body_start, body_end, owner = min(owners, key=lambda item: item[2] - item[1])
+            scope = text[body_start:body_end]
+        # Inspect only the enclosing function. This avoids attributing the next nearby
+        # function's AC/DC comparison to a roller that merely returns a d20.
+        if not CONTEXT.search(scope) or not COMPARISON.search(scope):
             continue
-        owner = _owner(text, match.start())
         line = text.count("\n", 0, match.start()) + 1
         line_start = text.rfind("\n", 0, match.start()) + 1
         line_end = text.find("\n", match.end())
@@ -142,12 +199,10 @@ def inventory(text: str) -> list[Candidate]:
             line_end = min(len(text), line_start + 220)
         excerpt = re.sub(r"\s+", " ", text[line_start:line_end]).strip()[:240]
         found.append(Candidate(line, owner, excerpt))
-    # One report row per roll owner and physical line, even when a helper uses two d20s.
     unique = {}
     for item in found:
         unique[(item.line, item.owner)] = item
     return sorted(unique.values(), key=lambda item: (item.line, item.owner))
-
 
 def check(text: str, label: str = "generated-runtime", print_report: bool = True) -> bool:
     candidates = inventory(text)
