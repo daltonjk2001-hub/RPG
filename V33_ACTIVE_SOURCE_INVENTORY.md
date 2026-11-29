@@ -28,6 +28,7 @@
 | playerAttack | V17/V11 player-facing attack route, watched by V30 | player_attack |
 | sr12HeroAction | V17/V12 tactical action route, watched by V30 | hero_action |
 | sr14CastSpellComplete | V17 spell completion route, watched by V30 | spell_cast |
+| sr14SavingThrow / sr133HeroSave | V25 typed saving-throw adapters, V29 condition/death-save rules, V30 effect/Indomitable interactions | Mechanics-level helpers; they join the outer spell, monster-turn, damage/concentration or feature transaction rather than opening separate commits for each roll. |
 | sr14RunFeature | Class-feature dispatcher and save/attack repair layers | feature_use |
 | longRest / shortRest | Legacy rest handlers with V29/V30 condition, exhaustion and feature-use adapters | long_rest / short_rest |
 | sr18AdvanceWorld | V18 world clock / V21 watch integration | time_advance |
