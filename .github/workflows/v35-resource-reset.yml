@@ -42,5 +42,5 @@ jobs:
           SR35_TEST_SCOPE=handlers node tests/solo_realms_v35_domain_architecture_test.cjs
           SR35_TEST_SCOPE=inventory node tests/solo_realms_v35_domain_architecture_test.cjs
           node tests/solo_realms_v35_resource_reset_test.cjs
-          node tests/solo_realms_v35_domain_architecture_test.cjs
+          SR35_TEST_SCOPE=multiplayer node tests/solo_realms_v35_domain_architecture_test.cjs
           python tools/audit_active_mutations.py --self-test --check
