@@ -552,11 +552,20 @@ function sr33WrapFunction(original,actionType,describe){
   const tx=sr33RunLegacy(actionType,detail,()=>original.apply(this,args));
   if(tx.status==='committed'||tx.status==='replayed'||tx.status==='nested')return tx.result;
   if(tx.status==='rejected'&&typeof toast==='function'){
-   const message=tx.reason==='stale-revision'
-    ?'The campaign changed while this action was being prepared. Submit the action again.'
-    :tx.reason==='idempotency-key-conflict'
-     ?'This action ID was already used for a different request. Submit it again as a new action.'
-     :'Action was not applied: '+String(tx.errors?.[0]||tx.reason||'transaction validation failed').slice(0,180);
+   const failure=String(tx.errors?.[0]||tx.reason||'transaction validation failed');
+   const distance=Number(detail?.payload?.distanceFeet),maximum=Number(detail?.payload?.maxRangeFeet);
+   let message;
+   if(tx.reason==='stale-revision'){
+    message='The campaign changed while this action was being prepared. Submit the action again.';
+   }else if(tx.reason==='idempotency-key-conflict'){
+    message='This action ID was already used for a different request. Submit it again as a new action.';
+   }else if(failure.includes('target-out-of-range')&&Number.isFinite(distance)&&Number.isFinite(maximum)){
+    message=String(detail?.entryPoint||'').toLowerCase().includes('spell')
+     ?'That spell reaches '+maximum+' ft.'
+     :'Target is '+distance+' ft away; your weapon reaches '+maximum+' ft.';
+   }else{
+    message='Action was not applied: '+failure.slice(0,180);
+   }
    try{toast(message);}catch(error){}
   }
   return false;
