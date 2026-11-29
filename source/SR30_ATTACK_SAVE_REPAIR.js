@@ -377,6 +377,8 @@ if(typeof sr12ApplyDamage==='function'){
   return result;
  };
 }
+ if(globalThis.__SR29_TEST)globalThis.__SR29_TEST.applyEnemyDamage=sr12ApplyDamage;
+ if(globalThis.__SR18_TEST)globalThis.__SR18_TEST.typedDamage=sr12ApplyDamage;
 if(typeof sr11HeroAttack==='function'){
  const sr30PriorHeroAttack=sr11HeroAttack;
  sr11HeroAttack=function(...args){return sr30WatchEnemyDamage(()=>sr30PriorHeroAttack.apply(this,args));};
