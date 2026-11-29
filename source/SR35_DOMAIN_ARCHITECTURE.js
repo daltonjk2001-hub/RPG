@@ -683,6 +683,22 @@ function sr35Wrap(name,operation,validator,details,actorResolver){
   const item=(actor?.inventory||[]).find(x=>(x.type==='gem'||x.type==='material'||/diamond|ruby|pearl|ivory/i.test(x.name))&&Number(x.value||0)>=cost&&Number(x.count||0)>0);
   return item?{ok:true}:{ok:false,reason:'spell-material-component-not-owned'};
  },details);
+ else if(name==='sr30ApplyIndomitable'&&typeof sr30ApplyIndomitable==='function'){
+  const prior=sr30ApplyIndomitable;
+  sr30ApplyIndomitable=function(result,character,ability,rerollFactory,options={}){
+   const uses=Math.max(0,Math.floor(Number(character?.indomitableUses)||0));
+   const level=typeof sr30Strict2024==='function'&&sr30Strict2024()
+    ?(typeof sr30ClassLevel==='function'?sr30ClassLevel(character,'Fighter'):0):9;
+   const eligible=options?.allowIndomitableReroll!==false&&character?.indomitableReady===true&&uses>0&&
+    result?.success!==true&&result?.chosenToFail!==true&&result?.autoFail!==true&&
+    typeof rerollFactory==='function'&&level>=9;
+   // A failed save with no prepared Indomitable is a pure no-op. Do not open a
+   // transaction for that branch or replace the original save result with false.
+   if(!eligible)return prior.call(this,result,character,ability,rerollFactory,options);
+   return sr35WrapMutation(prior,operation,()=>character,null,details)
+    .call(this,result,character,ability,rerollFactory,options);
+  };
+ }
  else{
   const map={
    addItem:()=>typeof addItem==='function'?addItem:null,
