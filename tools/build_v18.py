@@ -71,6 +71,34 @@ def inject_ui_theme(template: str, css: str) -> str:
 
 def build_runtime() -> str:
     base = SRC.read_text(encoding="utf-8")
+    # V30 P2 — hero-save requests use one options contract end-to-end.
+    # The legacy function remains the d20/bonus producer, but it now honors
+    # explicit mode, DC, and auto-fail fields instead of silently discarding them.
+    hero_save_signature = "function sr133HeroSave(c,ability,player,attacker){"
+    if base.count(hero_save_signature) != 1:
+        raise SystemExit("Expected one legacy hero-save producer for the V30 P2 options contract.")
+    base = base.replace(hero_save_signature, "function sr133HeroSave(c,ability,player,attacker,options={}){", 1)
+    hero_save_modes = """  let advantage=abilityKey==='DEX'&&!!c?.dodging&&Number(c?.speed??c?.movement??30)!==0;
+  let disadvantage=abilityKey==='DEX'&&sr11Has(c,'restrained');
+  if(advantage&&disadvantage){advantage=false;disadvantage=false;}"""
+    if base.count(hero_save_modes) != 1:
+        raise SystemExit("Expected one legacy hero-save Advantage/Disadvantage block.")
+    base = base.replace(hero_save_modes, """  const requestedMode=String(options?.mode||'').toLowerCase();
+  let advantage=abilityKey==='DEX'&&!!c?.dodging&&Number(c?.speed??c?.movement??30)!==0;
+  let disadvantage=abilityKey==='DEX'&&sr11Has(c,'restrained');
+  if(requestedMode==='advantage'){advantage=true;disadvantage=false;}
+  else if(requestedMode==='disadvantage'){advantage=false;disadvantage=true;}
+  else if(requestedMode==='normal'){advantage=false;disadvantage=false;}
+  else{advantage=advantage||options?.advantage===true;disadvantage=disadvantage||options?.disadvantage===true;if(advantage&&disadvantage){advantage=false;disadvantage=false;}}""", 1)
+    old_hero_auto_fail = "autoFail=(abilityKey==='STR'||abilityKey==='DEX')&&(sr11Has(c,'paralyzed')||sr11Has(c,'unconscious'));"
+    if base.count(old_hero_auto_fail) != 1:
+        raise SystemExit("Expected one legacy hero-save auto-fail expression.")
+    base = base.replace(old_hero_auto_fail, "autoFail=options?.autoFail===true||((abilityKey==='STR'||abilityKey==='DEX')&&(sr11Has(c,'paralyzed')||sr11Has(c,'unconscious')));", 1)
+    old_hero_dc = "dc=Number(attacker?.saveDC)||0;"
+    if base.count(old_hero_dc) != 1:
+        raise SystemExit("Expected one legacy hero-save DC expression.")
+    base = base.replace(old_hero_dc, "dc=Number(options?.dc??options?.saveDC??attacker?.saveDC)||0;", 1)
+
     # Long-casting recovery spells must select an explicitly chosen remote
     # campaign member even outside tactical multiplayer combat.
     multiplayer_ally_target = "const targetPlayer=allyId&&isMP?state.campaign.multiplayer.players.find(p=>p.id===allyId):player;"
@@ -370,21 +398,21 @@ def build_runtime() -> str:
     # exact modifier already calculated by their caller.
     direct_attack_checks = [
         ("let r=die(20)+p.attack;if(r>=enemy.ac)",
-         "let r=die(20)+p.attack;if(sr25AttackTotalSuccess(r,p.attack,enemy.ac))", 2),
+         "let r=die(20)+p.attack,attackResult=sr25ResolveAttackTotal(r,p.attack,enemy.ac);if(attackResult?.success)", 2),
         ("let r=die(20)+p.attack+(c.nextAttackBonus||0);if(r>=enemy.ac)",
-         "let r=die(20)+p.attack+(c.nextAttackBonus||0);if(sr25AttackTotalSuccess(r,p.attack+(c.nextAttackBonus||0),enemy.ac))", 1),
+         "let r=die(20)+p.attack+(c.nextAttackBonus||0),attackResult=sr25ResolveAttackTotal(r,p.attack+(c.nextAttackBonus||0),enemy.ac);if(attackResult?.success)", 1),
         ("const r=die(20)+p.attack;if(r>=e.ac)",
-         "const r=die(20)+p.attack;if(sr25AttackTotalSuccess(r,p.attack,e.ac))", 2),
+         "const r=die(20)+p.attack,attackResult=sr25ResolveAttackTotal(r,p.attack,e.ac);if(attackResult?.success)", 2),
         ("const r=die(20)+ally.attack;if(r>=target.ac)",
-         "const r=die(20)+ally.attack;if(sr25AttackTotalSuccess(r,ally.attack,target.ac))", 1),
+         "const r=die(20)+ally.attack,attackResult=sr25ResolveAttackTotal(r,ally.attack,target.ac);if(attackResult?.success)", 1),
         ("const r=die(20)+(p.attack||0);if(r>=target.ac)",
-         "const r=die(20)+(p.attack||0);if(sr25AttackTotalSuccess(r,(p.attack||0),target.ac))", 1),
+         "const r=die(20)+(p.attack||0),attackResult=sr25ResolveAttackTotal(r,(p.attack||0),target.ac);if(attackResult?.success)", 1),
         ("const r=die(20)+p.attack;if(r>=enemy.ac)",
-         "const r=die(20)+p.attack;if(sr25AttackTotalSuccess(r,p.attack,enemy.ac))", 1),
+         "const r=die(20)+p.attack,attackResult=sr25ResolveAttackTotal(r,p.attack,enemy.ac);if(attackResult?.success)", 1),
         ("const r=die(20)+mod(c.stats.DEX)+profBonus();if(r>=e.ac)",
-         "const r=die(20)+mod(c.stats.DEX)+profBonus();if(sr25AttackTotalSuccess(r,mod(c.stats.DEX)+profBonus(),e.ac))", 1),
+         "const r=die(20)+mod(c.stats.DEX)+profBonus(),attackResult=sr25ResolveAttackTotal(r,mod(c.stats.DEX)+profBonus(),e.ac);if(attackResult?.success)", 1),
         ("const r=die(20)+(Number(p.attack)||0);if(r>=e.ac)",
-         "const r=die(20)+(Number(p.attack)||0);if(sr25AttackTotalSuccess(r,(Number(p.attack)||0),e.ac))", 1),
+         "const r=die(20)+(Number(p.attack)||0),attackResult=sr25ResolveAttackTotal(r,(Number(p.attack)||0),e.ac);if(attackResult?.success)", 1),
     ]
     for old_check, new_check, expected_count in direct_attack_checks:
         actual_count = base.count(old_check)
@@ -394,6 +422,24 @@ def build_runtime() -> str:
                 f"found {actual_count}; inspect V17 companion/feature paths before rebuilding."
             )
         base = base.replace(old_check, new_check)
+
+    # Only live damage owners receive critical extra dice. Historical migrated
+    # handlers still consume typed results, but are not granted a new damage path.
+    critical_damage_repairs = [
+        ("if(attackResult?.success)sr3DealToEnemy(e,rollDice(p.damage),p.name);",
+         "if(attackResult?.success){const damageDice=p.damage||'1d4',damage=rollDice(damageDice)+(attackResult.critical?rollDice(sr18CriticalExtraDice(damageDice)):0);sr3DealToEnemy(e,damage,p.name);}", 1),
+        ("if(attackResult?.success){const dmg=rollDice('1d6')+mod(c.stats.DEX);",
+         "if(attackResult?.success){const damageDice='1d6',dmg=rollDice(damageDice)+(attackResult.critical?rollDice(sr18CriticalExtraDice(damageDice)):0)+mod(c.stats.DEX);", 1),
+        ("if(attackResult?.success){const dmg=rollDice(p.damage||'1d4');",
+         "if(attackResult?.success){const damageDice=p.damage||'1d4',dmg=rollDice(damageDice)+(attackResult.critical?rollDice(sr18CriticalExtraDice(damageDice)):0);", 1),
+    ]
+    for old_damage, new_damage, expected_count in critical_damage_repairs:
+        count = base.count(old_damage)
+        if count != expected_count:
+            raise SystemExit(
+                f"Expected {expected_count} live direct-total critical damage owners for {old_damage!r}; found {count}."
+            )
+        base = base.replace(old_damage, new_damage)
 
     # Route ordinary target saving throws through the V25 typed save resolver.
     # Death saves remain dedicated procedures because their natural 1/20 rules
