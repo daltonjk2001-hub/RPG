@@ -364,19 +364,21 @@ Some work can run in parallel after the required contracts exist. No later phase
 
 ## What is already done versus what remains
 
-### V23–V29.78 foundations already merged
+### V23–V31 foundations already merged
 - Natural-language-first Adventure input, local no-roll/check planning, feasibility guards, and connected plan validation.
 - The Chronicler client and provider-neutral Worker gateway code, with bounded tasks/requests, server-side secrets, Turnstile verification, and rate limiting; production deployment and user identity are not assumed.
 - Persisted campaign rules profiles, the 2024 SRD 5.2.1 baseline, explicit Solo Realms house-rule switches, DC provenance, and typed d20 services.
 - Typed attack resolution for inventoried call sites, ordinary saving-throw adapters, voluntary-failure service support, and persisted Legendary Resistance counters.
 - The V29 condition registry, duration/expiry model, Exhaustion, grapple/shove/push/pull, source-aware condition effects, tactical teleport integrations, death/revival foundations, and long-casting workflows.
 - Player-stage guidance, campaign objectives, save validation, reward deduplication, and the connected five-beat player-journey regression.
+- V30: the seven P1 and two P2 attack/save source-audit findings are repaired and covered by final-runtime regression tests; the generated build includes a semantic d20 inventory guard.
+- V31: Help/Vex, Advantage/Disadvantage aggregation, threatened ranged attacks, solo cover, player/monster weapon range and reach, and supported weapon-mastery dispatch are repaired and covered by final-runtime regression tests.
 - Reproducible standalone/PWA/Pages builds, Node 20 hardening, Node 22 full regression, and main-branch Pages publication after regression.
 
 These are implemented foundations with explicitly bounded scopes. They do not prove complete rules, world simulation, production AI deployment, full multiplayer reliability, balance, or human playability.
 
 ### Not yet complete
-- Exhaustive active and legacy attack/save/feature call-site inventory and one transaction boundary for consequential mechanics.
+- Exhaustive active and legacy attack/save/feature call-site inventory beyond the repaired V30/V31 matrix, plus one transaction boundary for consequential mechanics.
 - Complete action economy, damage/mitigation, spell, class/subclass, feat, multiclass, rest, and resource parity across supported paths.
 - Fully extracted domain/transaction architecture and idempotent campaign event pipeline.
 - Canonical campaign facts, provenance, entity knowledge boundaries, and long-horizon memory.
@@ -386,4 +388,4 @@ These are implemented foundations with explicitly bounded scopes. They do not pr
 - Verified production Worker deployment, campaign-scoped identity/authorization where required, usage/cost monitoring, and model evaluation.
 - Production-grade co-op authority, real two-device reconnect/concurrency validation, and human multi-session playtests.
 
-The next code work should advance Phase 1 and the P0/P1 workstreams in DND_IMPLEMENTATION_BACKLOG.md, not add another isolated feature. The design is the destination; the roadmap is the controlled path to reach it.
+The V32 audit snapshot is recorded in [V32_REPOSITORY_AUDIT.md](V32_REPOSITORY_AUDIT.md). The next code work should advance Phase 1 and the P0/P1 workstreams in DND_IMPLEMENTATION_BACKLOG.md, not add another isolated feature. The design is the destination; the roadmap is the controlled path to reach it.
