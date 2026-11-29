@@ -35,6 +35,8 @@ The ledger captures resource fields and aliases used by supported classes, spell
 
 The V15 class-resource implementation remains the gameplay authority for the underlying refresh rules; V35 observes and validates its invocation rather than duplicating each class's refresh formulas.
 
+V35.1 closes a solo-turn reset mismatch: the legacy solo initiative reset now also clears Bonus Action availability and the per-turn leveled-spell lock, matching the existing multiplayer turn-start contract. The focused `tests/solo_realms_v35_resource_reset_test.cjs` suite exercises resource spend/rejection, short-rest class recovery and Hit Dice, long-rest class pools/spell slots/Hit Dice/death-state recovery, solo and multiplayer turn starts, round-end Reaction refresh, transaction linkage, and campaign JSON persistence. It runs independently in the V35 Resource Reset GitHub Actions workflow.
+
 ### Rules and DC provenance
 
 Committed V33 commands and typed d20 results receive the selected campaign profile ID/version, house-rule snapshot and DC source. The strict `dnd-2024-srd-5.2.1` profile cannot enable Solo Realms house-rule flags. The `solo-realms-v24-enhanced` profile remains separate and is not represented as a faithful 2014 rules profile.
