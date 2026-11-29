@@ -27,8 +27,8 @@ const context={
 };
 context.globalThis=context;
 vm.runInNewContext(scripts[0],context,{timeout:60000,filename:'Solo_Realms_V35_Resource_Reset'});
-const T35=context.window.__SR35_TEST,T33=context.__SR33_TEST;
-if(!T35||T35.version!=='35.0.0'||!T33)throw new Error('V35 domain ledger or V33 transaction API missing.');
+const T35=context.window.__SR35_TEST,T34=context.__SR34_TEST,T33=context.__SR33_TEST;
+if(!T35||T35.version!=='35.0.0'||!T34||!T33)throw new Error('V35 domain ledger or V33 transaction API missing.');
 const checks=[];
 function assert(name,value,detail=''){checks.push({name,pass:!!value,detail:String(detail||'')});}
 function hero(extra={}){
@@ -49,10 +49,11 @@ function fresh(character=hero()){
   combat:null,log:[],view:'adventure'};
 }
 function install(character=hero()){
- T35.state=fresh(character);
+ T34.state=fresh(character);
+ const state=T34.state;
  T35.ensureLedger();
  T35.ensureCharacterResources(character);
- return T35.state;
+ return state;
 }
 function lastEvent(){const rows=T35.mutationLedger();return rows[rows.length-1]||null;}
 function lastTx(){const rows=T33.transactions;return rows[rows.length-1]||null;}
