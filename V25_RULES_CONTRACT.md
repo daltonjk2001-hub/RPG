@@ -116,3 +116,8 @@ The gap-closure branch adds `sr25CharacterLevel(character)`. A valid explicit to
 The gap-closure branch adds `group-ability-check` and `opposed-ability-check` as explicit validated mechanic request types. A group request must contain a DC and 1–20 uniquely identified participants; an opposed request must contain exactly two. Each participant must name a skill or ability. The validation contract rejects client/Director supplied dice, numeric modifiers, Advantage, and Disadvantage.
 
 `sr25ResolveStructuredAbilityCheckRequest(request, actorResolver, options)` resolves each participant ID against trusted campaign state, derives their skill or ability modifier from the character record, and generates the d20 locally. The model may request the mechanic and describe the relevant participants, but it cannot inject a roll or modify a character's bonus. This is an available contract/service; wiring every group stealth, social contest, grapple, chase, and Director gameplay caller remains open. Acceptance cases are authored and unexecuted.
+
+
+## Registry-generated quick reference
+
+The Adventure rules panel now exposes an expandable Quick Rules Reference generated from `SR25_DC_LADDER` and, when V29 is loaded, `SR29_CONDITIONS`. It summarizes typical DCs, the distinction between ability checks/saves and attack-roll natural results, group/opposed checks, concentration, and fictional Short/Long Rest durations. It explicitly identifies itself as a summary rather than a complete glossary or a substitute for spell and feature rules. The V25 tests now include unexecuted rendering/content acceptance cases.
