@@ -181,13 +181,12 @@ function sr34ValidateSpecific(command,actor,errors){
   const klass=String(payload.classId||'');
   const resource=String(payload.resource||'');
   const amount=Number(payload.amount);
-  if(!klass)add('resource-class-required');
   if(!resource)add('resource-name-required');
   if(!Number.isFinite(amount)||amount<=0||amount>1000000)add('invalid-resource-amount');
-  else if(actor&&klass&&resource){
+  else if(actor&&resource){
    const available=sr34ResourceAmount(actor,klass,resource);
-   if(available===null)add('unsupported-resource:'+klass+'.'+resource);
-   else if(available<amount)add('insufficient-resource:'+klass+'.'+resource);
+   if(available===null)add(klass?'unsupported-resource:'+klass+'.'+resource:'resource-class-required-or-unsupported:'+resource);
+   else if(available<amount)add('insufficient-resource'+(klass?':'+klass+'.'+resource:':'+resource));
   }
  }
  if(command.type==='item.consume'){
