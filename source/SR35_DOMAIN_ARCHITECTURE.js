@@ -640,7 +640,6 @@ function sr35InstallMutationBoundary(){
   ['sr12HostApply','multiplayer.command.apply'],['sr20ConsumeSupply','item.supply.consume'],
   ['sr29SoloDeathSave','death-save.solo'],['sr12DeathSave','death-save.multiplayer'],['sr10CompanionTurn','companion.turn'],
   ['sr4RunAsPlayer','multiplayer.run-as-player'],
-  ['sr4RunAsPlayer','multiplayer.run-as-player'],
   ['sr4RunPlayerAction','multiplayer.player-action'],['sr4HeroAction','multiplayer.hero-action'],
   ['sr4WinCombat','multiplayer.combat.reward'],['srAIApplyReward','director.reward'],
   ['srAIApplyDecision','director.decision'],['srAIApplyPresetV43','director.preset'],
