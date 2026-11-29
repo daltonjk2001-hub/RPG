@@ -1,6 +1,6 @@
 # V35 — Active mutation inventory
 
-The canonical source audit is implemented in `tools/audit_active_mutations.py`. It scans every authored JavaScript file under `source/` except the generated `source/solo_realms_v18.js`. It groups direct resource, currency, inventory, material and turn-state writes by enclosing named function.
+The canonical source audit is implemented in `tools/audit_active_mutations.py`. It scans every authored JavaScript file under `source/` except the generated `source/solo_realms_v18.js`. It groups direct resource, currency, inventory, material and turn-state writes by enclosing named function, including mutations through local `inventory`/`inv` aliases.
 
 Every detected writer must be present in exactly one V35 registry:
 
@@ -14,7 +14,7 @@ The audit rejects duplicate classifications, overlap between registries, any unc
 | Family | Covered mutation surfaces |
 |---|---|
 | Currency and rewards | Purchases, sales, rewards, quest/combat/dungeon payouts, downtime, research/training, treasure and Director rewards |
-| Inventory and equipment | Item addition, potion consumption, equipment changes, sales, magic-item acquisition, crafting, supplies, bomb use, consumable and spell-material use |
+| Inventory and equipment | Item addition, catalog purchases, potion consumption (solo and co-op), equipment changes, sales, magic-item acquisition, ordinary/advanced crafting, supply addition/consumption, bomb use, consumable and spell-material use |
 | Materials and crafting | Gather/add/spend material, recipe crafting, advanced crafting, bastion/downtime crafting |
 | Class resources and resets | Class resource spending, short/long rests, spell-slot refresh/recalculation, pact slots, Hit Dice, Arcane Recovery, Second Wind, resource refresh adapters |
 | Turn and combat state | Action economy, movement, initiative turns/rounds, attacks, damage, healing, death saves, reactions, monster/companion turns |

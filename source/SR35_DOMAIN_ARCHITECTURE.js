@@ -28,7 +28,7 @@ const SR35_AUDITED_MUTATORS=Object.freeze([
  'sr5TacticalAction','sr7CastSpell','sr7UsePower','sr4RunAsPlayer','sr12HostApply',
  'shortRest','sr12MoveHero','sr12DamageHero','sr4DamageHero','sr12ApplyDamage',
  'sr18MonsterApplyDamage','heal','castSpell','sr3DealToEnemy','sr14Spend',
- 'sr20ConsumeSupply','sr29SoloDeathSave','sr12DeathSave','sr10CompanionTurn','sr7Move',
+ 'sr20ConsumeSupply','sr20AddSupply','sr29ConsumeMaterialComponent','sr29SoloDeathSave','sr12DeathSave','sr10CompanionTurn','sr7Move',
  'addItem','sr7EnemyTurn','sr7RecalcSlots','sr7RefreshResources','sr7UpdateSlotTotals',
  'sr7ChooseClassForLevel','sr9Move','sr9EnemyPhase','sr10Disengage','sr10Dodge',
  'checkLevelUp','usePower','sr131ClearDowned','sr18MonsterMorale','sr18PrepareMonsterTurn',
@@ -277,6 +277,39 @@ function sr35PlanResourceReset(input={}){
  if((rest==='turn'||rest==='round')&&!inCombat)return {ok:false,reason:'combat-reset-requires-active-combat'};
  return {ok:true,rest,policy:sr35Copy(SR35_RESET_POLICY[rest])};
 }
+function sr35StackQuantity(item){
+ if(!item||typeof item!=='object')return 0;
+ const hasCount=Object.prototype.hasOwnProperty.call(item,'count'),hasQuantity=Object.prototype.hasOwnProperty.call(item,'quantity');
+ if(!hasCount&&!hasQuantity)return 1;
+ const value=Number(hasCount?item.count:item.quantity);
+ return Number.isSafeInteger(value)&&value>0?value:0;
+}
+function sr35CountStackQuantity(item){
+ if(!item||typeof item!=='object')return 0;
+ if(!Object.prototype.hasOwnProperty.call(item,'count')){
+  return Object.prototype.hasOwnProperty.call(item,'quantity')?0:1;
+ }
+ const value=Number(item.count);
+ return Number.isSafeInteger(value)&&value>0?value:0;
+}
+function sr35PlanInventoryAdd(input={}){
+ const item=input.item;
+ if(!item||typeof item!=='object'||Array.isArray(item))return {ok:false,reason:'invalid-item-record'};
+ const name=String(item.name??item.label??'').trim(),type=String(item.type??'item').trim();
+ if(!name)return {ok:false,reason:'item-name-required'};
+ if(!type)return {ok:false,reason:'item-type-required'};
+ if(Object.prototype.hasOwnProperty.call(item,'quantity')&&!Object.prototype.hasOwnProperty.call(item,'count'))
+  return {ok:false,reason:'inventory-add-requires-count-field'};
+ const quantity=sr35CountStackQuantity(item);
+ if(!quantity)return {ok:false,reason:'invalid-item-quantity'};
+ return {ok:true,name,type,quantity};
+}
+function sr35PlanMaterialAdd(input={}){
+ const name=String(input.name??'').trim(),quantity=Number(input.count??1);
+ if(!name)return {ok:false,reason:'material-name-required'};
+ if(!Number.isSafeInteger(quantity)||quantity<=0)return {ok:false,reason:'invalid-material-quantity'};
+ return {ok:true,name,quantity};
+}
 function sr35PlanPurchase(input={}){
  const name=String(input.name||''),price=Number(input.price),gold=Number(input.gold);
  if(!Object.prototype.hasOwnProperty.call(SR35_SHOP_CATALOG,name))return {ok:false,reason:'unknown-shop-item'};
@@ -285,41 +318,78 @@ function sr35PlanPurchase(input={}){
  return {ok:true,name,price,goldAfter:gold-price};
 }
 function sr35PlanInventorySell(input={}){
- const inventory=Array.isArray(input.inventory)?input.inventory:[];
- const index=Number(input.index),item=Number.isInteger(index)&&index>=0?inventory[index]:null;
- if(!item||Number(item.count??item.quantity??1)<1)return {ok:false,reason:'item-not-owned'};
- if(item.name===input.weapon||item.name===input.armor)return {ok:false,reason:'equipped-item-cannot-be-sold'};
- const base=Number(input.basePrice)||10,price=Math.max(1,Math.floor(base/2));
- return {ok:true,index,itemId:String(item.id??item.name??''),quantity:1,price};
-}
-function sr35PlanInventoryEquip(input={}){
  const inventory=Array.isArray(input.inventory)?input.inventory:[],index=Number(input.index);
  const item=Number.isInteger(index)&&index>=0?inventory[index]:null;
  if(!item)return {ok:false,reason:'item-not-owned'};
+ const quantity=sr35CountStackQuantity(item);
+ if(!quantity)return {ok:false,reason:'item-stack-empty-or-invalid'};
+ if(item.name===input.weapon||item.name===input.armor)return {ok:false,reason:'equipped-item-cannot-be-sold'};
+ const rawBase=Number(input.basePrice),base=Number.isFinite(rawBase)&&rawBase>0?rawBase:10,price=Math.max(1,Math.floor(base/2));
+ return {ok:true,index,itemId:String(item.id??item.name??''),quantity:1,price,stackQuantity:quantity};
+}
+function sr35PlanInventoryEquip(input={}){
+ const inventory=Array.isArray(input.inventory)?input.inventory:[],index=Number(input.index),item=Number.isInteger(index)&&index>=0?inventory[index]:null;
+ if(!item)return {ok:false,reason:'item-not-owned'};
  if(item.type!=='weapon'&&item.type!=='armor')return {ok:false,reason:'item-not-equippable'};
- if(Number(item.count??1)<1)return {ok:false,reason:'item-stack-empty'};
+ if(!sr35StackQuantity(item))return {ok:false,reason:'item-stack-empty-or-invalid'};
  return {ok:true,index,itemId:String(item.id??item.name??''),slot:item.type,selected:String(item.name||'')};
 }
 function sr35PlanInventoryConsume(input={}){
- const inventory=Array.isArray(input.inventory)?input.inventory:[],index=Number(input.index);
- const item=Number.isInteger(index)&&index>=0?inventory[index]:null;
+ const inventory=Array.isArray(input.inventory)?input.inventory:[],index=Number(input.index),item=Number.isInteger(index)&&index>=0?inventory[index]:null;
  if(!item)return {ok:false,reason:'item-not-owned'};
- if(Number(item.count??item.quantity??1)<1)return {ok:false,reason:'item-stack-empty'};
+ if(!sr35CountStackQuantity(item))return {ok:false,reason:'item-stack-empty-or-invalid'};
  if(String(item.type||'')!=='potion')return {ok:false,reason:'item-not-consumable'};
  return {ok:true,index,itemId:String(item.id??item.name??''),quantity:1};
 }
+function sr35PlanSupplyConsume(input={}){
+ const inventory=Array.isArray(input.inventory)?input.inventory:[],pattern=input.pattern;
+ if(!pattern||typeof pattern.test!=='function')return {ok:false,reason:'invalid-supply-pattern'};
+ const index=inventory.findIndex(entry=>{
+  const name=String(typeof entry==='string'?entry:entry?.name||entry?.label||'');
+  pattern.lastIndex=0;const matched=pattern.test(name);pattern.lastIndex=0;return matched;
+ });
+ if(index<0)return {ok:false,reason:'supply-not-owned'};
+ const item=inventory[index],quantity=typeof item==='object'&&item!==null?sr35StackQuantity(item):1;
+ if(!quantity)return {ok:false,reason:'item-stack-empty-or-invalid'};
+ return {ok:true,index,itemId:String(item?.id??item?.name??item?.label??item),quantity:1,stackQuantity:quantity};
+}
+function sr35PlanMaterialComponent(input={}){
+ const character=input.character,spell=input.spell||{};
+ const cost=typeof sr29MaterialComponentCost==='function'?Number(sr29MaterialComponentCost(spell)):
+  typeof sr14MaterialCost==='function'?Number(sr14MaterialCost(spell)):0;
+ if(!Number.isFinite(cost))return {ok:false,reason:'invalid-spell-material-cost'};
+ if(cost<=0)return {ok:true,required:false,cost:0,consumes:false};
+ const inventory=Array.isArray(character?.inventory)?character.inventory:[];
+ const index=inventory.findIndex(item=>{
+  const type=String(item?.type||'').toLowerCase(),name=String(item?.name||'');
+  return (type==='gem'||type==='material'||/diamond|ruby|pearl|ivory/i.test(name))&&
+   Number.isFinite(Number(item?.value))&&Number(item.value)>=cost&&sr35StackQuantity(item)>0;
+ });
+ if(index<0)return {ok:false,reason:'spell-material-component-not-owned',cost};
+ const components=[spell?.components,spell?.materialComponent,spell?.material].map(x=>typeof x==='string'?x:Array.isArray(x)?x.join(' '):'').join(' ');
+ const descriptions=[spell?.description,spell?.desc].filter(x=>typeof x==='string').join(' ');
+ const consumes=/\bconsum(?:e|ed|es|ption)\b/i.test(components)||
+  /\b(?:consum(?:e|ed|es|ption).{0,100}(?:diamond|gem|pearl|ruby|ivory|material)|(?:diamond|gem|pearl|ruby|ivory|material).{0,100}consum(?:e|ed|es|ption))\b/i.test(descriptions);
+ const item=inventory[index],quantityKey=Object.prototype.hasOwnProperty.call(item,'count')?'count':
+  Object.prototype.hasOwnProperty.call(item,'quantity')?'quantity':'count';
+ return {ok:true,required:true,cost,index,itemId:String(item.id??item.name??''),quantityKey,consumes};
+}
 function sr35PlanMaterialSpend(input={}){
- const available=input.available&&typeof input.available==='object'?input.available:{};
- const cost=input.cost&&typeof input.cost==='object'?input.cost:{};
- const after={...available};
+ const available=input.available&&typeof input.available==='object'?input.available:{},cost=input.cost&&typeof input.cost==='object'?input.cost:{},after={...available};
  for(const [name,raw] of Object.entries(cost)){
-  const amount=Number(raw),balance=Number(available[name]||0);
-  if(!Number.isFinite(amount)||amount<=0||!Number.isInteger(amount))return {ok:false,reason:'invalid-material-cost:'+name};
+  const amount=Number(raw),balance=Number(available[name]??0);
+  if(!Number.isFinite(amount)||amount<0||!Number.isSafeInteger(amount))return {ok:false,reason:'invalid-material-cost:'+name};
+  if(amount===0)continue;
   if(!Number.isFinite(balance)||balance<amount)return {ok:false,reason:'insufficient-material:'+name};
   after[name]=balance-amount;
  }
  return {ok:true,before:sr35Copy(available),after,cost:sr35Copy(cost)};
 }
+function sr35PlanMagicItemAdd(input={}){
+ const name=String(input.name||''),item=Array.isArray(SR5_MAGIC_ITEMS)?SR5_MAGIC_ITEMS.find(entry=>entry?.name===name):null;
+ return item?{ok:true,name,rarity:String(item.rarity||'')}:{ok:false,reason:'unknown-magic-item'};
+}
+
 function sr35SafeContentValue(value,depth=0){
  if(depth>8)return {ok:false,reason:'record-depth-limit'};
  if(value===null||typeof value==='boolean')return {ok:true};
@@ -627,6 +697,7 @@ function sr35WrapMutation(original,operation,actorResolver,validator,details){
   catch(error){validation={ok:false,reason:String(error?.message||error)};}
   if(validation===false)validation={ok:false,reason:'domain-precondition-failed'};
   if(validation.ok===false){if(typeof toast==='function')toast('Action not applied: '+String(validation.reason||'invalid precondition'));return false;}
+  if(operation==='spell.material.consume'&&args?.[2]?.consume===false)return original.apply(this,args);
   if(SR35_OBSERVER_DEPTH>0){
    if(SR35_OBSERVER_TRACE)SR35_OBSERVER_TRACE.push(operation);
    return original.apply(this,args);
@@ -668,6 +739,26 @@ function sr35Wrap(name,operation,validator,details,actorResolver){
   validator=null;
  }
  if(name==='buy'&&typeof buy==='function')buy=sr35WrapMutation(buy,operation,()=>state?.character,(args,actor)=>sr35PlanPurchase({name:args[0],price:args[1],gold:actor?.gold}),details);
+ else if(name==='addItem'&&typeof addItem==='function')addItem=sr35WrapMutation(addItem,operation,()=>state?.character,args=>sr35PlanInventoryAdd({item:args[0]}),details);
+ else if(name==='srAddMaterial'&&typeof srAddMaterial==='function')srAddMaterial=sr35WrapMutation(srAddMaterial,operation,()=>state?.character,args=>sr35PlanMaterialAdd({name:args[0],count:args[1]}),details);
+ else if(name==='sr5AddMagicItem'&&typeof sr5AddMagicItem==='function')sr5AddMagicItem=sr35WrapMutation(sr5AddMagicItem,operation,()=>state?.character,args=>sr35PlanMagicItemAdd({name:args[0]}),details);
+ else if(name==='sr20AddSupply'&&typeof sr20AddSupply==='function')sr20AddSupply=sr35WrapMutation(sr20AddSupply,operation,()=>state?.character,args=>sr35PlanInventoryAdd({item:{name:args[0],type:'supply',count:1}}),details);
+ else if(name==='sr20ConsumeSupply'&&typeof sr20ConsumeSupply==='function')sr20ConsumeSupply=sr35WrapMutation(sr20ConsumeSupply,operation,()=>state?.character,(args,actor)=>sr35PlanSupplyConsume({inventory:actor?.inventory,pattern:args[0]}),details);
+ else if(name==='usePotion'&&typeof usePotion==='function')usePotion=sr35WrapMutation(usePotion,operation,()=>state?.character,(args,actor)=>{
+  const index=(actor?.inventory||[]).findIndex(item=>item?.type==='potion'&&item?.healing);
+  return sr35PlanInventoryConsume({inventory:actor?.inventory,index});
+ },details);
+ else if(name==='sr12Potion'&&typeof sr12Potion==='function')sr12Potion=sr35WrapMutation(sr12Potion,operation,args=>args?.[0]?.character||state?.character,(args,actor)=>{
+  if(actor?.actionSpent)return {ok:false,reason:'action-already-spent'};
+  const index=(actor?.inventory||[]).findIndex(item=>item?.type==='potion'&&item?.healing&&sr35StackQuantity(item)>0);
+  return sr35PlanInventoryConsume({inventory:actor?.inventory,index});
+ },details);
+ else if(name==='srUseBomb'&&typeof srUseBomb==='function')srUseBomb=sr35WrapMutation(srUseBomb,operation,()=>state?.character,(args,actor)=>{
+  if(!state?.combat)return {ok:false,reason:'bomb-requires-combat'};
+  const index=(actor?.inventory||[]).findIndex(item=>item?.name==='Fire flask'&&sr35CountStackQuantity(item)>0);
+  const item=(actor?.inventory||[])[index];
+  return index>=0?{ok:true,index,itemId:String(item?.id??item?.name),quantity:1}:{ok:false,reason:'fire-flask-not-owned'};
+ },details);
  else if(name==='equip'&&typeof equip==='function')equip=sr35WrapMutation(equip,operation,()=>state?.character,(args,actor)=>sr35PlanInventoryEquip({inventory:actor?.inventory,index:args[0]}),details);
  else if(name==='useItem'&&typeof useItem==='function')useItem=sr35WrapMutation(useItem,operation,()=>state?.character,(args,actor)=>sr35PlanInventoryConsume({inventory:actor?.inventory,index:args[0]}),details);
  else if(name==='sellItem'&&typeof sellItem==='function')sellItem=sr35WrapMutation(sellItem,operation,()=>state?.character,(args,actor)=>sr35PlanInventorySell({inventory:actor?.inventory,index:args[0],weapon:actor?.weapon,armor:actor?.armor,basePrice:WEAPONS?.[actor?.inventory?.[Number(args[0])]?.name]?.price||ARMORS?.[actor?.inventory?.[Number(args[0])]?.name]?.price||10}),details);
@@ -684,12 +775,12 @@ function sr35Wrap(name,operation,validator,details,actorResolver){
   if(state?.combat)return {ok:false,reason:'cannot-craft-during-combat'};
   return sr35PlanMaterialSpend({available:actor?.materials,cost:recipe.cost||{}});
  },details);
- else if(name==='sr14ConsumeMaterial'&&typeof sr14ConsumeMaterial==='function')sr14ConsumeMaterial=sr35WrapMutation(sr14ConsumeMaterial,operation,args=>args[0],(args,actor)=>{
-  const spell=args[1],cost=typeof sr14MaterialCost==='function'?sr14MaterialCost(spell):0;
-  if(!cost)return {ok:true};
-  const item=(actor?.inventory||[]).find(x=>(x.type==='gem'||x.type==='material'||/diamond|ruby|pearl|ivory/i.test(x.name))&&Number(x.value||0)>=cost&&Number(x.count||0)>0);
-  return item?{ok:true}:{ok:false,reason:'spell-material-component-not-owned'};
- },details);
+ else if(name==='sr14ConsumeMaterial'&&typeof sr14ConsumeMaterial==='function'){
+  const original=typeof sr29ConsumeMaterialComponent==='function'?sr29ConsumeMaterialComponent:sr14ConsumeMaterial;
+  const wrapped=sr35WrapMutation(original,operation,args=>args[0],(args,actor)=>sr35PlanMaterialComponent({character:actor,spell:args[1]}),details);
+  sr14ConsumeMaterial=wrapped;
+  if(typeof sr29ConsumeMaterialComponent==='function')sr29ConsumeMaterialComponent=wrapped;
+ }
  else if(name==='sr30ApplyIndomitable'&&typeof sr30ApplyIndomitable==='function'){
   const prior=sr30ApplyIndomitable;
   sr30ApplyIndomitable=function(result,character,ability,rerollFactory,options={}){
@@ -783,6 +874,7 @@ function sr35Wrap(name,operation,validator,details,actorResolver){
    shortRest:()=>typeof shortRest==='function'?shortRest:null,
    sr12HostApply:()=>typeof sr12HostApply==='function'?sr12HostApply:null,
    sr20ConsumeSupply:()=>typeof sr20ConsumeSupply==='function'?sr20ConsumeSupply:null,
+   sr20AddSupply:()=>typeof sr20AddSupply==='function'?sr20AddSupply:null,
    sr29SoloDeathSave:()=>typeof sr29SoloDeathSave==='function'?sr29SoloDeathSave:null,
    sr12DeathSave:()=>typeof sr12DeathSave==='function'?sr12DeathSave:null,
    sr10CompanionTurn:()=>typeof sr10CompanionTurn==='function'?sr10CompanionTurn:null
@@ -818,14 +910,15 @@ function sr35Wrap(name,operation,validator,details,actorResolver){
    case'sr18MonsterApplyDamage':sr18MonsterApplyDamage=wrapped;break;case'heal':heal=wrapped;break;case'castSpell':castSpell=wrapped;break;
    case'sr3DealToEnemy':sr3DealToEnemy=wrapped;break;case'sr14Spend':sr14Spend=wrapped;break;
    case'longRest':longRest=wrapped;break;case'shortRest':shortRest=wrapped;break;
-   case'sr12HostApply':sr12HostApply=wrapped;break;case'sr20ConsumeSupply':sr20ConsumeSupply=wrapped;break;
+   case'sr12HostApply':sr12HostApply=wrapped;break;case'sr20ConsumeSupply':sr20ConsumeSupply=wrapped;break;case'sr20AddSupply':sr20AddSupply=wrapped;break;
    case'sr29SoloDeathSave':sr29SoloDeathSave=wrapped;break;case'sr12DeathSave':sr12DeathSave=wrapped;break;
    case'sr10CompanionTurn':sr10CompanionTurn=wrapped;break;
   }
  }
 }
 function sr35WrapCore(name,operation,validator,details){
- const resolver=args=>args?.[0]?.character||args?.[0]||state?.character;
+ const currentHeroOwners=new Set(['usePotion','srUseBomb','sr5AddMagicItem','sr20ConsumeSupply','sr20AddSupply']);
+ const resolver=currentHeroOwners.has(name)?()=>state?.character:args=>args?.[0]?.character||args?.[0]||state?.character;
  sr35Wrap(name,operation,validator,details,resolver);
 }
 function sr35InstallMutationBoundary(){
@@ -850,7 +943,7 @@ function sr35InstallMutationBoundary(){
   ['srFinishDungeon','dungeon.reward'],['srDungeonEncounterComplete','dungeon.complete'],['srGMPage','gm.feature'],
   ['sr3ChoiceAction','scene.choice.legacy'],['sr3NpcScene','npc.scene'],['sr3DeathSave','death-save.legacy'],
   ['sr3AasimarHeal','species.feature.heal'],
-  ['sr12HostApply','multiplayer.command.apply'],['sr20ConsumeSupply','item.supply.consume'],
+  ['sr12HostApply','multiplayer.command.apply'],['sr20ConsumeSupply','item.supply.consume'],['sr20AddSupply','item.supply.add'],
   ['sr29SoloDeathSave','death-save.solo'],['sr12DeathSave','death-save.multiplayer'],['sr10CompanionTurn','companion.turn'],
   ['sr4RunAsPlayer','multiplayer.run-as-player'],
   ['sr4RunPlayerAction','multiplayer.player-action'],['sr4HeroAction','multiplayer.hero-action'],
@@ -1178,6 +1271,8 @@ window.__SR35_TEST={
  planResourceSpend:sr35PlanResourceSpend,planResourceReset:sr35PlanResourceReset,
  planPurchase:sr35PlanPurchase,planInventorySell:sr35PlanInventorySell,
  planInventoryEquip:sr35PlanInventoryEquip,planInventoryConsume:sr35PlanInventoryConsume,
+ planInventoryAdd:sr35PlanInventoryAdd,planMaterialAdd:sr35PlanMaterialAdd,planSupplyConsume:sr35PlanSupplyConsume,
+ planMaterialComponent:sr35PlanMaterialComponent,planMagicItemAdd:sr35PlanMagicItemAdd,
  planMaterialSpend:sr35PlanMaterialSpend,planContentImport:sr35PlanContentImport,
  planDomainCommand:sr35PlanDomainCommand,planRulesProvenance:sr35PlanRulesProvenance,
  evaluateAuthorization:sr35EvaluateAuthorization,
@@ -1189,7 +1284,10 @@ window.__SR35_TEST={
  auditedMutators:SR35_AUDITED_MUTATORS,nonGameplayMutators:SR35_NON_GAMEPLAY_MUTATORS,
  compactTransactions:sr35CompactTransactions,
  buy:(...args)=>buy(...args),equip:(...args)=>equip(...args),useItem:(...args)=>useItem(...args),
- sellItem:(...args)=>sellItem(...args),craft:(...args)=>srCraft(...args),
+ sellItem:(...args)=>sellItem(...args),addItem:(...args)=>addItem(...args),usePotion:(...args)=>usePotion(...args),
+ consumeMaterialComponent:(...args)=>sr29ConsumeMaterialComponent(...args),consumeSupply:(...args)=>sr20ConsumeSupply(...args),
+ addSupply:(...args)=>sr20AddSupply(...args),craft:(...args)=>srCraft(...args),craftAdvanced:(...args)=>sr7Craft(...args),
+ addMagicItem:(...args)=>sr5AddMagicItem(...args),consumeMultiplayerPotion:(...args)=>sr12Potion(...args),
  spendMaterials:(...args)=>srSpendMaterials(...args),addMaterial:(...args)=>srAddMaterial(...args),
  longRest:(...args)=>longRest(...args),shortRest:(...args)=>shortRest(...args),
  spendResource:(...args)=>sr14Spend(...args),

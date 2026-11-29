@@ -27,7 +27,7 @@ The domain event archive follows the same fail-closed principle. When both activ
 
 V35 exposes pure planners for resource spends/resets, purchases, inventory consume/equip/sell, material spending, and typed attack/spell/damage/healing/death-save/movement/content-import preconditions. Their outputs are plans or explicit rejection reasons; they do not apply game effects.
 
-The compatibility layer validates these conditions before legacy handlers run. Nested legacy calls join the active transaction, and the domain observer records their mutation path in the same domain event. This is an incremental extraction boundary, not a claim that every legacy effect handler has already been rewritten as a deterministic pure function.
+The compatibility layer validates these conditions before legacy handlers run. Inventory mutation coverage includes catalog purchases, sales, equipment, potion paths (solo and co-op), supply consumption/addition, magic-item acquisition, ordinary and advanced crafting, material additions/spending, and valued spell components. Stack counts are validated as positive whole units; quantity-based component records are supported. V20 supply and V29 spell-component helpers that mutate through local inventory aliases are included in the transaction boundary. Nested legacy calls join the active transaction, and the domain observer records their mutation path in the same domain event. This is an incremental extraction boundary, not a claim that every legacy effect handler has already been rewritten as a deterministic pure function.
 
 ### Resource and reset coverage
 

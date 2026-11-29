@@ -20,6 +20,7 @@ GENERATED = SOURCE_DIR / "solo_realms_v18.js"
 
 WRITE_PATTERNS = {
     "inventory": re.compile(r"\.inventory(?:\?\.)?(?:\.push|\.splice|\.filter)\s*\(|\.inventory\s*="),
+    "inventory_alias": re.compile(r"\b(?:inventory|inv)\s*\.\s*(?:push|splice|pop|shift|unshift)\s*\("),
     "gold": re.compile(r"\.(?:gold|gp)\s*(?:\+\+|--|[+\-*/]?=)"),
     "materials": re.compile(r"\.(?:materials|crafting\.materials)(?:\[[^\]]+\])?\s*(?:\+\+|--|[+\-*/]?=)"),
     "resource_or_turn": re.compile(
@@ -83,6 +84,11 @@ def adapter_names(source: str) -> set[str]:
         r"if\(typeof\s+([A-Za-z_$][\w$]*)\s*===\s*'function'\)\s*\1\s*=\s*sr35WrapMutation",
         source,
     ))
+    # Some named helpers share one already-wrapped implementation via an alias assignment.
+    names.update(re.findall(
+        r"if\(typeof\s+([A-Za-z_$][\w$]*)\s*===\s*'function'\)\s*\1\s*=\s*wrapped",
+        source,
+    ))
     return names
 
 
@@ -90,6 +96,7 @@ def self_test() -> None:
     sample = """
     function inventoryMutation(actor) {
       actor.inventory.push({name:'test'});
+      const inv = actor.inventory; inv.splice(0,1);
       actor.gold -= 1;
       actor.materials.herbs--;
       actor.spellSlots = 1;
@@ -101,7 +108,7 @@ def self_test() -> None:
     """
     owners = find_write_owners(sample)
     assert set(owners) == {"inventoryMutation", "normalize"}, owners
-    assert owners["inventoryMutation"] == {"inventory", "gold", "materials", "resource_or_turn", "prefix_increment"}
+    assert owners["inventoryMutation"] == {"inventory", "inventory_alias", "gold", "materials", "resource_or_turn", "prefix_increment"}
     assert owners["normalize"] == {"resource_or_turn"}
     assert "inventoryMutation" not in {"normalize"}
     print("PASS mutation-owner scanner recognizes inventory, currency, material and reset writes")

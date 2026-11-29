@@ -96,6 +96,23 @@ async function run(){
  const materialPlan=T35.planMaterialSpend({available:{Herbs:3,Ore:2},cost:{Herbs:2,Ore:1}});
  assert('Pure crafting planner returns a new material balance without changing its inputs',
   materialPlan.ok&&materialPlan.after.Herbs===1&&materialPlan.after.Ore===1&&hero().materials.Herbs===2);
+ const zeroCostPlan=T35.planMaterialSpend({available:{herbs:2},cost:{herbs:0}});
+ const badStackPlan=T35.planInventorySell({inventory:[{id:'bad-stack',name:'Bad stack',count:NaN}],index:0});
+ const quantityOnlySale=T35.planInventorySell({inventory:[{id:'quantity-only',name:'Quantity-only stack',quantity:2}],index:0});
+ const badEquipPlan=T35.planInventoryEquip({inventory:[{id:'bad-gear',name:'Bad gear',type:'weapon',count:1.5}],index:0});
+ const addItemPlan=T35.planInventoryAdd({item:{name:'Rations',type:'supply',count:2}});
+ const badAddItemPlan=T35.planInventoryAdd({item:{name:'Rations',type:'supply',count:0}});
+ assert('Inventory planners reject non-finite or fractional stacks and accept valid whole-unit additions',
+  zeroCostPlan.ok&&badStackPlan.ok===false&&quantityOnlySale.ok===false&&badEquipPlan.ok===false&&addItemPlan.ok&&addItemPlan.quantity===2&&badAddItemPlan.ok===false);
+ const supplyPlan=T35.planSupplyConsume({inventory:[{id:'ration',name:'Rations',type:'supply',quantity:2}],pattern:/rations/i});
+ const noSupplyPlan=T35.planSupplyConsume({inventory:[],pattern:/rations/i});
+ assert('Supply planner matches owned supplies and rejects missing supplies',
+  supplyPlan.ok&&supplyPlan.stackQuantity===2&&noSupplyPlan.reason==='supply-not-owned');
+ const componentPlan=T35.planMaterialComponent({character:{inventory:[{id:'diamond',name:'diamond',type:'gem',value:300,quantity:2}]},
+  spell:{name:'Revivify',components:'a diamond worth at least 300 gp, which the spell consumes'}});
+ const missingComponent=T35.planMaterialComponent({character:{inventory:[]},spell:{components:'diamond worth at least 300 gp'}});
+ assert('Spell component planner validates value, stack quantity and consumption metadata',
+  componentPlan.ok&&componentPlan.consumes&&componentPlan.quantityKey==='quantity'&&missingComponent.ok===false);
 
  const pureActor={id:'pure-hero',actionSpent:false,bonusActionSpent:false,hp:12,deathSuccess:0,deathFailure:0};
  const pureTarget={id:'pure-target',hp:14,dead:false};
@@ -180,6 +197,81 @@ async function run(){
   state.character.materials.Herbs===materialsBefore-2&&
   state.character.inventory.some(item=>item.name==='Healing potion')&&
   T33.revision()===craftRevision+1&&lastDomainEvent()?.operation==='inventory.craft');
+
+ const itemAddRevision=T33.revision();
+ T35.addItem({id:'ration-bundle',name:'Trail rations',type:'supply',count:2});
+ const itemAddEvent=lastDomainEvent();
+ assert('Direct item additions use the hero actor and persist the full inventory delta',
+  state.character.inventory.some(item=>item.name==='Trail rations'&&item.count===2)&&
+  T33.revision()===itemAddRevision+1&&itemAddEvent?.operation==='inventory.add'&&
+  itemAddEvent.actorChanges.some(change=>change.id==='hero-35'&&change.inventory));
+
+ const materialAddRevision=T33.revision(),oreBefore=Number(state.character.materials.Ore||0);
+ T35.addMaterial('Ore',2);
+ assert('Material additions are validated and recorded against the actual hero actor',
+  Number(state.character.materials.Ore)===oreBefore+2&&T33.revision()===materialAddRevision+1&&
+  lastDomainEvent()?.operation==='materials.add'&&lastDomainEvent().actorChanges.some(change=>change.id==='hero-35'));
+
+ T35.addSupply('Rations','A day of trail food.');
+ T35.addItem({name:'Rations',type:'supply',count:1});
+ const ration=state.character.inventory.find(item=>item.name==='Rations'&&item.type==='supply');
+ const supplyCountBefore=ration?.count,supplyRevision=T33.revision();
+ T35.consumeSupply(/rations/i);
+ assert('V20 supply consumption is transacted and decrements the matched stack once',
+  supplyCountBefore===2&&ration.count===1&&T33.revision()===supplyRevision+1&&
+  lastDomainEvent()?.operation==='item.supply.consume'&&lastDomainEvent().actorChanges.some(change=>change.id==='hero-35'));
+
+ const magicRevision=T33.revision();
+ T35.addMagicItem('Moon-Silver Signet');
+ assert('Magic-item acquisition is validated and persisted as an inventory event',
+  state.character.inventory.some(item=>item.name==='Moon-Silver Signet'&&item.type==='magic')&&
+  T33.revision()===magicRevision+1&&lastDomainEvent()?.operation==='inventory.magic-item.add');
+
+ const advancedState=install();state=T34.state;
+ advancedState.character.gold=50;
+ advancedState.campaign.crafting.materials={herbs:2,crystal:0};
+ const advancedDay=advancedState.campaign.day,advancedRevision=T33.revision();
+ T35.craftAdvanced('healing-potion');
+ assert('Advanced crafting accepts zero-cost recipe fields and records material/time changes',
+  advancedState.campaign.crafting.materials.herbs===0&&advancedState.campaign.day>advancedDay&&
+  advancedState.character.gold<50&&T33.revision()===advancedRevision+1&&
+  lastDomainEvent()?.operation==='inventory.craft.advanced');
+
+ const componentState=install();state=T34.state;
+ componentState.character.inventory=[{id:'diamond-stack',name:'Diamond',type:'gem',value:300,quantity:2}];
+ const revivify={name:'Revivify',components:'A diamond worth at least 300 gp, which the spell consumes.'};
+ const componentRevision=T33.revision(),componentResult=T35.consumeMaterialComponent(componentState.character,revivify);
+ const componentEvent=lastDomainEvent();
+ assert('Consumed spell components support quantity-based stacks and create one linked inventory event',
+  componentResult===true&&componentState.character.inventory[0]?.quantity===1&&
+  T33.revision()===componentRevision+1&&componentEvent?.operation==='spell.material.consume'&&
+  componentEvent.actorChanges.some(change=>change.id==='hero-35'&&change.inventory));
+ const preflightQuantity=componentState.character.inventory[0]?.quantity,preflightRevision=T33.revision();
+ const preflightResult=T35.consumeMaterialComponent(componentState.character,revivify,{consume:false});
+ assert('Long-cast material preflight validates ownership without spending or creating a transaction',
+  preflightResult===true&&componentState.character.inventory[0]?.quantity===preflightQuantity&&T33.revision()===preflightRevision);
+ const missingComponentRevision=T33.revision(),missingComponentCount=componentState.character.inventory[0]?.quantity;
+ const missingComponentResult=T35.consumeMaterialComponent(componentState.character,
+  {name:'Impossible spell',components:'A diamond worth at least 1000 gp, consumed.'});
+ assert('Spell components above owned gem value reject before mutation',
+  missingComponentResult===false&&componentState.character.inventory[0]?.quantity===missingComponentCount&&T33.revision()===missingComponentRevision);
+
+ const soloPotionState=install();state=T34.state;
+ const potionBefore=soloPotionState.character.inventory[0].count,potionRevision=T33.revision();
+ T35.usePotion();
+ assert('Legacy no-argument potion consumption is validated and transaction-linked',
+  soloPotionState.character.inventory[0].count===potionBefore-1&&T33.revision()===potionRevision+1&&
+  lastDomainEvent()?.operation==='item.potion.use.legacy');
+
+ const mpPotionState=install();state=T34.state;
+ const mpPlayer={id:'mp-item-player',name:'MP Item Tester',connected:true,role:'Adventurer',
+  character:hero({id:'mp-item-hero',inventory:[{id:'mp-potion',name:'Healing potion',type:'potion',count:2,healing:'1d4'}]})};
+ mpPotionState.campaign.multiplayer.active=true;mpPotionState.campaign.multiplayer.players=[mpPlayer];
+ const mpPotionRevision=T33.revision(),mpPotionResult=T35.consumeMultiplayerPotion(mpPlayer);
+ assert('Multiplayer potion consumption captures the remote hero inventory and Action state',
+  mpPotionResult===true&&mpPlayer.character.inventory[0].count===1&&mpPlayer.character.actionSpent===true&&
+  T33.revision()===mpPotionRevision+1&&lastDomainEvent()?.operation==='item.potion.use.multiplayer'&&
+  lastDomainEvent().actorChanges.some(change=>change.id==='mp-item-hero'&&change.inventory));
 
  install();
  state=T34.state;
