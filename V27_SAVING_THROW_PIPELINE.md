@@ -33,7 +33,7 @@ The general `autoFail` flag only affects `saving-throw` mechanics. It cannot tur
 
 ## Migrated V17 call sites
 
-The reproducible build migrates the following six ordinary save paths. Every source expression has an exact expected occurrence count; the build stops if the legacy text changes unexpectedly.
+The reproducible build migrates the following seven ordinary save paths. Every source expression has an exact expected occurrence count; the build stops if the legacy text changes unexpectedly.
 
 | Owner / function | Save path | V27 behavior retained |
 |---|---|---|
@@ -43,6 +43,7 @@ The reproducible build migrates the following six ordinary save paths. Every sou
 | `sr14CastSpellComplete` | Current structured spell effects | Same typed result mapping for the complete V14 spell path |
 | `sr12SpellDamage` | Damage/control spell save | Dexterity-save Advantage from Dodge, half-damage rule, cover adjustment, damage and condition behavior remain in the caller |
 | `sr14RunFeature` | Turn Undead | Wisdom save outcome now uses the typed resolver before applying Frightened/Turned effects |
+| `sr14RunFeature` | Divine Spark | Constitution save uses the creature's full save bonus and V25's creature-save resolver; Legendary Resistance can convert a failed save to success before half damage is applied |
 
 ## Player saves against monster effects
 
@@ -79,7 +80,7 @@ The V18 active-effect wrapper was corrected so adding a temporary saving-throw b
 
 1. Legendary Resistance and other monster-specific save exceptions do not yet have a complete structured resource/effect transaction.
 2. The player-facing option to voluntarily fail a saving throw is not yet wired through the UI/Director request contract.
-3. The exhaustive V17 direct-save inventory is limited to the six identified manual paths plus the `sr133HeroSave` and `sr14SavingThrow` service paths. New or obscure feature-specific saves may still exist.
+3. The exhaustive V17 direct-save inventory includes seven identified manual paths plus the `sr133HeroSave` and `sr14SavingThrow` service paths; new or obscure feature-specific saves may still exist. New or obscure feature-specific saves may still exist.
 4. Damage-on-save ordering, half-damage rounding, resistance/vulnerability/immunity, temporary HP and condition expiry need a single end-to-end effect pipeline.
 5. Real browser/device, solo campaign, and two-device multiplayer playtests remain release requirements.
 
