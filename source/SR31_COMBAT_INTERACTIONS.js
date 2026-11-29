@@ -50,8 +50,7 @@ function sr31ConsumeHelpAdvantage(actor,target){
   const helperId=String(b.helpedById||''),helperName=String(b.helpedBy||'');
   const helper=(state?.campaign?.multiplayer?.players||[]).find(p=>
     (helperId&&String(p?.id)===helperId)||(helperName&&String(p?.name||'')===helperName));
-  if(helper?.character===actor||(helperId&&String(actor?.id||'')===helperId)||
-     (helperName&&String(actor?.name||'')===helperName))return false;
+  if(helper?.character===actor||(helperName&&String(actor?.name||'')===helperName))return false;
   sr31ClearHelp(b);
   return true;
 }
