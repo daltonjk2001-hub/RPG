@@ -163,9 +163,9 @@ This bypass omits or risks omitting:
 - the explicitly selected Legendary Resistance policy;
 - consistent typed result reporting.
 
-The feature's target handling also needs a separate rules check: the current code uses every living solo combat enemy, or living multiplayer enemies within 30 feet. The 2024 feature text specifies a limited number of visible creatures based on the Paladin's Charisma modifier (minimum one) within 60 feet. Treat target selection/range/visibility as a distinct acceptance item rather than assuming the save migration alone completes the feature.
+The feature's targeting/effect handling also needs a separate rules check: the current code uses every living solo combat enemy, or living multiplayer enemies within 30 feet. The 2024 feature targets a number of visible creatures equal to the Paladin's Charisma modifier (minimum one) within 60 feet. On a failed save, the target is Frightened for up to 1 minute or until it takes damage; while Frightened this way, it can do only one of the following on its turns: move, take an action, or take a Bonus Action. The current handler neither enforces the target limit/range/visibility nor implements that additional turn restriction. Do not import the Dazed condition from earlier playtest wording into the final 2024 rules profile.
 
-**Required correction:** Build the valid target list according to the selected rules profile, then resolve each target's Wisdom save through the typed creature-save service. Spend the action and Channel Divinity use exactly once, and apply Frightened only to failed saves after any allowed Legendary Resistance choice.
+**Required correction:** Build the valid target list according to the selected rules profile, then resolve each target's Wisdom save through the typed creature-save service. Spend the Magic action and Channel Divinity use exactly once. On a failed save, apply Frightened with the correct duration/end condition and the feature-specific turn restriction after any allowed Legendary Resistance choice.
 
 ### AS-03 — Concentration save behavior is inconsistent; one solo path can roll twice
 
@@ -175,13 +175,13 @@ The feature's target handling also needs a separate rules check: the current cod
 The current paths do not share a single concentration-save contract:
 
 - The multiplayer hero-damage routine calculates a concentration DC with a 10 minimum but caps it at 30, then rolls only d20 + Constitution modifier. It does not use the full saving-throw proficiency, Resilient, Exhaustion, or V18 active-effect path.
-- The final solo `damagePlayer` path makes its own concentration roll using Constitution modifier and adds a flat +2 for War Caster. It does not use the full typed save contract or Advantage.
+- The final solo `damagePlayer` path makes its own concentration roll using Constitution modifier and adds a flat +2 for War Caster. It does not use the full typed save contract or Advantage, and its DC calculation has no maximum of 30.
 - The V18 monster-action damage helper calls `damagePlayer` and then, if concentration remains active, calls `sr14SavingThrow` again. When the first solo check succeeds, the caster can therefore be asked to make a second concentration save for the same damage event. When the first check fails and clears concentration, the second check is skipped.
 - The V29 long-cast wrapper adds a further concentration hook only while a pending long cast exists. It is a separate interruption feature and should not be mistaken for a complete shared concentration implementation.
 
-These differences create solo/co-op parity gaps and make the result depend on which damage helper applied the hit. The multiplayer DC cap is also inconsistent with the usual 10-or-half-damage rule when damage exceeds 60.
+These differences create solo/co-op parity gaps and make the result depend on which damage helper applied the hit. The multiplayer DC cap of 30 matches the 2024 rules. The solo path is the one that can incorrectly produce a DC above 30.
 
-**Required correction:** Define one concentration check request/result and one owner for each damage event. Use the final damage amount after applicable mitigation, calculate DC as the greater of 10 or half the damage (rounded down) without an arbitrary 30 cap, and route the Constitution save through the same feature-aware save contract as other saves. Verify the selected profile's War Caster behavior, Resilient proficiency, class proficiency, Exhaustion, active effects, guard/temporary HP treatment, and repeated separate damage events. Ensure the normal concentration check occurs exactly once; keep long-cast interruption as a caller of that same service rather than a second independent roll.
+**Required correction:** Define one concentration check request/result and one owner for each damage event. Use the damage amount taken under the selected mitigation/temporary-HP rules, calculate DC as `min(30, max(10, floor(damage / 2)))`, and route the Constitution save through the same feature-aware save contract as other saves. For the 2024 profile, War Caster grants Advantage on Constitution saves to maintain Concentration; it is not a flat +2. Verify Resilient proficiency, class proficiency, Exhaustion, active effects, guard/temporary HP treatment, and repeated separate damage events. Ensure the normal concentration check occurs exactly once; keep long-cast interruption as a caller of that same service rather than a second independent roll.
 
 ### AS-04 — Indomitable activation flag is never consumed
 
@@ -266,7 +266,7 @@ Add deterministic tests against the **final generated runtime wrappers**, not he
 
 1. **Parry + natural 20:** no Parry reaction spend; attack remains a hit and critical; no contradictory parry log.
 2. **Abjure Foes:** correct eligible target count, range, visibility, Wisdom save bonus/proficiency, missing-score behavior, condition/exhaustion interaction, and Legendary Resistance policy. Verify resource/action spend once.
-3. **Concentration:** one check per damage event in solo and multiplayer; same DC and modifier sources; no DC cap; War Caster/Resilient/Exhaustion/class save proficiency work; multiple separate damage events cause separate checks; no duplicate check through V18 monster actions.
+3. **Concentration:** one check per damage event in solo and multiplayer; same DC and modifier sources; DC is at least 10 and capped at 30; War Caster Advantage/Resilient/Exhaustion/class save proficiency work; multiple separate damage events cause separate checks; no duplicate check through V18 monster actions.
 4. **Indomitable:** failed save reroll with Fighter-level bonus, correct use count by Fighter level, no spend on original success, and persisted/cleared ready state.
 5. **Resilient:** selected ability proficiency reaches both `sr133HeroSave` and `sr14SavingThrow` once; no double proficiency with existing save arrays or multiclass features.
 6. **Monster action DC:** parsed action DC is authoritative even when it differs from `enemy.saveDC`; result, damage/condition, and combat log agree.
@@ -325,7 +325,8 @@ Repository references:
 Primary 2024 rules references to use when implementing:
 - [2024 Basic Rules — Playing the Game](https://www.dndbeyond.com/sources/dnd/br-2024/playing-the-game)
 - [2024 Basic Rules — Rules Glossary](https://www.dndbeyond.com/sources/dnd/br-2024/rules-glossary)
-- [2024 Paladin — Abjure Foes](https://www.dndbeyond.com/classes/2190881-paladin)
+- [2024 Basic Rules — Character Classes (Paladin / Abjure Foes and Fighter / Indomitable)](https://www.dndbeyond.com/sources/dnd/br-2024/character-classes)
+- [2024 Basic Rules — Feats (Resilient / War Caster)](https://www.dndbeyond.com/sources/dnd/br-2024/feats)
 - [2024 Fighter — Indomitable](https://www.dndbeyond.com/classes/2190879-fighter)
 - [SRD 5.2.1, CC-BY 4.0](https://media.dndbeyond.com/compendium-images/srd/5.2/SRD_CC_v5.2.1.pdf)
 
