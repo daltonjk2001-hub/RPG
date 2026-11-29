@@ -143,8 +143,20 @@ aiResponder = async () => new Response(JSON.stringify({
   ok: true,
   output: JSON.stringify({ mode: 'social', requiresCheck: true, skill: 'Persuasion', dc: 15, reason: 'The keeper is reluctant.' })
 }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+const abilitySnapshot=T.capabilitySnapshot({
+  id:'capability-hero',name:'Mira Venn',classId:'Wizard',level:5,ancestry:'Human',background:'Sage',
+  classLevels:{Wizard:5},stats:{STR:8,DEX:14,CON:12,INT:18,WIS:13,CHA:10},
+  proficiencies:['Arcana','History'],expertise:['Investigation'],feats:['Alert'],
+  spellsKnown:['Mage Hand','Shield'],preparedSpells:['Magic Missile'],
+  inventory:[{name:'Quarterstaff',count:1,equipped:true},{name:'Rope',count:1,equipped:false}],
+  spellSlots:{1:{current:2,max:4}},conditions:['frightened']
+});
+assert('Connected Director receives the active character level, class, ancestry, ability scores and known training',abilitySnapshot.available&&abilitySnapshot.level===5&&abilitySnapshot.identity.class==='Wizard'&&abilitySnapshot.identity.ancestry==='Human'&&abilitySnapshot.abilities.INT===18&&abilitySnapshot.training.proficiencies.includes('Arcana')&&abilitySnapshot.training.expertise.includes('Investigation'));
+assert('Connected Director receives explicit feat, spell access, inventory/equipment and resource availability',abilitySnapshot.features.feats.includes('Alert')&&abilitySnapshot.spellAccess.spellsKnown.includes('Shield')&&abilitySnapshot.spellAccess.preparedSpells.includes('Magic Missile')&&abilitySnapshot.inventory.some(x=>x.name==='Rope'&&x.equipped===false)&&abilitySnapshot.resources.spellSlots['1'].current===2);
+assert('Capability snapshot distinguishes missing fields from confirmed capabilities rather than guessing',abilitySnapshot.fieldAvailability.inventory===true&&abilitySnapshot.fieldAvailability.training===true&&abilitySnapshot.interpretation.includes('unknown, not proof')&&T.capabilitySnapshot({name:'Unknown Hero'}).fieldAvailability.inventory===false);
 const plan = await T.requestPlan('I persuade Mara Venn to share what she knows.');
 assert('Connected AI plan passes through V23 schema validation', plan.source === 'connected-model' && plan.skill === 'Persuasion' && plan.dc === 15);
+assert('Connected adjudication prompt includes verified capabilities and an explicit no-inference policy',T.buildPlanPrompt('I cast Shield to block the arrow.',{mode:'campaign',requiresCheck:false}, {}, []).includes('VERIFIED CHARACTER CAPABILITY SNAPSHOT')&&T.buildPlanPrompt('I cast Shield to block the arrow.',{mode:'campaign',requiresCheck:false}, {}, []).includes('Do not treat an omitted/unknown field as an explicit negative'));
 assert('Each connected adjudication receives a distinct single-use Turnstile token', captured.body.turnstileToken === 'fresh-single-use-token-2' && turnstileRenders.length === 2);
 const requestsBeforeCompound = aiPosts;
 const compoundRejected = await T.requestPlan('I sneak past the armed sentries, then pick the lock, then steal the key.').then(() => false, error => /multiple consequential actions/i.test(error.message));
