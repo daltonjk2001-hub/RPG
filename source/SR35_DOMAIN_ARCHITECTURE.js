@@ -34,7 +34,13 @@ const SR35_AUDITED_MUTATORS=Object.freeze([
  'checkLevelUp','usePower','sr131ClearDowned','sr18MonsterMorale','sr18PrepareMonsterTurn',
  'sr18LegendaryActionsAfterHero','sr29SoloShove','sr29MpStartGrapple','sr29MpEscapeGrapple','sr29ReconcileAbstractGrapples',
  'sr29ApplyPlayerSpellDisplacement','sr29BeginEnemyTurn','sr29FinalizeCastResources','sr29DragonbornBreath','sr29CommitLongCastSpellSlot',
- 'sr29AdvancePendingLongCast','sr29ContinueLongCastCombatTurn','sr30ResolveAbjureFoes'
+ 'sr29AdvancePendingLongCast','sr29ContinueLongCastCombatTurn','sr30ResolveAbjureFoes',
+ 'attackRoll','damagePlayer','defend','downed','enemyTurn','playerAttack','sr10AdvanceRound',
+ 'sr11Add','sr11Tick','sr12EnemyTurn','sr12SetConcentration','sr131RemoveCondition',
+ 'sr14AwardXP','sr14RollChapterChoice','sr15SpendHitDice','sr3EnemyStrike','sr4EnemyPhase','sr4StartCombat',
+ 'sr5ApplyCondition','sr5ApplyMastery','sr5ChooseSubclass','sr5ExhaustionChange','sr5FeatAdd','sr5SetConcentration',
+ 'sr6Apply','sr6ConcentrationDamage','sr6Expire','sr6PlayerAttack','sr7ApplyCondition','sr7ApplyMastery',
+ 'sr7ConsumeAnySlot','sr7ExpireConditions','sr7PlayerAttack','sr8ResolveCombatIntent','sr9Attack'
 ]);
 const SR35_NON_GAMEPLAY_MUTATORS=Object.freeze([
  'srEnsureState','sr4NormalizeJoinedHero','sr5Ensure','sr5MapMax','sr5MaxSpellLevel',
@@ -51,7 +57,8 @@ const SR35_NON_GAMEPLAY_MUTATORS=Object.freeze([
  'sr35PlanResourceReset','sr35PlanPurchase','sr35PlanInventorySell','sr35PlanInventoryEquip','sr35PlanInventoryConsume',
  'sr35PlanMaterialSpend','sr35ValidateContentPack','sr35SafeContentValue','sr18ActiveEffect','sr20RunTests',
  'sr29AttackDistance','sr29RepeatSaveTurnKey','sr29ActionEconomyGate','sr33ResourceAvailable','sr33ValidateCommand',
- 'sr34ValidateSpecific'
+ 'sr34ValidateSpecific','sr14NormalizeConditions','sr3LoadSlot','makeEnemy','sr9MonsterForLevel',
+ 'sr6RulesPage','sr7SkillCheck','sr15WithClass','sr11RunTests','sr16RunTests'
 ]);
 const SR35_RESET_POLICY=Object.freeze({
  turn:Object.freeze({action:true,bonusAction:true,reaction:true,movement:true}),
@@ -119,7 +126,7 @@ function sr35ResourceState(actor){
  if(actor.pactSlotsByLevel)result.pactSlotsByLevel=sr35Copy(actor.pactSlotsByLevel);
  if(actor.hitDiceRemainingByClass)result.hitDiceRemainingByClass=sr35Copy(actor.hitDiceRemainingByClass);
  if(actor.materials)result.materials=sr35Copy(actor.materials);
- if(actor.conditions!==undefined)result.conditions=sr35Copy(actor.conditions);
+ for(const key of ['stats','classLevels','feats','spells','preparedSpells','knownSpells','proficiencies','expertise','subclass','subclasses','classFeatures','featureChoices','equipment','attuned','conditions','activeEffects','concentration'])if(actor[key]!==undefined)result[key]=sr35Copy(actor[key]);
  if(actor.activeEffects!==undefined)result.activeEffects=sr35Copy(actor.activeEffects);
  if(actor.concentration!==undefined)result.concentration=sr35Copy(actor.concentration);
  if(actor.spellSlotSpentThisTurn!==undefined)result.spellSlotSpentThisTurn=sr35Copy(actor.spellSlotSpentThisTurn);
@@ -864,6 +871,44 @@ function sr35InstallMutationBoundary(){
  if(typeof sr29AdvancePendingLongCast==='function')sr29AdvancePendingLongCast=sr35WrapMutation(sr29AdvancePendingLongCast,'spell.long-cast.advance',()=>state?.character,null,args=>({minutes:Number(args[0])||0,seconds:Number(args[1]?.seconds)||0}));
  if(typeof sr29ContinueLongCastCombatTurn==='function')sr29ContinueLongCastCombatTurn=sr35WrapMutation(sr29ContinueLongCastCombatTurn,'spell.long-cast.combat-turn',args=>args[0]?.character||state?.character,null,args=>({playerId:String(args[0]?.id||''),advanceTurn:args[1]?.advanceTurn!==false}));
  if(typeof sr30ResolveAbjureFoes==='function')sr30ResolveAbjureFoes=sr35WrapMutation(sr30ResolveAbjureFoes,'paladin.abjure-foes.resolve',args=>args[0]?.character||state?.character,null,args=>({selection:sr35Copy(args[1])}));
+ // Final compatibility helpers are independently wrapped as well. Calls made
+ // inside another V35 owner join that transaction and contribute an event path.
+ const wrap=(name,fn,actor,details)=>{if(typeof fn==='function')return sr35WrapMutation(fn,'legacy.'+name,actor||(()=>state?.character),null,details||(()=>({entryPoint:name})));return fn;};
+ damagePlayer=wrap('damage-player',damagePlayer,()=>state?.character);
+ defend=wrap('defend',defend,()=>state?.character);
+ downed=wrap('downed',downed,()=>state?.character);
+ enemyTurn=wrap('enemy-turn',enemyTurn,()=>state?.character);
+ playerAttack=wrap('player-attack',playerAttack,()=>state?.character);
+ attackRoll=wrap('attack-roll',attackRoll,args=>args[0]);
+ sr10AdvanceRound=wrap('solo-round-reset',sr10AdvanceRound,()=>state?.character);
+ sr11Add=wrap('condition-add',sr11Add,args=>args[0],args=>({condition:String(args[1]||'')}));
+ sr11Tick=wrap('condition-tick',sr11Tick,args=>args[0]);
+ sr12EnemyTurn=wrap('multiplayer-enemy-turn',sr12EnemyTurn,args=>args[0],args=>({enemyId:String(args[0]?.id||'')}));
+ sr12SetConcentration=wrap('concentration-set',sr12SetConcentration,args=>args[0],args=>({spell:String(args[1]||'')}));
+ sr131RemoveCondition=wrap('condition-remove',sr131RemoveCondition,args=>args[0],args=>({condition:String(args[1]||'')}));
+ sr14AwardXP=wrap('progression.award-xp',sr14AwardXP,args=>args[0],args=>({amount:Number(args[1])||0}));
+ sr14RollChapterChoice=wrap('chapter.objective.resolve',sr14RollChapterChoice,()=>state?.character,args=>({choiceIndex:Number(args[0])||0,skill:String(args[1]||'')}));
+ sr15SpendHitDice=wrap('resource.hit-dice.spend',sr15SpendHitDice,args=>args[0],args=>({count:String(args[1]||'')}));
+ sr3EnemyStrike=wrap('legacy.enemy-strike',sr3EnemyStrike,args=>args[0],args=>({attacker:String(args[1]?.name||'')}));
+ sr4EnemyPhase=wrap('multiplayer.enemy-phase',sr4EnemyPhase,()=>state?.character);
+ sr4StartCombat=wrap('multiplayer.combat.start',sr4StartCombat,()=>state?.character,args=>({boss:args[0]===true}));
+ sr5ApplyCondition=wrap('condition.apply.v5',sr5ApplyCondition,args=>args[0],args=>({condition:String(args[1]||'')}));
+ sr5ApplyMastery=wrap('weapon-mastery.apply',sr5ApplyMastery,args=>args[1]||state?.character,args=>({weapon:String(args[2]||'')}));
+ sr5ChooseSubclass=wrap('progression.subclass.select',sr5ChooseSubclass,()=>state?.character,args=>({classId:String(args[0]||''),subclass:String(args[1]||'')}));
+ sr5ExhaustionChange=wrap('resource.exhaustion.change',sr5ExhaustionChange,()=>state?.character,args=>({change:Number(args[0])||0}));
+ sr5FeatAdd=wrap('progression.feat.add',sr5FeatAdd,()=>state?.character,args=>({feat:String(args[0]||'')}));
+ sr5SetConcentration=wrap('concentration.set.v5',sr5SetConcentration,()=>state?.character,args=>({spell:String(args[0]||'')}));
+ sr6Apply=wrap('condition.apply.v6',sr6Apply,args=>args[0],args=>({condition:String(args[1]||'')}));
+ sr6ConcentrationDamage=wrap('concentration.damage.v6',sr6ConcentrationDamage,()=>state?.character,args=>({damage:Number(args[0])||0}));
+ sr6Expire=wrap('condition.expire.v6',sr6Expire,args=>args[0]);
+ sr6PlayerAttack=wrap('player-attack.v6',sr6PlayerAttack,()=>state?.character);
+ sr7ApplyCondition=wrap('condition.apply.v7',sr7ApplyCondition,args=>args[0],args=>({condition:String(args[1]||'')}));
+ sr7ApplyMastery=wrap('weapon-mastery.apply.v7',sr7ApplyMastery,args=>args[1]||state?.character,args=>({weapon:String(args[2]||'')}));
+ sr7ConsumeAnySlot=wrap('spell-slot.consume.any',sr7ConsumeAnySlot,args=>args[0],args=>({minimumLevel:Number(args[1])||1}));
+ sr7ExpireConditions=wrap('condition.expire.v7',sr7ExpireConditions,args=>args[0]);
+ sr7PlayerAttack=wrap('player-attack.v7',sr7PlayerAttack,()=>state?.character);
+ sr8ResolveCombatIntent=wrap('combat.intent.resolve',sr8ResolveCombatIntent,()=>state?.character,args=>({intent:String(args[0]||'').slice(0,120)}));
+ sr9Attack=wrap('grid.attack.resolve',sr9Attack,()=>state?.character);
 }
 function sr35InstallRulesBoundary(){
  if(typeof sr25EnsureCampaignRules==='function'){
