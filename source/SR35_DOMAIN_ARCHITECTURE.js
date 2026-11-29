@@ -65,7 +65,7 @@ const SR35_NON_GAMEPLAY_MUTATORS=Object.freeze([
  'sr29AttackDistance','sr29RepeatSaveTurnKey','sr29ActionEconomyGate','sr33ResourceAvailable','sr33ValidateCommand',
  'sr34ValidateSpecific','sr14NormalizeConditions','sr3LoadSlot','makeEnemy','sr9MonsterForLevel',
  'sr6RulesPage','sr7SkillCheck','sr15WithClass','sr11RunTests','sr16RunTests',
- 'ensure','sr14FeaturePanel','sr18InferSpellEffect','sr21EnsureLegacy','sr25LegendaryResistanceStatus',
+ 'ensure','sr14FeaturePanel','sr14SubclassActions','sr18InferSpellEffect','sr21EnsureLegacy','sr25LegendaryResistanceStatus',
  'sr29CanonicalAbilityCheck','sr30InitIndomitable','sr7RefreshProgression'
 ]);
 const SR35_RESET_POLICY=Object.freeze({
@@ -844,7 +844,7 @@ function sr35InstallMutationBoundary(){
   ['sr131Maneuver','combat.feature.maneuver'],['sr131EscapeGrapple','combat.feature.escape-grapple'],
   ['sr131EnemyStep','combat.monster.movement'],['sr134RefreshResources','resource.rest.reset'],
   ['sr134WizardRecovery','resource.arcane-recovery'],['sr137CunningAction','class-feature.cunning-action'],
-  ['sr14RunFeature','class-feature.resolve'],['sr14SubclassActions','subclass-feature.resolve'],
+  ['sr14RunFeature','class-feature.resolve'],
   ['sr14PreparedLimit','feat-feature.resolve'],['sr14CastSpell','spell.cast.legacy'],
   ['sr14CastSpellComplete','spell.cast.complete'],['sr14CompleteChapter','chapter.complete'],
   ['sr14ResolveQuest','quest.resolve'],['sr14StartChapterBoss','chapter.boss.reward'],
