@@ -292,6 +292,69 @@ function sr25ResolveAbilityCheck(rolls, modifier, dc, options = {}) {
 function sr25ResolveSavingThrow(rolls, modifier, dc, options = {}) {
   return sr25ResolveD20({ ...options, mechanic: 'saving-throw', rolls, modifier, targetNumber: dc });
 }
+function sr25AbilityCheckParticipant(entry,targetNumber,options={}){
+  if(!sr25IsRecord(entry))throw new Error('Each ability-check participant must be a record.');
+  const actor=entry.actor||entry.character||entry;
+  const name=String(entry.name||actor?.name||'Participant');
+  const skill=String(entry.skill||options.skill||'').trim();
+  const ability=String(entry.ability||options.ability||'').trim().toUpperCase();
+  let modifier,bonus=null;
+  if(entry.modifier!==undefined){
+    modifier=Number(entry.modifier);
+    if(!Number.isFinite(modifier)||Math.abs(modifier)>1000)throw new Error(name+' has an invalid explicit modifier.');
+  }else if(skill){
+    if(!sr25IsRecord(actor))throw new Error(name+' needs a character record when a skill is selected.');
+    bonus=sr25SkillBonus(actor,skill,options);
+    modifier=bonus.total;
+  }else if(SR25_ABILITIES.includes(ability)){
+    const stats=actor?.stats||actor?.abilityScores;
+    if(!sr25IsRecord(stats)||!Number.isFinite(Number(stats[ability])))throw new Error(name+' is missing a valid '+ability+' score.');
+    modifier=sr25AbilityModifier(stats[ability]);
+  }else{
+    throw new Error(name+' needs a skill, ability, or explicit modifier.');
+  }
+  const advantage=entry.advantage===true,disadvantage=entry.disadvantage===true;
+  const useAdvantage=advantage&&!disadvantage,useDisadvantage=disadvantage&&!advantage;
+  let rolls=entry.rolls;
+  if(!Array.isArray(rolls)){
+    if(entry.roll!==undefined)rolls=[entry.roll];
+    else rolls=[];
+  }
+  const required=useAdvantage||useDisadvantage?2:1;
+  if(!rolls.length){
+    rolls=Array.from({length:required},()=>Math.floor(Math.random()*20)+1);
+  }
+  const resolution=sr25ResolveAbilityCheck(rolls,modifier,targetNumber,{
+    advantage:useAdvantage,disadvantage:useDisadvantage
+  });
+  return {
+    id:String(entry.id||actor?.id||name),name,skill:skill||null,ability:ability||null,
+    modifier,bonus,rolls:resolution.dice.slice(),die:resolution.die,total:resolution.total,
+    success:resolution.success,advantage:useAdvantage,disadvantage:useDisadvantage,
+    resolution
+  };
+}
+function sr25ResolveGroupAbilityCheck(participants,skill,dc,options={}){
+  if(!Array.isArray(participants)||participants.length===0)throw new Error('A group check requires at least one participant.');
+  const target=Number(dc);
+  if(!Number.isFinite(target)||target<0||target>1000)throw new Error('Group-check DC must be between 0 and 1000.');
+  const checks=participants.map((entry)=>sr25AbilityCheckParticipant(entry,target,{...options,skill:entry?.skill||skill}));
+  const successes=checks.filter(check=>check.success).length;
+  const required=Math.ceil(checks.length/2);
+  return {mechanic:'group-ability-check',skill:String(skill||'').trim()||null,dc:target,
+    participantCount:checks.length,successes,failures:checks.length-successes,
+    requiredSuccesses:required,success:successes>=required,checks};
+}
+function sr25ResolveOpposedAbilityChecks(first,second,options={}){
+  const entries=[first,second];
+  if(!sr25IsRecord(first)||!sr25IsRecord(second))throw new Error('An opposed check requires exactly two participant records.');
+  const checks=entries.map(entry=>sr25AbilityCheckParticipant(entry,0,options));
+  const firstTotal=checks[0].total,secondTotal=checks[1].total;
+  const tie=firstTotal===secondTotal;
+  return {mechanic:'opposed-ability-check',checks,firstTotal,secondTotal,tie,
+    winner:tie?null:(firstTotal>secondTotal?checks[0].id:checks[1].id),
+    winnerName:tie?null:(firstTotal>secondTotal?checks[0].name:checks[1].name)};
+}
 function sr25HasSaveAbility(target, ability) {
   const key = String(ability || '').toUpperCase();
   const stats = target?.stats || target?.abilityScores;
@@ -921,6 +984,8 @@ globalThis.__SR25_TEST = {
   validateRequest: sr25ValidateMechanicRequest,
   resolveD20: sr25ResolveD20,
   resolveAbilityCheck: sr25ResolveAbilityCheck,
+  resolveGroupAbilityCheck: sr25ResolveGroupAbilityCheck,
+  resolveOpposedAbilityChecks: sr25ResolveOpposedAbilityChecks,
   resolveSavingThrow: sr25ResolveSavingThrow,
   resolveCreatureSavingThrow: sr25ResolveCreatureSavingThrow,
   resolveSavingThrowTotal: sr25ResolveSavingThrowTotal,
