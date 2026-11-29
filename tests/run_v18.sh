@@ -48,6 +48,22 @@ if(mainScripts[0]!==pwaScripts[0])throw Error('Standalone and PWA application sc
 if(!main.includes("const SR12_VERSION = '18.0.0';")||!main.includes("const SR18_VERSION='18.0.0';"))throw Error('Main HTML version markers missing');
 if(!pwa.includes('Solo Realms V18')||!pwa.includes('./manifest.webmanifest'))throw Error('PWA HTML identity or manifest link missing');
 if(!fs.existsSync('V18_ATTRIBUTION.md'))throw Error('V18 attribution document missing');
+const provenance=JSON.parse(fs.readFileSync('V35_CONTENT_PROVENANCE.json','utf8'));
+const pwaProvenance=fs.readFileSync('pwa/content-provenance.json','utf8');
+const crypto=require('node:crypto');
+const sha256=bytes=>crypto.createHash('sha256').update(bytes).digest('hex');
+if(provenance.schema!=='solo-realms-content-provenance-v1'||provenance.checksum_algorithm!=='SHA-256')throw Error('V35 content provenance schema missing');
+if(pwaProvenance!==fs.readFileSync('V35_CONTENT_PROVENANCE.json','utf8'))throw Error('PWA provenance manifest differs from root manifest');
+const runtime=fs.readFileSync('source/solo_realms_v18.js');
+if(provenance.runtime?.version!=='35.0.0'||provenance.runtime.sha256!==sha256(runtime))throw Error('V35 runtime SHA-256 provenance mismatch');
+if(!Array.isArray(provenance.files)||provenance.files.length<10||!Array.isArray(provenance.sources)||provenance.sources.length<4)throw Error('V35 content source inventory incomplete');
+for(const file of provenance.files){
+ const bytes=fs.readFileSync(file.path);
+ if(bytes.length!==file.bytes||sha256(bytes)!==file.sha256)throw Error('V35 source provenance mismatch: '+file.path);
+}
+if(!provenance.sources.some(source=>source.pack_id==='dnd-srd-5.2.1'&&source.license==='CC-BY-4.0')||
+ !provenance.sources.some(source=>source.pack_id==='solo-realms-original'))throw Error('V35 source classifications missing');
+if(provenance.import_contract?.executable_content_allowed!==false||provenance.import_contract?.user_import_requires_rights_attestation!==true)throw Error('V35 safe content import contract missing');
 if(fs.readFileSync('README.md','utf8').includes('V14_ATTRIBUTION.md'))throw Error('README contains stale attribution path');
 for(const [file,w] of [['pwa/icons/icon-192.png',192],['pwa/icons/icon-512.png',512]]){const b=fs.readFileSync(file);if(b.readUInt32BE(16)!==w||b.readUInt32BE(20)!==w)throw Error(`Invalid PWA icon: ${file}`);}
 console.log('PASS V18 build outputs, identical app runtime, PWA manifest, service worker, icons and attribution references');
