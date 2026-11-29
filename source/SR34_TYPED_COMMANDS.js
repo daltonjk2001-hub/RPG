@@ -292,7 +292,7 @@ function sr34BuildCommand(actionType,details={}){
    const act=String(payload.action||'').toLowerCase();
    type=act==='attack'?'attack.resolve':act==='move'?'movement.apply':act==='end'?'turn.advance':'action.resolve';
   }else if(actionType==='spell_cast')type='spell.cast';
-  else if(actionType==='item_use')type='item.consume';
+  else if(actionType==='item_use')type=payload.supply===true&&!payload.itemId?'legacy.invoke':'item.consume';
   else if(actionType==='damage')type=details.entryPoint==='heal'?'healing.apply':'damage.apply';
   else if(actionType==='reward')type='reward.grant';
   else if(actionType==='time_advance')type='time.advance';
