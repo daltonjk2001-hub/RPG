@@ -450,59 +450,79 @@ try{
  const fearGridHero=actor({id:'fear-grid-hero',name:'Fear Grid Hero',movement:30});
  const fearGridSource=actor({id:'fear-grid-source',name:'Visible Fear Source',hp:20,pos:{x:4,y:3}});
  T18.state={character:fearGridHero,campaign:{},combat:{mp:null,heroPos:{x:1,y:3},enemies:[fearGridSource],map:{width:8,height:6,terrain:fearTerrain},initiativeOrder:[{id:'hero',kind:'hero',name:'Fear Grid Hero',initiative:20},{id:'enemy-0',kind:'enemy',index:0,name:'Visible Fear Source',initiative:10}],turnIndex:0,round:1,activeActor:'hero'},log:[]};
- T.apply(fearGridHero,'frightened','permanent','Fear',{sourceId:'fear-grid-source',sourceVisible:true});
+ T.apply(fearGridHero,'frightened','permanent','Fear',{sourceId:'fear-grid-source',sourceVisible:false});
  const blockedFearGridMove=T.gameplay.gridMove(1,0);
  const allowedFearGridMove=!T.frightenedMovementBlocked(fearGridHero,{x:1,y:3},{x:0,y:3},T18.state);
- assert('Solo tactical movement blocks a willing step toward the visible Frightened source while allowing movement away',blockedFearGridMove===false&&T18.state.combat.heroPos.x===1&&allowedFearGridMove,JSON.stringify({blockedFearGridMove,allowedFearGridMove,heroPos:T18.state.combat.heroPos}));
+ assert('Solo tactical movement blocks a step toward its Frightened source even when that source is out of sight',blockedFearGridMove===false&&T18.state.combat.heroPos.x===1&&allowedFearGridMove,JSON.stringify({blockedFearGridMove,allowedFearGridMove,heroPos:T18.state.combat.heroPos}));
  const fearMpHero=actor({id:'fear-mp-hero',name:'Fear Multiplayer Hero',movement:30});
  const fearMpPlayer={id:'fear-mp-hero',name:'Fear Multiplayer Hero',connected:true,character:fearMpHero};
  const fearMpSource=actor({id:'fear-mp-source',name:'Fear MP Source',hp:20,pos:{x:4,y:1}});
  T18.state={character:fearMpHero,campaign:{multiplayer:{players:[fearMpPlayer]}},combat:{mp:{heroPositions:{'fear-mp-hero':{x:2,y:1}}},heroPos:{x:2,y:1},enemies:[fearMpSource],map:{width:8,height:6,terrain:fearTerrain}},log:[]};
- T.apply(fearMpHero,'frightened','permanent','Fear',{sourceId:'fear-mp-source',sourceVisible:true});
+ T.apply(fearMpHero,'frightened','permanent','Fear',{sourceId:'fear-mp-source',sourceVisible:false});
  const blockedFearMpMove=T.gameplay.moveHero(fearMpPlayer,3,1);
  const allowedFearMpMove=!T.frightenedMovementBlocked(fearMpHero,{x:2,y:1},{x:1,y:1},T18.state);
- assert('Multiplayer tactical movement blocks a step toward the visible Frightened source and permits a step away',blockedFearMpMove===false&&T18.state.combat.mp.heroPositions['fear-mp-hero'].x===2&&allowedFearMpMove,JSON.stringify({blockedFearMpMove,allowedFearMpMove,position:T18.state.combat.mp.heroPositions['fear-mp-hero']}));
+ assert('Multiplayer tactical movement blocks a step toward its Frightened source even when out of sight',blockedFearMpMove===false&&T18.state.combat.mp.heroPositions['fear-mp-hero'].x===2&&allowedFearMpMove,JSON.stringify({blockedFearMpMove,allowedFearMpMove,position:T18.state.combat.mp.heroPositions['fear-mp-hero']}));
  const fearTeleportHero=actor({id:'fear-teleport-hero',name:'Fear Teleport Hero'});
  const fearTeleportSource=actor({id:'fear-teleport-source',name:'Visible Teleport Fear Source',hp:20,pos:{x:0,y:3}});
  const otherTeleportEnemy=actor({id:'other-teleport-enemy',name:'Other Teleport Enemy',hp:20,pos:{x:7,y:3}});
  T18.state={character:fearTeleportHero,campaign:{},combat:{mp:null,heroPos:{x:4,y:3},enemies:[fearTeleportSource,otherTeleportEnemy],map:{width:8,height:6,terrain:fearTerrain}},log:[]};
- T.apply(fearTeleportHero,'frightened','permanent','Fear',{sourceId:'fear-teleport-source',sourceVisible:true});
+ T.apply(fearTeleportHero,'frightened','permanent','Fear',{sourceId:'fear-teleport-source',sourceVisible:false});
  const fearTeleportPlan=T.gameplay.playerTeleportPlan({id:'solo',character:fearTeleportHero},30);
  const fearOriginDistance=Math.max(Math.abs(4-fearTeleportSource.pos.x),Math.abs(3-fearTeleportSource.pos.y))*5;
  const fearDestinationDistance=fearTeleportPlan?Math.max(Math.abs(fearTeleportPlan.to.x-fearTeleportSource.pos.x),Math.abs(fearTeleportPlan.to.y-fearTeleportSource.pos.y))*5:0;
- assert('Voluntary player teleport planning excludes destinations closer to the visible Frightened source',!!fearTeleportPlan&&fearTeleportPlan.travelFeet<=30&&fearDestinationDistance>=fearOriginDistance,JSON.stringify({fearTeleportPlan,fearOriginDistance,fearDestinationDistance}));
+ assert('Voluntary player teleport planning excludes destinations closer to an out-of-sight Frightened source',!!fearTeleportPlan&&fearTeleportPlan.travelFeet<=30&&fearDestinationDistance>=fearOriginDistance,JSON.stringify({fearTeleportPlan,fearOriginDistance,fearDestinationDistance}));
  const forcedFearHero=actor({id:'forced-fear-hero',name:'Forced Fear Hero'});
  const forcedFearSource={id:'forced-fear-source',name:'Forced Fear Source',distance:10,hp:20};
  T18.state={character:forcedFearHero,campaign:{},combat:{mp:null,enemies:[forcedFearSource],heroPos:{x:1,y:3}},log:[]};
- T.apply(forcedFearHero,'frightened','permanent','Fear',{sourceId:'forced-fear-source',sourceVisible:true});
+ T.apply(forcedFearHero,'frightened','permanent','Fear',{sourceId:'forced-fear-source',sourceVisible:false});
  const forcedFearPull=T18.displaceCombatant({player:{id:'solo',name:'Forced Fear Hero'}},forcedFearSource,'The target is pulled 5 feet toward the monster.');
  assert('Forced movement can still move a Frightened creature closer to its source',forcedFearPull===true&&forcedFearSource.distance===5);
- const soloFearMonster=actor({id:'solo-fear-monster',name:'Frightened Solo Monster',hp:20,pos:{x:1,y:3},distance:15});
+ const multiFearActor=actor({id:'multi-fear-actor',name:'Multi-source Fear Hero'});
+  const leftFearSource=actor({id:'fear-source-left',name:'Left Fear Source',pos:{x:0,y:3}});
+  const rightFearSource=actor({id:'fear-source-right',name:'Right Fear Source',pos:{x:6,y:3}});
+  const unrelatedFearTarget=actor({id:'unrelated-fear-target',name:'Unrelated Target'});
+  T18.state={character:multiFearActor,campaign:{},combat:{mp:null,heroPos:{x:3,y:3},enemies:[leftFearSource,rightFearSource]},log:[]};
+  T.apply(multiFearActor,'frightened','permanent','Left fear',{sourceId:'fear-source-left',sourceVisible:false});
+  T.apply(multiFearActor,'frightened','permanent','Right fear',{sourceId:'fear-source-right',sourceVisible:true});
+  const towardHiddenFearSource=T.frightenedMovementBlocked(multiFearActor,{x:3,y:3},{x:2,y:3},T18.state);
+  const towardVisibleFearSource=T.frightenedMovementBlocked(multiFearActor,{x:3,y:3},{x:4,y:3},T18.state);
+  const equalDistanceMove=T.frightenedMovementBlocked(multiFearActor,{x:3,y:3},{x:3,y:2},T18.state);
+  assert('Each independent Frightened source blocks an approach, even when one source is out of sight; equal-distance movement remains legal',
+    towardHiddenFearSource&&towardVisibleFearSource&&!equalDistanceMove,
+    JSON.stringify({towardHiddenFearSource,towardVisibleFearSource,equalDistanceMove,conditions:T.entries(multiFearActor)}));
+  assert('The abstract closer command rejects every recorded Frightened source but not an unrelated target',
+    !T.canMoveToward(multiFearActor,leftFearSource)&&!T.canMoveToward(multiFearActor,rightFearSource)&&T.canMoveToward(multiFearActor,unrelatedFearTarget));
+  const unresolvedFearActor=actor({id:'unresolved-fear-actor',name:'Unresolved Fear Hero'});
+  T18.state={character:unresolvedFearActor,campaign:{},combat:{mp:null,heroPos:{x:2,y:2},enemies:[unrelatedFearTarget]},log:[]};
+  T.apply(unresolvedFearActor,'frightened','permanent','Unknown source',{sourceId:'source-not-in-scene',sourceVisible:false});
+  assert('Frightened movement fails open when its recorded source cannot be resolved to a scene participant',
+    !T.frightenedMovementBlocked(unresolvedFearActor,{x:2,y:2},{x:3,y:2},T18.state));
+  const soloFearMonster=actor({id:'solo-fear-monster',name:'Frightened Solo Monster',hp:20,pos:{x:1,y:3},distance:15});
  const soloFearSource=actor({id:'solo-fear-source',name:'Solo Fear Source',pos:{x:4,y:3}});
  T18.state={character:soloFearSource,campaign:{},combat:{mp:null,heroPos:{x:4,y:3},enemies:[soloFearMonster],map:{width:8,height:6,terrain:fearTerrain}},log:[]};
- T.apply(soloFearMonster,'frightened','permanent','Fear',{sourceId:'solo-fear-source',sourceVisible:true});
+ T.apply(soloFearMonster,'frightened','permanent','Fear',{sourceId:'solo-fear-source',sourceVisible:false});
  const soloFearMonsterMove=T.gameplay.enemyMove(soloFearMonster);
- assert('Solo monster AI cannot advance toward the visible source of its Frightened condition',soloFearMonsterMove===false&&soloFearMonster.pos.x===1&&soloFearMonster.pos.y===3);
+ assert('Solo monster AI cannot advance toward its Frightened source when it is out of sight',soloFearMonsterMove===false&&soloFearMonster.pos.x===1&&soloFearMonster.pos.y===3);
  const mpFearMonster=actor({id:'mp-fear-monster',name:'Frightened MP Monster',hp:20,pos:{x:1,y:1}});
  const mpFearSource=actor({id:'mp-fear-source',name:'MP Fear Source',pos:{x:4,y:1}});
  const mpFearPlayer={id:'mp-fear-source',name:'MP Fear Source',connected:true,character:mpFearSource};
  T18.state={character:mpFearSource,campaign:{multiplayer:{players:[mpFearPlayer]}},combat:{mp:{heroPositions:{'mp-fear-source':{x:4,y:1}}},heroPos:{x:4,y:1},enemies:[mpFearMonster],map:{width:8,height:6,terrain:fearTerrain}},log:[]};
- T.apply(mpFearMonster,'frightened','permanent','Fear',{sourceId:'mp-fear-source',sourceVisible:true});
+ T.apply(mpFearMonster,'frightened','permanent','Fear',{sourceId:'mp-fear-source',sourceVisible:false});
  const mpFearMonsterMove=T.gameplay.enemyStep(mpFearMonster,{x:4,y:1});
- assert('Multiplayer monster pathing cannot step toward the visible Frightened source',mpFearMonsterMove===false&&mpFearMonster.pos.x===1&&mpFearMonster.pos.y===1);
+ assert('Multiplayer monster pathing cannot step toward an out-of-sight Frightened source',mpFearMonsterMove===false&&mpFearMonster.pos.x===1&&mpFearMonster.pos.y===1);
  const soloFearTeleportMonster=actor({id:'solo-fear-teleport-monster',name:'Frightened Solo Teleporter',hp:20,distance:30});
  const soloFearTeleportHero=actor({id:'solo-fear-teleport-hero',name:'Solo Teleport Fear Source'});
  T18.state={character:soloFearTeleportHero,campaign:{},combat:{mp:null,heroPos:{x:4,y:3},enemies:[soloFearTeleportMonster]},log:[]};
- T.apply(soloFearTeleportMonster,'frightened','permanent','Fear',{sourceId:'solo-fear-teleport-hero',sourceVisible:true});
+ T.apply(soloFearTeleportMonster,'frightened','permanent','Fear',{sourceId:'solo-fear-teleport-hero',sourceVisible:false});
  const soloFearTeleport=T18.teleportMonster(soloFearTeleportMonster,{player:{id:'solo',name:'Solo Teleport Fear Source',character:soloFearTeleportHero},pos:{x:4,y:3}},'The monster teleports 30 feet closer.');
- assert('Solo monster teleport cannot move a Frightened creature closer to its visible source',soloFearTeleport===false&&soloFearTeleportMonster.distance===30);
+ assert('Solo monster teleport cannot move a Frightened creature closer to its out-of-sight source',soloFearTeleport===false&&soloFearTeleportMonster.distance===30);
  const mpFearTeleportMonster=actor({id:'mp-fear-teleport-monster',name:'Frightened MP Teleporter',hp:20,pos:{x:1,y:3}});
  const mpFearTeleportHero=actor({id:'mp-fear-teleport-hero',name:'MP Teleport Fear Source'});
  const mpFearTeleportPlayer={id:'mp-fear-teleport-hero',name:'MP Teleport Fear Source',connected:true,character:mpFearTeleportHero};
  T18.state={character:mpFearTeleportHero,campaign:{multiplayer:{players:[mpFearTeleportPlayer]}},combat:{mp:{heroPositions:{'mp-fear-teleport-hero':{x:4,y:3}}},heroPos:{x:4,y:3},enemies:[mpFearTeleportMonster],map:{width:8,height:6,terrain:fearTerrain}},log:[]};
- T.apply(mpFearTeleportMonster,'frightened','permanent','Fear',{sourceId:'mp-fear-teleport-hero',sourceVisible:true});
+ T.apply(mpFearTeleportMonster,'frightened','permanent','Fear',{sourceId:'mp-fear-teleport-hero',sourceVisible:false});
  const mpFearTeleport=T18.teleportMonster(mpFearTeleportMonster,{player:mpFearTeleportPlayer,pos:{x:4,y:3}},'The monster teleports 30 feet closer.');
- assert('Multiplayer monster teleport cannot move a Frightened creature closer to its visible source',mpFearTeleport===false&&mpFearTeleportMonster.pos.x===1&&mpFearTeleportMonster.pos.y===3);
+ assert('Multiplayer monster teleport cannot move a Frightened creature closer to its out-of-sight source',mpFearTeleport===false&&mpFearTeleportMonster.pos.x===1&&mpFearTeleportMonster.pos.y===3);
  T18.state=beforeFearGridState;
  T.apply(gridHero,'grappled','permanent','Grid Held Enemy',{sourceId:'grid-held-enemy',grapplerId:'grid-held-enemy',grappleRange:5});
  const blockedGrappledGridMove=T.gameplay.gridMove(0,-1);
@@ -948,7 +968,7 @@ try{
  assert('Frightened imposes Disadvantage while its source is visible',T.skillMode(fear,'Perception')==='disadvantage');
  assert('Frightened prevents voluntarily moving closer to its source',!T.canMoveToward(fear,{id:'dragon',name:'Dragon'}));
  const away=actor();T.apply(away,'frightened',2,'dragon',{sourceVisible:false,sourceId:'dragon'});
- assert('Frightened source out of sight does not impose its visible-source penalty',T.skillMode(away,'Perception')==='normal'&&T.canMoveToward(away,{id:'dragon'}));
+ assert('Frightened source out of sight removes the roll penalty but still prevents voluntary approach',T.skillMode(away,'Perception')==='normal'&&!T.canMoveToward(away,{id:'dragon'}));
  const unknownFear=actor();T.apply(unknownFear,'frightened',2,'unknown source');
  assert('Frightened does not assume an unidentified source is in line of sight',T.skillMode(unknownFear,'Perception')==='normal'&&T.canMoveToward(unknownFear,{id:'unknown'}));
  const charmed=actor();T.apply(charmed,'charmed',2,'charm',{sourceId:'archmage'});
@@ -1034,6 +1054,29 @@ try{
  fearCheck.conditions[0].sourceVisible=false;
  const hiddenFear=T21.canonicalCheck(fearCheck,'Perception',15,{roll:18,secondRoll:3});
  assert('Director ability checks do not penalize Frightened when the source is not visible',!hiddenFear.disadvantage&&hiddenFear.roll===18);
+  const fearAttackTarget=actor({id:'fear-attack-target',name:'Fear Attack Target'});
+  fearCheck.conditions[0].sourceVisible=true;
+  const visibleFearAttack=T.attackState(fearCheck,fearAttackTarget,{melee:true,distance:5});
+  fearCheck.conditions[0].sourceVisible=false;
+  const hiddenFearAttack=T.attackState(fearCheck,fearAttackTarget,{melee:true,distance:5});
+  assert('Frightened imposes attack Disadvantage only while its source is in line of sight',
+    visibleFearAttack.mode==='disadvantage'&&hiddenFearAttack.mode==='normal',
+    JSON.stringify({visibleFearAttack,hiddenFearAttack}));
+ const dynamicFearHero=actor({id:'dynamic-fear-hero',name:'Dynamic Fear Hero',pos:{x:1,y:2}});
+ const dynamicFearSource=actor({id:'dynamic-fear-source',name:'Dynamic Fear Source',pos:{x:4,y:2}});
+ const dynamicFearTarget=actor({id:'dynamic-fear-target',name:'Dynamic Fear Target'});
+ T18.state={character:dynamicFearHero,campaign:{},combat:{mp:null,heroPos:{x:1,y:2},enemies:[dynamicFearSource],map:{width:8,height:6,terrain:fearTerrain}},log:[]};
+ T.apply(dynamicFearHero,'frightened',2,'Dynamic fear',{sourceId:'dynamic-fear-source'});
+ const liveVisibleCheck=T.skillMode(dynamicFearHero,'Perception');
+ const liveVisibleAttack=T.attackState(dynamicFearHero,dynamicFearTarget,{melee:true,distance:5}).mode;
+ T18.state.combat.map.terrain=fearTerrain.map(cell=>cell.x===2&&cell.y===2?{...cell,kind:'wall'}:cell);
+ const liveBlockedCheck=T.skillMode(dynamicFearHero,'Perception');
+ const liveBlockedAttack=T.attackState(dynamicFearHero,dynamicFearTarget,{melee:true,distance:5}).mode;
+ assert('Frightened dynamically applies check and attack Disadvantage when mapped source has line of sight, then removes both behind blocking terrain',
+   liveVisibleCheck==='disadvantage'&&liveVisibleAttack==='disadvantage'&&
+   liveBlockedCheck==='normal'&&liveBlockedAttack==='normal'&&
+   !Object.prototype.hasOwnProperty.call(T.entries(dynamicFearHero)[0]||{},'sourceVisible'),
+   JSON.stringify({liveVisibleCheck,liveVisibleAttack,liveBlockedCheck,liveBlockedAttack,condition:T.entries(dynamicFearHero)}));
  const expertiseCheck=actor({id:'expert-check',level:5,classId:'Wizard',stats:{STR:10,DEX:10,CON:10,INT:14,WIS:10,CHA:10},proficiencies:['History'],expertise:['History'],exhaustion:2});
  const expectedExpertise=T21.skillBonus(expertiseCheck,'History').total-4;
  const actualExpertise=T21.canonicalCheck(expertiseCheck,'History',15,{roll:12});
