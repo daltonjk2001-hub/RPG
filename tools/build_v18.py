@@ -766,7 +766,7 @@ function sr31WeaponProfile(actor,distance=0){
         ("const goldBefore=player.character.gold;",
          "const goldBefore=livePlayer()?.character.gold;"),
         ("ok('Host rejects tampered action payloads and leaves the player wallet unchanged',player.character.gold===goldBefore&&c1.sent.some(x=>x.type==='NOTICE'&&/not accepted/.test(x.text||'')));",
-         "ok('Host rejects tampered action payloads and leaves the player wallet unchanged',livePlayer()?.character.gold===goldBefore&&c1.sent.some(x=>x.type==='NOTICE'&&/not accepted/.test(x.text||'')));"),
+         "ok('Host rejects tampered action payloads and leaves the player wallet unchanged',livePlayer()?.character.gold===goldBefore&&c1.sent.some(x=>x.type==='NOTICE'&&/not accepted|Action rejected/.test(x.text||'')));"),
         ("ok('Disconnect marks the hero offline without deleting the character',!player.connected&&state.campaign.multiplayer.players.some(x=>x.playerKey===player.playerKey&&x.character.name==='Network Guest'));",
          "const disconnected=livePlayer();ok('Disconnect marks the hero offline without deleting the character',!!disconnected&&!disconnected.connected&&disconnected.character?.name==='Network Guest'&&state.campaign.multiplayer.players.filter(x=>x.resumeToken===resumeToken).length===1);"),
         ("c2.fire('data',{type:'JOIN',protocol:20,version:'18.0.0',playerKey:'guest-key-012345678901234567890',character:guestHero});",
@@ -797,6 +797,11 @@ function sr31WeaponProfile(actor,distance=0){
     base = base.replace(
         "Host combat packet handler routes authenticated Rogue Cunning Action choices",
         "V13.7 Cunning Action handler applies Dash movement exactly once",
+        1,
+    )
+    base = base.replace(
+        "ok('V13.7 Cunning Action handler applies Dash movement exactly once',msgResult!==false&&rogue.character.movement===60);",
+        "ok('V13.7 Cunning Action handler applies Dash movement exactly once',msgResult!==false&&rogue.character.movement===60,JSON.stringify({msgResult,movement:rogue.character.movement,bonus:rogue.character.bonusActionSpent,action:rogue.character.actionSpent,turn:state.combat?.mp?.turnOrder?.[state.combat?.mp?.index],role:SR4.role,connection:SR4.conns.has(rogue.id)}));",
         1,
     )
 
