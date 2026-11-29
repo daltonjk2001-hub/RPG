@@ -202,11 +202,13 @@ function sr25ValidateMechanicRequest(value) {
         const participantId=sr25ClampString(participant.actorId||participant.id,120,'Participant actor ID',true);
         if(participantIds.has(participantId))throw new Error('Check participant IDs must be unique.');
         participantIds.add(participantId);
+        if(['roll','rolls','modifier','advantage','disadvantage'].some(key=>Object.prototype.hasOwnProperty.call(participant,key))){
+          throw new Error('Director check requests cannot supply dice, modifiers, Advantage, or Disadvantage.');
+        }
         const participantAbility=participant.ability==null||participant.ability===''?ability:String(participant.ability).toUpperCase();
         const participantSkill=participant.skill==null||participant.skill===''?skill:participant.skill;
-        const hasModifier=participant.modifier!==undefined&&Number.isFinite(Number(participant.modifier));
-        if(!hasModifier&&!participantSkill&&(!participantAbility||!SR25_ABILITIES.includes(participantAbility))){
-          throw new Error('Every check participant needs a skill, ability, or explicit numeric modifier.');
+        if(!participantSkill&&(!participantAbility||!SR25_ABILITIES.includes(participantAbility))){
+          throw new Error('Every check participant needs a skill or ability.');
         }
       }
       if(mechanic==='group-ability-check'){
@@ -385,6 +387,31 @@ function sr25ResolveOpposedAbilityChecks(first,second,options={}){
   return {mechanic:'opposed-ability-check',checks,firstTotal,secondTotal,tie,
     winner:tie?null:(firstTotal>secondTotal?checks[0].id:checks[1].id),
     winnerName:tie?null:(firstTotal>secondTotal?checks[0].name:checks[1].name)};
+}
+function sr25ResolveStructuredAbilityCheckRequest(value,actorResolver,options={}){
+  try{
+    const validation=sr25ValidateMechanicRequest(value);
+    if(!validation.ok)throw new Error(validation.reason);
+    const request=validation.request;
+    if(!['group-ability-check','opposed-ability-check'].includes(request.mechanic)){
+      throw new Error('This resolver accepts only group or opposed ability-check requests.');
+    }
+    if(typeof actorResolver!=='function')throw new Error('A trusted campaign actor resolver is required.');
+    const participants=request.context.participants.map(reference=>{
+      const id=String(reference.actorId||reference.id);
+      const actor=actorResolver(id);
+      if(!sr25IsRecord(actor))throw new Error('The referenced campaign actor is unavailable: '+id);
+      return {id,name:String(actor.name||id),actor,
+        skill:reference.skill||request.skill||null,
+        ability:reference.ability||request.ability||null};
+    });
+    const result=request.mechanic==='group-ability-check'
+      ?sr25ResolveGroupAbilityCheck(participants,request.skill,Number(request.context.dc),options)
+      :sr25ResolveOpposedAbilityChecks(participants[0],participants[1],options);
+    return {ok:true,requestId:request.id,mechanic:request.mechanic,result};
+  }catch(error){
+    return {ok:false,reason:String(error?.message||error)};
+  }
 }
 function sr25HasSaveAbility(target, ability) {
   const key = String(ability || '').toUpperCase();
@@ -1025,6 +1052,7 @@ globalThis.__SR25_TEST = {
   resolveAbilityCheck: sr25ResolveAbilityCheck,
   resolveGroupAbilityCheck: sr25ResolveGroupAbilityCheck,
   resolveOpposedAbilityChecks: sr25ResolveOpposedAbilityChecks,
+  resolveStructuredAbilityCheckRequest: sr25ResolveStructuredAbilityCheckRequest,
   resolveSavingThrow: sr25ResolveSavingThrow,
   resolveCreatureSavingThrow: sr25ResolveCreatureSavingThrow,
   resolveSavingThrowTotal: sr25ResolveSavingThrowTotal,
