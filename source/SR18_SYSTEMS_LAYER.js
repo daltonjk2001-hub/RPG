@@ -664,6 +664,124 @@ function sr18RunTests(){
  }catch(e){ok('V18 rules, living world and save tests execute without runtime errors',false,String(e?.stack||e));}
  return out;
 }
-globalThis.__SR18_TEST={ancestryNames:Object.keys(ANCESTRIES),ancestryData:ANCESTRIES,targetList:sr14TargetListComplete,areaHit:typeof sr14AreaHit==='function'?sr14AreaHit:null,heroSavingThrow:sr14SavingThrow,version:SR18_VERSION,canUseAction:sr18CanUseAction,canUseReaction:sr18CanUseReaction,attackRoll:sr11RollAttack,openDB:sr18OpenDB,inferSpell:sr18InferSpellEffect,area:sr18Area,condition:sr18DetectCondition,expandMultiattack:sr18ExpandMultiattack,availableMultiattack:sr18AvailableMultiattack,rechargeReady:sr18RechargeReady,recharge:sr18ParseRecharge,parseActionRange:sr18ParseActionRange,markRechargeUsed:sr18MarkRechargeUsed,prepareMonsterTurn:sr18PrepareMonsterTurn,chooseMonsterAction:sr18ChooseMonsterAction,resolveMonsterAction:sr18ResolveMonsterAction,criticalExtraDice:sr18CriticalExtraDice,monsterTurnSolo:sr18MonsterTurnSolo,monsterDamage:sr18MonsterApplyDamage,typedDamage:sr12ApplyDamage,spellDamage:sr12SpellDamage,setActivePlayerId:id=>{SR12.activePlayerId=id;},applySpellUtility:sr18ApplySpellUtility,displacementPlan:sr18DisplacementPlan,displaceCombatant:sr18DisplaceCombatant,teleportPlan:sr18TeleportPlan,teleportMonster:sr18TeleportMonster,classifyImprovisation:sr18ClassifyImprovisation,improvisationDecision:sr18ImprovisationDecision,ensureWorld:sr18EnsureWorld,advanceWorld:sr18AdvanceWorld,addWorldEvent:sr18AddWorldEvent,validateSave:sr18ValidateSave,normalizeImport:sr18NormalizeImported,snapshot:sr18Snapshot,save:()=>save(),storeSlot:sr18StoreSlot,readSlot:sr18ReadSlot,deleteSlot:sr18DeleteSlot,writeRecovery:sr18WriteRecovery,restore:sr18RestoreState,latestRecovery:sr18LatestRecovery,exportSave:sr18SaveExport,importFile:sr18ImportFile,saveCenter:sr18SaveCenter,render:render,header:header,adventurePage:adventurePage,tests:sr18RunTests,get state(){return state;},set state(v){state=v;}};
+
+/* 2024 SRD 5.2.1 encounter budgets. These are per-character budgets; mixed-level
+ * parties sum each character's budget. The 2024 method compares raw monster XP and
+ * does not apply the old 2014 monster-count multiplier.
+ */
+const SR18_ENCOUNTER_XP_BUDGET=Object.freeze({
+  1:[50,75,100],2:[100,150,200],3:[150,225,400],4:[250,375,500],
+  5:[500,750,1100],6:[600,1000,1400],7:[750,1300,1700],8:[1000,1700,2100],
+  9:[1300,2000,2600],10:[1600,2300,3100],11:[1900,2900,4100],12:[2200,3700,4700],
+  13:[2600,4200,5400],14:[2900,4900,6200],15:[3300,5400,7800],16:[3800,6100,9800],
+  17:[4500,7200,11700],18:[5000,8700,14200],19:[5500,10700,17200],20:[6400,13200,22000]
+});
+function sr18EncounterCharacterLevel(character){
+  const direct=Number(character?.level);
+  if(Number.isInteger(direct)&&direct>=1&&direct<=20)return direct;
+  const levels=character?.classLevels&&typeof character.classLevels==='object'?Object.values(character.classLevels).reduce((sum,value)=>sum+Math.max(0,Number(value)||0),0):0;
+  return Number.isInteger(levels)&&levels>=1&&levels<=20?levels:null;
+}
+function sr18EncounterBudget(party,monsters){
+  if(!Array.isArray(party)||!party.length)return {ok:false,reason:'empty-party',issues:['Add at least one player character to calculate an encounter budget.']};
+  const issues=[],members=[];
+  party.forEach((member,index)=>{
+    const character=member?.character||member;
+    const level=sr18EncounterCharacterLevel(character);
+    if(!level){issues.push((character?.name||member?.name||('Party member '+(index+1)))+' is missing a valid level from 1 to 20.');return;}
+    const budget=SR18_ENCOUNTER_XP_BUDGET[level];
+    members.push({id:String(member?.id||character?.id||character?.name||('member-'+index)),name:String(character?.name||member?.name||('Character '+(index+1))),level,low:budget[0],moderate:budget[1],high:budget[2]});
+  });
+  if(!members.length)issues.push('No party members have a valid character level.');
+  if(!Array.isArray(monsters)||!monsters.length)issues.push('Add at least one monster with its listed XP value.');
+  const creatures=[];
+  (Array.isArray(monsters)?monsters:[]).forEach((monster,index)=>{
+    const xp=Number(monster?.xp??monster?.experiencePoints??monster?.experience??monster?.statBlock?.xp);
+    const count=Number(monster?.count??monster?.quantity??1);
+    if(!Number.isFinite(xp)||xp<=0){issues.push((monster?.name||('Monster '+(index+1)))+' needs its positive XP value from the stat block.');return;}
+    if(!Number.isInteger(count)||count<1||count>99){issues.push((monster?.name||('Monster '+(index+1)))+' needs a whole-number quantity from 1 to 99.');return;}
+    creatures.push({name:String(monster?.name||('Monster '+(index+1))),xp:Math.floor(xp),count,totalXp:Math.floor(xp)*count});
+  });
+  if(issues.length)return {ok:false,reason:'invalid-input',issues,members,creatures};
+  const budgets=members.reduce((sum,member)=>({low:sum.low+member.low,moderate:sum.moderate+member.moderate,high:sum.high+member.high}),{low:0,moderate:0,high:0});
+  const totalMonsterXp=creatures.reduce((sum,monster)=>sum+monster.totalXp,0);
+  const difficulty=totalMonsterXp<=budgets.low?'low':totalMonsterXp<=budgets.moderate?'moderate':totalMonsterXp<=budgets.high?'high':'beyond-high';
+  return {
+    ok:true,method:'2024-SRD-5.2.1',members,creatures,budgets,totalMonsterXp,difficulty,
+    remaining:{low:budgets.low-totalMonsterXp,moderate:budgets.moderate-totalMonsterXp,high:budgets.high-totalMonsterXp},
+    notice:'XP budgets are encounter-building guidance, not a guarantee. Review monster abilities, terrain, party resources, objectives, and unusual encounter circumstances. The 2024 budget method does not multiply XP by monster count.'
+  };
+}
+function sr18EncounterBudgetParty(snapshot=state,includeCompanions=false){
+  const members=[],seen=new Set();
+  const add=(record,kind='player')=>{
+    const character=record?.character||record;
+    if(!character||typeof character!=='object'||seen.has(character))return;
+    seen.add(character);
+    members.push({id:String(record?.id||character.id||character.name||('member-'+members.length)),name:String(character.name||record?.name||kind),character});
+  };
+  add(snapshot?.character,'player');
+  for(const player of snapshot?.campaign?.multiplayer?.players||[])add(player,'player');
+  if(includeCompanions)for(const companion of snapshot?.campaign?.companions||[])add(companion,'companion');
+  return members;
+}
+function sr18EncounterDraft(snapshot=state){
+  if(!snapshot?.campaign)return null;
+  const world=sr18EnsureWorld();
+  if(!world)return null;
+  const draft=world.encounterBudgetDraft&&typeof world.encounterBudgetDraft==='object'?world.encounterBudgetDraft:{};
+  world.encounterBudgetDraft=draft;
+  draft.monsters=Array.isArray(draft.monsters)&&draft.monsters.length?draft.monsters:[{name:'',xp:'',count:1}];
+  draft.includeCompanions=draft.includeCompanions===true;
+  return draft;
+}
+function sr18EncounterBudgetPanel(snapshot=state){
+  const draft=sr18EncounterDraft(snapshot);if(!draft)return '';
+  const members=sr18EncounterBudgetParty(snapshot,draft.includeCompanions);
+  const partyLine=members.map(member=>member.name+' · Level '+(sr18EncounterCharacterLevel(member.character)||'?')).join(' | ');
+  const rows=draft.monsters.map((monster,index)=>'<div class="item-row sr18-encounter-row"><div class="field" style="flex:2"><label>Monster name</label><input data-sr18-encounter-field="name" data-index="'+index+'" value="'+esc(monster.name||'')+'" placeholder="Monster"></div><div class="field"><label>XP</label><input type="number" min="1" step="1" data-sr18-encounter-field="xp" data-index="'+index+'" value="'+esc(monster.xp??'')+'" placeholder="Listed XP"></div><div class="field"><label>Count</label><input type="number" min="1" max="99" step="1" data-sr18-encounter-field="count" data-index="'+index+'" value="'+esc(monster.count??1)+'"></div><button class="btn small" type="button" data-sr18-encounter-action="remove" data-index="'+index+'" aria-label="Remove monster row">Remove</button></div>').join('');
+  const result=draft.result;
+  const output=result?.ok?'<section class="card"><div class="eyebrow">2024 encounter budget</div><h3>'+({low:'Low difficulty',moderate:'Moderate difficulty',high:'High difficulty','beyond-high':'Above High budget'}[result.difficulty])+'</h3><p><strong>'+result.totalMonsterXp.toLocaleString()+' monster XP</strong> against budgets of Low '+result.budgets.low.toLocaleString()+', Moderate '+result.budgets.moderate.toLocaleString()+', and High '+result.budgets.high.toLocaleString()+'.</p><p class="smalltext muted">'+esc(result.notice)+'</p></section>'
+    :result&&!result.ok?'<p class="smalltext" role="alert">'+esc(result.issues.join(' '))+'</p>':'';
+  return '<section class="card" id="sr18-encounter-budget"><div class="eyebrow">DM tool · 2024 SRD 5.2.1</div><h3>Encounter budget</h3><p class="smalltext muted">Compare the XP of your planned monsters with the party\'s Low, Moderate, and High budgets. Mixed-level party members are calculated separately and then added together.</p><p class="smalltext"><strong>Party:</strong> '+esc(partyLine||'Add a character with a level to begin.')+'</p><label class="item-row"><span>Include campaign companions in the party budget</span><input type="checkbox" data-sr18-encounter-include-companions'+(draft.includeCompanions?' checked':'')+'></label><div>'+rows+'</div><div class="item-actions"><button class="btn small" type="button" data-sr18-encounter-action="add">Add monster</button><button class="btn" type="button" data-sr18-encounter-action="calculate">Calculate budget</button></div>'+output+'</section>';
+}
+function sr18SaveEncounterDraft(){if(typeof save==='function')save();if(typeof render==='function')render();}
+if(typeof adventurePage==='function'&&!adventurePage.__sr18EncounterBudgetWrapped){
+  const sr18PriorAdventurePage=adventurePage;
+  const sr18AdventureWithEncounterBudget=function(...args){return sr18PriorAdventurePage.apply(this,args)+sr18EncounterBudgetPanel();};
+  sr18AdventureWithEncounterBudget.__sr18EncounterBudgetWrapped=true;
+  adventurePage=sr18AdventureWithEncounterBudget;
+}
+if(typeof document!=='undefined'&&typeof document.addEventListener==='function'){
+  document.addEventListener('input',function(event){
+    const target=event.target,field=target?.dataset?.sr18EncounterField;
+    if(!field)return;
+    const draft=sr18EncounterDraft(state),index=Number(target.dataset.index);
+    if(!draft||!Number.isInteger(index)||!draft.monsters[index]||!['name','xp','count'].includes(field))return;
+    draft.monsters[index][field]=target.value;draft.result=null;
+    if(typeof save==='function')save();
+  },true);
+  document.addEventListener('change',function(event){
+    const target=event.target;if(target?.matches?.('[data-sr18-encounter-include-companions]')){
+      const draft=sr18EncounterDraft(state);if(!draft)return;draft.includeCompanions=target.checked;draft.result=null;sr18SaveEncounterDraft();
+    }
+  },true);
+  document.addEventListener('click',function(event){
+    const button=event.target?.closest?.('button[data-sr18-encounter-action]');
+    if(!button)return;
+    event.preventDefault();event.stopImmediatePropagation();
+    const draft=sr18EncounterDraft(state);if(!draft)return;
+    const action=button.dataset.sr18EncounterAction,index=Number(button.dataset.index);
+    if(action==='add'){draft.monsters.push({name:'',xp:'',count:1});draft.result=null;sr18SaveEncounterDraft();return;}
+    if(action==='remove'&&Number.isInteger(index)){draft.monsters.splice(index,1);draft.result=null;if(!draft.monsters.length)draft.monsters.push({name:'',xp:'',count:1});sr18SaveEncounterDraft();return;}
+    if(action==='calculate'){
+      const party=sr18EncounterBudgetParty(state,draft.includeCompanions);
+      draft.result=sr18EncounterBudget(party,draft.monsters);
+      sr18SaveEncounterDraft();
+    }
+  },true);
+}
+
+globalThis.__SR18_TEST={encounterBudget:sr18EncounterBudget,encounterBudgetParty:sr18EncounterBudgetParty,encounterBudgetPanel:sr18EncounterBudgetPanel,ancestryNames:Object.keys(ANCESTRIES),ancestryData:ANCESTRIES,targetList:sr14TargetListComplete,areaHit:typeof sr14AreaHit==='function'?sr14AreaHit:null,heroSavingThrow:sr14SavingThrow,version:SR18_VERSION,canUseAction:sr18CanUseAction,canUseReaction:sr18CanUseReaction,attackRoll:sr11RollAttack,openDB:sr18OpenDB,inferSpell:sr18InferSpellEffect,area:sr18Area,condition:sr18DetectCondition,expandMultiattack:sr18ExpandMultiattack,availableMultiattack:sr18AvailableMultiattack,rechargeReady:sr18RechargeReady,recharge:sr18ParseRecharge,parseActionRange:sr18ParseActionRange,markRechargeUsed:sr18MarkRechargeUsed,prepareMonsterTurn:sr18PrepareMonsterTurn,chooseMonsterAction:sr18ChooseMonsterAction,resolveMonsterAction:sr18ResolveMonsterAction,criticalExtraDice:sr18CriticalExtraDice,monsterTurnSolo:sr18MonsterTurnSolo,monsterDamage:sr18MonsterApplyDamage,typedDamage:sr12ApplyDamage,spellDamage:sr12SpellDamage,setActivePlayerId:id=>{SR12.activePlayerId=id;},applySpellUtility:sr18ApplySpellUtility,displacementPlan:sr18DisplacementPlan,displaceCombatant:sr18DisplaceCombatant,teleportPlan:sr18TeleportPlan,teleportMonster:sr18TeleportMonster,classifyImprovisation:sr18ClassifyImprovisation,improvisationDecision:sr18ImprovisationDecision,ensureWorld:sr18EnsureWorld,advanceWorld:sr18AdvanceWorld,addWorldEvent:sr18AddWorldEvent,validateSave:sr18ValidateSave,normalizeImport:sr18NormalizeImported,snapshot:sr18Snapshot,save:()=>save(),storeSlot:sr18StoreSlot,readSlot:sr18ReadSlot,deleteSlot:sr18DeleteSlot,writeRecovery:sr18WriteRecovery,restore:sr18RestoreState,latestRecovery:sr18LatestRecovery,exportSave:sr18SaveExport,importFile:sr18ImportFile,saveCenter:sr18SaveCenter,render:render,header:header,adventurePage:adventurePage,tests:sr18RunTests,get state(){return state;},set state(v){state=v;}};
 // Re-render after the additive systems are installed so the V18 header and Save Center are visible on first boot.
 try { render(); } catch (error) { console.warn('V18 initial render:', error); }
