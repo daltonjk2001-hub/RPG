@@ -624,6 +624,8 @@ function sr35InstallMutationBoundary(){
   ['srFinishDungeon','dungeon.reward'],['srDungeonEncounterComplete','dungeon.complete'],['srGMPage','gm.feature'],
   ['sr3ChoiceAction','scene.choice.legacy'],['sr3NpcScene','npc.scene'],['sr3DeathSave','death-save.legacy'],
   ['sr3AasimarHeal','species.feature.heal'],['sr3EnsureCampaign','campaign.migration.reconcile'],
+  ['sr12HostApply','multiplayer.command.apply'],['sr20ConsumeSupply','item.supply.consume'],
+  ['sr29SoloDeathSave','death-save.solo'],['sr12DeathSave','death-save.multiplayer'],['sr10CompanionTurn','companion.turn'],
   ['sr4RunPlayerAction','multiplayer.player-action'],['sr4HeroAction','multiplayer.hero-action'],
   ['sr4WinCombat','multiplayer.combat.reward'],['srAIApplyReward','director.reward'],
   ['srAIApplyDecision','director.decision'],['srAIApplyPresetV43','director.preset'],
