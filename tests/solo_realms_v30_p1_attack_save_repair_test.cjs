@@ -144,7 +144,7 @@ try{
   !!mpWarCaster.concentration&&concentrationLogs(mpWarCasterState).length===1&&/19 vs DC 10/.test(concentrationLogs(mpWarCasterState)[0]?.msg||''),
   JSON.stringify({concentration:mpWarCaster.concentration,checks:concentrationLogs(mpWarCasterState)}));
 
- const resistantConcentration=actor({id:'resistant-concentration',resistances:['fire'],stats:{STR:10,DEX:14,CON:30,INT:10,WIS:10,CHA:10},concentration:{spell:'Ward',rounds:10}});
+ const resistantConcentration=actor({id:'resistant-concentration',classId:'Fighter',level:20,classLevels:{Fighter:20},resistances:['fire'],stats:{STR:10,DEX:14,CON:30,INT:10,WIS:10,CHA:10},concentration:{spell:'Ward',rounds:10}});
   stateFor(resistantConcentration);
   const resistantState=T18.state;
   withUniforms([0.999999,0.999999],()=>{
