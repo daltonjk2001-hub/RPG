@@ -1932,9 +1932,11 @@ for(const pattern of revivalCodePatterns){
  const fighterDieSpend=T.spendHitDie(hitDieHero,'fighter');
  math.random=priorHitDieRandom;
  assert('Short Rest Hit Die spends one class die and adds Constitution modifier',fighterDieSpend.spent&&fighterDieSpend.size===10&&fighterDieSpend.conMod===2&&fighterDieSpend.healing===12&&hitDieHero.hp===16&&T.hitDiceStatus(hitDieHero).spent===1,JSON.stringify(fighterDieSpend));
+ math.random=()=>.99;
  const wizardDieSpend=T.spendHitDie(hitDieHero,'wizard');
  assert('Short Rest allows spending dice from a different multiclass pool independently',wizardDieSpend.spent&&wizardDieSpend.size===6&&wizardDieSpend.healing===8&&hitDieHero.hp===24&&T.hitDiceStatus(hitDieHero).spent===2,JSON.stringify(wizardDieSpend));
  const noOverheal=T.spendHitDie(hitDieHero,'fighter');
+ math.random=priorHitDieRandom;
  assert('Hit Die recovery never heals above maximum HP',noOverheal.spent&&hitDieHero.hp===30&&noOverheal.healing===6,JSON.stringify({hp:hitDieHero.hp,noOverheal}));
  const shortFinish=T.finishShortRest(hitDieHero);
  assert('Finishing a Short Rest closes its Hit Die spending window and persists the number spent',shortFinish.finished&&shortFinish.hitDiceSpent===3&&!hitDieHero._sr29PendingShortRest&&hitDieHero._sr29LastShortRest.hitDiceSpent===3);
