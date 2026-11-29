@@ -28,14 +28,8 @@ function sr30NeedsResilientBonus(character,ability){
 function sr30NeedsHeroSaveProficiency(character,ability){
  const key=String(ability||'').toUpperCase();
  const explicit=Array.isArray(character?.savingThrows)?character.savingThrows:Array.isArray(character?.savingThrowProficiencies)?character.savingThrowProficiencies:null;
- if(explicit)return !explicit.includes(key)&&(String(character?.resilientSave||'').toUpperCase()===key);
- const primary=CLASS_SAVES?.[character?.classId]||SR14_CLASSES?.[character?.classId]?.save||[];
- if(primary.includes(key))return false;
- const levels=character?.classLevels&&typeof character.classLevels==='object'?character.classLevels:{};
- const multiclass=Object.entries(levels).some(([klass,level])=>klass!==character?.classId&&Number(level)>0&&
-  ((CLASS_SAVES?.[klass]||SR14_CLASSES?.[klass]?.save||[]).includes(key)));
- if(multiclass)return true;
- return sr30NeedsResilientBonus(character,key);
+ const legacyBaseProficient=explicit?explicit.includes(key):(CLASS_SAVES?.[character?.classId]||SR14_CLASSES?.[character?.classId]?.save||[]).includes(key);
+ return sr30HasClassSaveProficiency(character,key)&&!legacyBaseProficient;
 }
 function sr30EffectSaveOptions(character,options={}){
  const effects=typeof sr18ActiveEffect==='function'?sr18ActiveEffect(character):(Array.isArray(character?.activeEffects)?character.activeEffects:[]);
@@ -195,7 +189,7 @@ function sr30AbjureEligibleTargets(player){
  const origin=combat.mp?(typeof sr12PlayerPos==='function'?sr12PlayerPos(player?.id):null):
   (combat.heroPos||combat.mp?.heroPos||{x:1,y:1});
  return (combat.enemies||[]).filter(enemy=>{
-  if(!enemy||Number(enemy.hp)<=0)return false;
+  if(!enemy||Number(enemy.hp)<=0||enemy.visible===false||enemy.hidden===true||enemy.invisible===true)return false;
   if(enemy.pos&&origin&&typeof sr12Distance==='function'){
    if(sr12Distance(origin,enemy.pos)>60)return false;
    if(typeof sr11HasLOS==='function'&&!sr11HasLOS(origin,enemy.pos))return false;
@@ -429,7 +423,14 @@ if(typeof sr12EnemyTurn==='function'){
  const sr30PriorMultiplayerEnemyTurn=sr12EnemyTurn;
  sr12EnemyTurn=function(enemy,...args){
   sr30AbjureBeginEnemyTurn(enemy);
-  return sr30PriorMultiplayerEnemyTurn.call(this,enemy,...args);
+  const target=typeof sr12EnemyTarget==='function'?sr12EnemyTarget(enemy):null;
+  const distance=target?sr12Distance(enemy.pos,target.pos):Infinity;
+  const bossSpecial=enemy?.role==='boss'&&(Number(state?.combat?.round)||1)%3===0&&distance<=30;
+  const controllerSpecial=enemy?.role==='controller'&&distance<=30&&distance>5;
+  if(sr30HasAbjureFear(enemy)&&(distance<=5||bossSpecial||controllerSpecial))sr30AbjureClaimChoice(enemy,'action');
+  const result=sr30PriorMultiplayerEnemyTurn.call(this,enemy,...args);
+  if(sr30HasAbjureFear(enemy)&&!enemy._sr30AbjureChoice&&distance<=5)sr30AbjureClaimChoice(enemy,'action');
+  return result;
  };
 }
 if(typeof longRest==='function'){
