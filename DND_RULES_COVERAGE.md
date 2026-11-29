@@ -1,6 +1,6 @@
 # D&D Core Rules Coverage Dashboard — Solo Realms
 
-This dashboard maps the D&D reference PDF's Parts I–III and Appendices A–B to the current Solo Realms implementation. It is a coverage ledger, not a claim of full D&D rules parity.
+This dashboard maps the D&D reference PDF's Parts I–III and Appendices A–B to the current Solo Realms implementation. It is a coverage ledger, not a claim of full D&D rules parity. For the broader six-pillar scope, V29.78 implementation baseline, cross-pillar workstreams, dependency gates, and player/campaign acceptance criteria, see DND_IMPLEMENTATION_BACKLOG.md. This dashboard remains the detailed core-mechanics ledger; the backlog is the broader implementation plan.
 
 **Status definitions**
 

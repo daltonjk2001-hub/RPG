@@ -30,10 +30,10 @@ The natural-1/natural-20 rules above follow the 2024 Basic Rules / SRD 5.2.1. Th
 
 | Finding | Earlier evidence | V25 action | Status |
 |---|---|---|---|
-| Natural 1/20 were incorrectly treated as automatic ability-check/save results in legacy V18 expectations and an embedded V14 self-test | `tests/solo_realms_v18_rules_campaign_test.cjs` plus `__SR14_TEST.tests()` legacy checks | Replaced external assertions and adapted the embedded self-test hook to rerun each affected mechanic against the V25 total-vs-DC contract | Corrected in source/tests; CI pending |
-| V21 ability-check suite already expected total-vs-DC semantics | `tests/solo_realms_v21_hardening_test.cjs` natural 1 and 20 assertions | Preserved and now selects the Enhanced profile explicitly for legacy feature tests | Test compatibility addressed; CI pending |
+| Natural 1/20 were incorrectly treated as automatic ability-check/save results in legacy V18 expectations and an embedded V14 self-test | `tests/solo_realms_v18_rules_campaign_test.cjs` plus `__SR14_TEST.tests()` legacy checks | Replaced external assertions and adapted the embedded self-test hook to rerun each affected mechanic against the V25 total-vs-DC contract | Corrected in source/tests; current main Node 20/22 regression gates pass. Remaining call-site coverage is still partial. |
+| V21 ability-check suite already expected total-vs-DC semantics | `tests/solo_realms_v21_hardening_test.cjs` natural 1 and 20 assertions | Preserved and now selects the Enhanced profile explicitly for legacy feature tests | Test compatibility addressed; current main Node 20/22 regression gates pass. Remaining feature-specific paths are still under audit. |
 | Custom DC presets (5/8/12/16/20/25) were mixed with the official typical DC ladder (5/10/15/20/25/30) | V21 presets and V23 Director guidance | Separate persisted profile settings and labels; strict profile uses the 2024 typical scale | Corrected at V25 rules-contract boundary; broader DC text interpretation remains partial |
-| “Very easy” could match “easy” first | `sr23DifficultyDC` pattern order | Reordered and added regression tests for DC 5 vs DC 10 | Corrected in source/tests; CI pending |
+| “Very easy” could match “easy” first | `sr23DifficultyDC` pattern order | Reordered and added regression tests for DC 5 vs DC 10 | Corrected in source/tests; current main Node 20/22 regression gates pass. |
 | Class edge, cover, flank and fatigue adjustments looked like baseline rules | V20/V21 gameplay and test cases | Explicit persisted house-rule switches and two campaign profiles | Corrected for the named gameplay paths; not a general exhaustive 2014/2024 edition switch |
 
 ## 2014 / 2024 edition boundary
@@ -58,4 +58,4 @@ V26 adds a reproducible-build migration for 13 shared-roll plus ten direct-total
 
 ## Current validation state
 
-V25 and V26 are merged to `main`. V27 is proposed separately; its CI result, test count and merge status are recorded in [PR #29](https://github.com/daltonjk2001-hub/RPG/pull/29) after the current branch is opened.
+V25 through V28 are merged to `main`. The current implementation baseline is V29.78 on main (commit a47660ea9555165b2d70fd10230188b94a9fe7a1). V27 ordinary-save and V28 special-save work are therefore historical merged foundations, not pending proposals. V29 follow-up attack, damage, condition, death/revival, teleport, and long-casting integrations are tracked in V29_CONDITION_ENGINE.md and DND_RULES_COVERAGE.md. Current main Node 20 hardening, Node 22 full regression, and Pages deployment passed on this baseline. These release checks do not close the remaining caller, live-device, multiplayer, or human-play gaps listed above.
