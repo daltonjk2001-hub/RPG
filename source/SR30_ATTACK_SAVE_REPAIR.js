@@ -60,7 +60,8 @@ function sr30EnhanceSaveResult(result,character,ability,options={}){
  bonus+=resilientBonus+effectBonus;
  if(Number.isFinite(total))total+=resilientBonus+effectBonus;
  const dc=Number(result.dc??result.targetNumber);
- const success=result.chosenToFail===true?false:
+ const success=result.legendaryResistanceUsed===true?true:
+  result.chosenToFail===true?false:
   result.autoFail===true?false:
   Number.isFinite(total)&&Number.isFinite(dc)?total>=dc:result.success===true;
  return {...result,bonus,total:Number.isFinite(total)?total:result.total,success,
@@ -73,9 +74,9 @@ function sr30LogIndomitable(character,ability,original,reroll,level,total,dc,suc
   ' save reroll '+second+' + '+level+' Fighter levels = '+total+' vs DC '+dc+
   ' (original '+first+'); '+(success?'SUCCESS.':'FAILURE.'),success?'goodlog':'badlog');
 }
-function sr30ApplyIndomitable(result,character,ability,rerollFactory){
+function sr30ApplyIndomitable(result,character,ability,rerollFactory,options={}){
  const uses=Math.max(0,Math.floor(Number(character?.indomitableUses)||0));
- if(!character?.indomitableReady||uses<=0||result?.success===true||result?.chosenToFail===true||
+ if(options?.allowIndomitableReroll===false||!character?.indomitableReady||uses<=0||result?.success===true||result?.chosenToFail===true||
     result?.autoFail===true||typeof rerollFactory!=='function')return result;
  const level=sr30Strict2024()?sr30ClassLevel(character,'Fighter'):0;
  if(level<9)return result;
@@ -84,7 +85,7 @@ function sr30ApplyIndomitable(result,character,ability,rerollFactory){
  const dc=Number(reroll.dc??result.dc??result.targetNumber??0);
  const baseTotal=Number(reroll.total);
  const total=Number.isFinite(baseTotal)?baseTotal+level:-Infinity;
- const success=reroll.autoFail!==true&&Number.isFinite(dc)&&total>=dc;
+ const success=reroll.legendaryResistanceUsed===true||(reroll.autoFail!==true&&Number.isFinite(dc)&&total>=dc);
  character.indomitableUses=Math.max(0,uses-1);
  character.indomitableReady=false;
  const baseBonus=Number(reroll.bonus)||0;
@@ -306,17 +307,18 @@ if(typeof sr14SavingThrow==='function'){
   const opts=sr30EffectSaveOptions(character,{...(options||{}),ability});
   const run=()=>sr30EnhanceSaveResult(sr30PriorSavingThrow.call(this,character,ability,dc,opts),character,ability,{applyEffects:false});
   const initial=run();
-  return sr30ApplyIndomitable(initial,character,ability,()=>run());
+  return sr30ApplyIndomitable(initial,character,ability,()=>run(),opts);
  };
 }
 const sr30PriorHeroSave=sr133HeroSave;
 if(typeof sr133HeroSave==='function'){
  sr133HeroSave=function(character,ability,player,attacker,options={}){
-  const explicitDC=options?.dc??options?.saveDC;const dcOption=explicitDC===undefined?undefined:Number(explicitDC);
+  const saveOptions=sr30EffectSaveOptions(character,{...(options||{}),ability});
+  const explicitDC=saveOptions?.dc??saveOptions?.saveDC;const dcOption=explicitDC===undefined?undefined:Number(explicitDC);
   const effectiveAttacker=dcOption===undefined?attacker:{...(attacker||{}),saveDC:dcOption};
-  const run=()=>{const result=sr30PriorHeroSave.call(this,character,ability,player,effectiveAttacker,options);const enhanced=sr30EnhanceSaveResult(result,character,ability);if(sr30NeedsHeroSaveProficiency(character,ability)){const bonus=sr30ProficiencyBonus(character),total=Number(enhanced.total)+bonus,dc=Number(enhanced.dc);return {...enhanced,bonus:Number(enhanced.bonus||0)+bonus,total,success:enhanced.autoFail!==true&&Number.isFinite(total)&&Number.isFinite(dc)&&total>=dc,multiclassOrResilientBonus:bonus};}return enhanced;};
+  const run=()=>{const result=sr30PriorHeroSave.call(this,character,ability,player,effectiveAttacker,saveOptions);const enhanced=sr30EnhanceSaveResult(result,character,ability);if(sr30NeedsHeroSaveProficiency(character,ability)){const bonus=sr30ProficiencyBonus(character),total=Number(enhanced.total)+bonus,dc=Number(enhanced.dc);return {...enhanced,bonus:Number(enhanced.bonus||0)+bonus,total,success:enhanced.legendaryResistanceUsed===true||(enhanced.autoFail!==true&&Number.isFinite(total)&&Number.isFinite(dc)&&total>=dc),multiclassOrResilientBonus:bonus};}return enhanced;};
   const initial=run();
-  return sr30ApplyIndomitable(initial,character,ability,()=>run());
+  return sr30ApplyIndomitable(initial,character,ability,()=>run(),saveOptions);
  };
 }
 const sr30PriorRunFeature=sr14RunFeature;
@@ -486,5 +488,9 @@ globalThis.__SR30_TEST={
  abjureClaimChoice:sr30AbjureClaimChoice,abjureBeginEnemyTurn:sr30AbjureBeginEnemyTurn,
  endAbjureFearOnDamage:sr30EndAbjureFrightenedOnDamage,hasAbjureFear:sr30HasAbjureFear,
  initIndomitable:sr30InitIndomitable,enhanceSave:sr30EnhanceSaveResult,
+ heroSave:typeof sr133HeroSave==='function'?sr133HeroSave:null,
+ companionTurn:typeof sr10CompanionTurn==='function'?sr10CompanionTurn:null,
+ legacyDeathSave:typeof sr3DeathSave==='function'?sr3DeathSave:null,
+ usePower:typeof usePower==='function'?usePower:null,
  get state(){return state;},set state(value){state=value;}
 };

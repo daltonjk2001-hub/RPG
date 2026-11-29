@@ -1010,14 +1010,23 @@ if(typeof sr21ResolvePlayerAction==='function') {
 }
 if(typeof sr133HeroSave==='function') {
   const sr29PriorHeroSave=sr133HeroSave;
-  sr133HeroSave=function(target,ability,player,attacker) {
-    const result=sr29PriorHeroSave(target,ability,player,attacker);
+  sr133HeroSave=function(target,ability,player,attacker,options={}) {
+    options=options&&typeof options==='object'?options:{};
+    const result=sr29PriorHeroSave.call(this,target,ability,player,attacker,options);
     const exhaustion=Math.max(0,Math.min(6,Math.floor(Number(target?.exhaustion)||0)));
     const forced=sr29AutoFailSave(target,ability);
     const bonus=Number(result?.bonus||0)-2*exhaustion;
     const autoFail=!!result?.autoFail||forced;
-    const total=autoFail?-Infinity:Number(result?.selected)+bonus+Number(result?.cover||0);
-    return {...result,bonus,autoFail,total,success:!autoFail&&total>=Number(result?.dc||0)};
+    const chosenToFail=result?.chosenToFail===true;
+    const total=chosenToFail?null:autoFail?-Infinity:
+      result?.total!==null&&result?.total!==undefined&&Number.isFinite(Number(result.total))
+        ?Number(result.total)-2*exhaustion
+        :Number(result?.selected)+bonus+Number(result?.cover||0);
+    const dcValue=options.dc??options.saveDC??result?.dc??attacker?.saveDC;
+    const dc=Number.isFinite(Number(dcValue))?Number(dcValue):0;
+    const success=chosenToFail?false:result?.legendaryResistanceUsed===true
+      ?true:!autoFail&&Number.isFinite(total)&&total>=dc;
+    return {...result,dc,bonus,autoFail,total,success};
   };
 }
 if(typeof sr12ApplyDamage==='function') {

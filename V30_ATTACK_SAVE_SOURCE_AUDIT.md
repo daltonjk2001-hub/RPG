@@ -1,34 +1,34 @@
 # V30 — Attack and Saving-Throw Source Audit
 
-**Audit date:** 28 November 2026  
-**Repository baseline:** `main` at `922d029e07a54734456a6395e82077306ab8c5cc`  
+**Original audit date:** 28 November 2026  
+**P2 repair update:** 29 November 2026  
+**Original audit baseline:** `main` at `922d029e07a54734456a6395e82077306ab8c5cc`  
+**P2 repair base:** `main` at `7640e3f9b43270b1113a1604d04342c93dccf683`  
 **Gameplay-source baseline:** V29.78, `a47660ea9555165b2d70fd10230188b94a9fe7a1`  
 **Rules profile under audit:** `dnd-2024-srd-5.2.1`  
-**Status:** Source inventory completed for the paths listed below; defects and unclosed coverage are recorded. Runtime code has not yet been changed.
+**Status:** AS-01–AS-06 and AS-08 were repaired and merged to `main` in PR #46 (`f72e3238abb4bc47ac3daa336239eca50e1ad68d`). AS-07 and AS-09 are repaired in PR #47; the P2 repair branch has passed V18 hardening and full regression on tested commit `89d2eaaeee3c13dd70e414a438236424ae22d8bb`. This document is part of PR #47.
 
 ---
 
 ## 1. Executive result
 
-The V25 typed d20 contract is a sound foundation, and the generated runtime already routes the principal player, monster, spell, and opportunity attack paths through its attack resolver. The ordinary-save migration also covers seven named legacy target-save expressions. The V29 condition engine adds the important STR/DEX automatic-failure conditions, Exhaustion penalties, and Restrained Dexterity-save Disadvantage to its canonical creature-save path.
+The original source audit identified seven P1 findings and two P2 findings. The seven P1 findings have since been repaired, tested, and merged into `main` in PR #46. This follow-up completes the two remaining P2 source findings without changing the specialized death-save contract or broadening the scope into the separate Help/Vex/cover/range matrix.
 
-That is not yet end-to-end parity. This source audit found the following active issues:
+**Current disposition (29 November 2026):**
 
-| ID | Priority | Finding | Impact |
+| ID | Priority | Finding | Current status |
 |---|---|---|---|
-| AS-01 | P1 | Parry can be spent against a natural-20 attack | A monster can consume its reaction and produce a misleading “turned aside” log even though the attack remains a hit and critical |
-| AS-02 | P1 | Abjure Foes bypasses the typed creature-save service | Wrong save bonus and missing save exceptions/resources can change which creatures resist |
-| AS-03 | P1 | Concentration checks are inconsistent and can be rolled twice | Solo and multiplayer use different save calculations; the solo monster-action damage path can make a second save after a successful first save |
-| AS-04 | P1 | Indomitable is exposed but its reroll is not consumed | The feature spends a use and sets a flag, but no active save resolver reads the flag |
-| AS-05 | P1 | Resilient save proficiency is not included in the active hero-save adapters | A character who selected Resilient may not receive the proficiency bonus on active monster-effect or concentration saves |
-| AS-06 | P1 | Parsed monster-action DC is not passed into the hero-save resolver | When an action's printed DC differs from the creature-level `saveDC`, the returned success flag can conflict with the action DC |
-| AS-07 | P2 | Direct-total attack adapter exposes only a Boolean at migrated call sites | The 10 migrated callers can apply natural-1/20 hit outcomes, but cannot inspect the typed critical result to apply a source-specific critical-damage policy |
-| AS-08 | P1 | Build/test inventory guards prove known text migrations, not complete semantic discovery | New or differently shaped d20 comparisons can be added without necessarily tripping the current exact-string inventory |
-| AS-09 | P2 | Some final-save wrappers expose inconsistent option forwarding | Explicit DC and future save options must survive every wrapper in the chain; new callers risk depending on a narrower legacy signature |
+| AS-01 | P1 | Parry can be spent against a natural-20 attack | Fixed and merged in PR #46 |
+| AS-02 | P1 | Abjure Foes bypasses the typed creature-save service | Fixed and merged in PR #46 |
+| AS-03 | P1 | Concentration checks are inconsistent and can be rolled twice | Fixed and merged in PR #46 |
+| AS-04 | P1 | Indomitable reroll is not consumed by the save resolver | Fixed and merged in PR #46 |
+| AS-05 | P1 | Resilient save proficiency is not included in active hero-save adapters | Fixed and merged in PR #46 |
+| AS-06 | P1 | Parsed monster-action DC is not passed into the hero-save resolver | Fixed and merged in PR #46 |
+| AS-07 | P2 | Direct-total attack adapter loses typed critical information | Fixed in PR #47; ten callers now consume typed results |
+| AS-08 | P1 | Exact-string migrations do not prove complete semantic discovery | Fixed and merged in PR #46; semantic d20 inventory guard added |
+| AS-09 | P2 | Final-save wrappers forward an incomplete options contract | Fixed in PR #47; options forwarded through V25/V29/V30 |
 
-**No gameplay code or test expectations were modified during this source-audit pass.** The next implementation pass should add failing regression tests for each P1 defect before changing behavior.
-
----
+The PR #47 implementation is gated by final-runtime tests, not helper-only assertions. It preserves natural-1/20 attack semantics, applies extra critical dice only to the damage dice, keeps flat modifiers single-counted, and retains the Legendary Resistance success state through later save wrappers.
 
 ## 2. Resolution contract verified
 
@@ -68,7 +68,7 @@ The condition engine's four-condition STR/DEX failure matrix is present: Paralyz
 | Player spell attacks | V17 structured spell paths, rewritten by `tools/build_v18.py` | `sr25AttackSuccess`; later V29 condition-critical integration adds source-aware extra dice | Main path is typed; individual spell and critical-damage coverage remains partial |
 | Monster opportunity attacks | V11/V13 movement path and V18 wrappers | Known attack comparison migrated; critical marker is carried to damage | Typed hit decision is wired; reaction/action sequencing needs end-to-end matrix |
 | Player opportunity attacks | Multiplayer movement/reaction path | Uses the shared player attack resolver | Typed path is present; verify exact final wrapper and reaction spend in seeded scenarios |
-| Companion and direct-die feature attacks | Ten exact expressions in V26 builder migration | `sr25AttackTotalSuccess` | Hit/miss semantics are adapted; critical-damage result is not exposed to these Boolean callers |
+| Companion and direct-die feature attacks | Ten exact expressions in V26 builder migration | `sr25ResolveAttackTotal` typed result | All ten callers preserve success/critical metadata; live damage owners apply dice-only critical rules and are seeded in V30 P2 tests |
 
 ### 3.2 What the build currently guarantees
 
@@ -76,22 +76,25 @@ The condition engine's four-condition STR/DEX failure matrix is present: Paralyz
 
 - The shared-roll V26 migration covers 13 known attack-vs-AC comparisons: 12 expressions in the general five-pattern list (lines 254–260) plus the separately handled multiplayer monster-turn path (around lines 204–213).
 - Ten direct-total companion/class-feature comparisons are migrated in the direct-die list (lines 363–391).
-- The generated-runtime V25 tests assert the expected number of adapter references and the absence of several known old expression strings.
+- The generated-runtime V25 tests require all ten direct-total callers to use `sr25ResolveAttackTotal` and assert that only the Boolean compatibility-helper declaration remains. The V30 P2 final-runtime suite tests the live damage consequences.
 
 This is useful fail-closed protection for expressions already inventoried. It is not a parser-level inventory of every attack-like calculation in the source. The exact-string guard only sees the precise text shapes it lists. A new comparison with a different variable name, helper, line structure, or inline conditional can evade those guards.
 
-### 3.3 Direct-total critical-result limitation
+### 3.3 Direct-total critical-result repair
 
-`sr25ResolveAttackTotal` returns the full typed record, including whether the d20 was a critical. `sr25AttackTotalSuccess` reduces that record to `true/false`. The ten V26 direct-total migration sites use the Boolean adapter.
+**Finding AS-07 — Fixed in PR #47.**
 
-Consequences:
-- Natural 1/20 hit/miss outcomes are protected at those sites.
-- Those callers cannot use the adapter result to decide whether weapon/damage dice receive critical extra dice.
-- The V26 notes already identify companion critical bonus-damage dice as open. Do not mark all companion attacks fully complete until each live caller's damage model and critical policy are audited.
+All ten builder-migrated direct-total attack callers now use `sr25ResolveAttackTotal` and consume the typed `attackResult.success` flag instead of reducing the result to the Boolean-only `sr25AttackTotalSuccess` adapter. The typed record remains available to the caller, including its natural die and critical flag.
 
-This is a partial-completeness finding, not a claim that every one of the ten expressions is currently reachable. The old monolith contains multiple historical combat loops; final reachability must be established per function before changing it.
+Final call-graph review identified these active damage owners within the migrated routes:
 
----
+- `sr10CompanionTurn`: critical hits add one extra set of the companion's damage dice; flat bonuses in the damage expression are not rolled twice.
+- `sr3DeathSave`: the retained legacy downed-companion attack applies the same dice-only critical treatment.
+- The legacy Monk Focus branch in `usePower`: each successful 1d6 Focus strike adds one extra 1d6 on a critical, and Dexterity remains a once-per-strike modifier. The action now spends Focus from the canonical `resourcesByClass.Monk.focus` ledger so save normalization cannot restore a stale mirror value.
+
+Superseded historical handlers retain typed hit results but are not treated as active critical-damage owners solely because their source remains in the monolith. The current Monk feature-panel Flurry is a separate `sr14RunFeature` route and does not make a d20 attack roll; its damage is not incorrectly given critical-hit semantics.
+
+The V25 generated-runtime assertion verifies at least 12 `sr25ResolveAttackTotal(` references (resolver declaration, Boolean compatibility helper delegation, and the ten migrated call sites) and exactly one `sr25AttackTotalSuccess(` call expression (the compatibility helper declaration only). The V30 P2 final-runtime suite seeds natural-20 companion, legacy downed-companion, and Monk Focus attacks and verifies the extra dice without doubling flat modifiers.
 
 ## 4. Saving-throw call-site inventory
 
@@ -99,7 +102,7 @@ This is a partial-completeness finding, not a claim that every one of the ten ex
 
 | Route | Source/owner | Current resolution | Audit status |
 |---|---|---|---|
-| Hero saves against monster effects | `sr133HeroSave` in V17, wrapped by V25 and V29 | V25 sends selected d20 result(s), bonus, cover and DC through the creature-save contract; V29 adds condition/Exhaustion adjustments | Canonical path is present; Resilient and explicit per-action DC propagation are gaps |
+| Hero saves against monster effects | `sr133HeroSave` in V17, wrapped by V25, V29 and V30 | Full request options and explicit DC now flow through each wrapper; P1 Resilient / action-DC behavior is merged | Canonical path and options contract are covered by V30 P1/P2 final-runtime tests |
 | Player-facing `sr14SavingThrow` | V17 legacy save adapter, then V18/V25/V29 wrappers | Typed result normalization plus V18 active-effect save bonuses | Current use is concentrated in Constitution concentration/long-cast checks; keep wrapper option forwarding consistent |
 | Ordinary target saves in legacy spell/features | Seven exact replacements in `tools/build_v18.py`, lines 393–419 | `sr25ResolveCreatureSavingThrow` | Named paths are migrated |
 | Grapple/shove target resistance | `sr131Maneuver` | Creature-save adapter | Typed path is included in the seven-site migration |
@@ -108,7 +111,7 @@ This is a partial-completeness finding, not a claim that every one of the ten ex
 | Save-damage spells and cover/Dodge | `sr12SpellDamage` | Creature-save adapter with cover and Dexterity Dodge inputs | Typed path is included |
 | Turn Undead | `sr14RunFeature` | Creature-save adapter with Legendary Resistance enabled | Typed path is included |
 | Divine Spark (harm option) | `sr14RunFeature` | Creature-save adapter; uses creature save bonus and Legendary Resistance | Typed path is included |
-| Monster stat-block action saves against heroes | `sr18ResolveMonsterAction` | Calls `sr133HeroSave` then applies damage/conditions | Uses the hero adapter, but parsed action DC is not reliably supplied |
+| Monster stat-block action saves against heroes | `sr18ResolveMonsterAction` | Calls `sr133HeroSave` with the parsed action DC | Action DC is authoritative through the hero-save options contract; reverse-DC regression is in V30 P1 tests |
 | Repeat saves to end conditions | V29 condition engine | `sr25ResolveCreatureSavingThrow` | Canonical creature-save path is used |
 | Death saves | Dedicated V13/V29 death-save lifecycle | Dedicated natural-1/20 and three-success/three-failure behavior | Correctly remains outside ordinary saves |
 | Concentration after damage | Solo `damagePlayer`; multiplayer `sr12DamageHero`; V29 long-cast wrapper | Multiple separate legacy calculations / wrapper hooks | Not unified; see AS-03 |
@@ -140,6 +143,8 @@ The list does **not** include Abjure Foes. The final multiplayer weapon-mastery 
 
 ### AS-01 — Parry reaction can be spent against a natural 20
 
+**Disposition:** Fixed and merged to `main` in PR #46.
+
 **Priority:** P1  
 **Source:** `source/SR18_SYSTEMS_LAYER.js`, lines 195–205.
 
@@ -150,6 +155,8 @@ The later typed attack-record resolver correctly restores the natural-20 automat
 **Required correction:** A natural 20 must not be eligible for this AC-raising Parry conversion. Add a final-wrapper regression that seeds a natural 20, a Parry-capable target, and a total within the Parry threshold; assert hit/critical remains true and the target's reaction is not consumed.
 
 ### AS-02 — Abjure Foes bypasses the typed save service
+
+**Disposition:** Fixed and merged to `main` in PR #46.
 
 **Priority:** P1  
 **Source:** `source/solo_realms_v17.js`, feature definition around line 6109 and active `sr14RunFeature` handler around line 6120; build migration list `tools/build_v18.py` lines 393–419.
@@ -169,6 +176,8 @@ The feature's targeting/effect handling also needs a separate rules check: the c
 
 ### AS-03 — Concentration save behavior is inconsistent; one solo path can roll twice
 
+**Disposition:** Fixed and merged to `main` in PR #46.
+
 **Priority:** P1  
 **Sources:** `source/solo_realms_v17.js` around lines 3907–3913 and 2620; `source/SR18_SYSTEMS_LAYER.js` around line 246; `source/SR29_DEATH_SAVES.js` around lines 1179–1190 and 1269–1292.
 
@@ -185,6 +194,8 @@ These differences create solo/co-op parity gaps and make the result depend on wh
 
 ### AS-04 — Indomitable activation flag is never consumed
 
+**Disposition:** Fixed and merged to `main` in PR #46.
+
 **Priority:** P1  
 **Source:** `source/solo_realms_v17.js`, lines around 6119, 6130 and 6321.
 
@@ -193,6 +204,8 @@ The feature handler spends an Indomitable use and sets `c.indomitableReady = tru
 **Required correction:** Integrate Indomitable into the canonical hero-save decision flow. Preserve the original failed result, ask/resolve the reroll exactly once, apply the Fighter-level bonus specified by the selected rules profile, consume the resource only when the feature is actually used, and expose both rolls and final total in the result/log. Add coverage for success on the original roll, failure followed by successful reroll, failure followed by failed reroll, exhausted uses, and save/load.
 
 ### AS-05 — Resilient proficiency is stored but not used by active hero-save routes
+
+**Disposition:** Fixed and merged to `main` in PR #46.
 
 **Priority:** P1  
 **Source:** `source/solo_realms_v17.js`, Resilient selection around line 2187; `sr133HeroSave` around lines 4965–4977; `sr14SavingThrow` around lines 5779–5782.
@@ -205,6 +218,8 @@ This affects current hero saves against monster effects and concentration calls 
 
 ### AS-06 — Monster action's parsed DC is not the DC passed into the hero-save adapter
 
+**Disposition:** Fixed and merged to `main` in PR #46.
+
 **Priority:** P1  
 **Source:** `source/solo_realms_v17.js` parser around line 6197; `source/SR18_SYSTEMS_LAYER.js` lines 360–404, especially 373–378.
 
@@ -214,16 +229,20 @@ If `enemy.saveDC` is higher than the action's parsed DC, the result may say the 
 
 **Required correction:** Pass the parsed action DC explicitly through every hero-save wrapper and use one canonical result against that exact DC. Do not combine a success flag produced against one DC with a second comparison against another. Seed a monster with a stat-block action DC different from its creature-level `saveDC` and test both directions of mismatch.
 
-### AS-07 — Direct-total attack call sites lose the typed critical flag
+### AS-07 — Direct-total attack call sites now preserve the typed critical result
 
-**Priority:** P2  
-**Source:** `source/SR25_RULES_CONTRACT.js` lines 474–485; `tools/build_v18.py` lines 363–391; `V26_ATTACK_PIPELINE.md`.
+**Priority:** P2 — **Fixed in PR #47**  
+**Sources:** `tools/build_v18.py`; `source/SR25_RULES_CONTRACT.js`; `V26_ATTACK_PIPELINE.md`.
 
-The direct-total resolver can produce a complete attack result, but the migrated helper `sr25AttackTotalSuccess` returns only a Boolean. The ten migrated direct-total callers therefore cannot inspect the critical flag or the natural die result after the helper returns.
+The ten migrated direct-total callers now use `sr25ResolveAttackTotal`, store the complete result, and branch on `attackResult.success`. They no longer discard the natural die and critical flag through `sr25AttackTotalSuccess`.
 
-**Required correction:** Replace the Boolean-only contract with a result-returning adapter at each reachable direct-total caller, or explicitly classify the caller as fixed/non-dice damage with no critical-dice effect under the selected rules. Preserve the computed attack modifier and any queued bonus exactly once. Test critical dice separately from flat modifiers; do not double flat damage.
+Three live damage owners apply extra damage dice on a critical: initiative-order companion strikes, the retained legacy downed-companion strike, and the legacy Monk Focus Flurry. Flat bonuses are not doubled. The Monk legacy action also spends from the canonical Focus resource ledger. Superseded historical source owners are still typed at the comparison but are not given new critical-damage behavior unless the final call graph identifies them as active.
+
+**Verification:** the generated-runtime inventory proves all ten call sites use the typed result; the final-runtime P2 suite passes the three seeded critical-damage cases and confirms flat modifiers are counted once.
 
 ### AS-08 — Exact-string migrations are not a complete d20 source inventory
+
+**Disposition:** Fixed and merged to `main` in PR #46 by adding the semantic d20 inventory guard.
 
 **Priority:** P1  
 **Source:** `tools/build_v18.py` lines 254–268, 363–419; `tests/solo_realms_v25_rules_contract_test.cjs`; `tests/solo_realms_v27_saving_throw_test.cjs`.
@@ -234,16 +253,21 @@ The V27 test's call-count assertion is also weaker than its description: the cou
 
 **Required correction:** Keep the exact-count migration guards, but add a source-level inventory/lint pass that reports every remaining attack-like and save-like d20 calculation with owning function and line. Maintain an explicit allowlist for initiative, death saves, ability checks, contests, damage dice, and known superseded helpers. For migrated saves, make the regression assertion explicitly cover all seven caller expressions plus the resolver declaration, or assert the named call sites individually.
 
-### AS-09 — Wrapper options need a single explicit contract
+### AS-09 — Hero-save wrappers now preserve a single options contract
 
-**Priority:** P2  
-**Source:** `source/SR25_RULES_CONTRACT.js` hero-save wrapper around lines 776–813; `source/SR29_CONDITION_ENGINE.js` hero-save wrapper around lines 1011–1021; `source/SR18_SYSTEMS_LAYER.js` save wrapper around lines 178–193.
+**Priority:** P2 — **Fixed in PR #47**  
+**Sources:** `source/SR25_RULES_CONTRACT.js`, `source/SR29_CONDITION_ENGINE.js`, `source/SR30_ATTACK_SAVE_REPAIR.js`, and the generated V17 hero-save producer.
 
-The active save behavior is layered across legacy functions and wrappers. Some wrappers accept an `options` object but call the previous wrapper without forwarding it; the typed hero-save wrapper also prefers a DC on the legacy result before using an explicit option. The parsed monster action DC problem in AS-06 is one concrete manifestation.
+The fifth `options` argument now survives the full V30 → V29 → V25 → legacy hero-save chain. Each wrapper forwards the original request rather than silently calling its predecessor with four arguments or rebuilding only a subset of the fields.
 
-**Required correction:** Define and document a stable save request contract containing mechanic, ability, roll source, modifier components, DC, Advantage/Disadvantage, auto-fail reason, voluntary failure choice, Legendary Resistance policy, and feature reroll policy. Each wrapper must preserve that request rather than reconstructing a partial one from legacy output.
+The contract now preserves:
+- Explicit `dc` / `saveDC`, which takes precedence over a stale creature-wide `attacker.saveDC`.
+- Advantage/Disadvantage mode, explicit auto-fail, and the save's ability context.
+- Legendary Resistance policy and in-lair context passed to the typed creature-save resolver.
+- Voluntary failure and `allowIndomitableReroll` policy.
+- The typed Legendary Resistance success outcome, so later result enhancement does not turn an accepted Legendary Resistance success back into a numeric-total failure.
 
----
+**Verification:** the V30 P2 final-runtime suite tests an explicit DC different from the attacker DC, Advantage roll selection, explicit auto-fail, Legendary Resistance success while the numeric total remains below DC, and suppression of an otherwise available Indomitable reroll. All five option/result scenarios pass.
 
 ## 6. Historical paths excluded from the active defect list
 
@@ -258,58 +282,61 @@ The raw V17 monolith must be read together with the end-of-file wrapper order an
 
 ---
 
-## 7. Regression plan before implementation
+## 7. Regression coverage and acceptance record
 
-Add deterministic tests against the **final generated runtime wrappers**, not helper-only tests.
+Tests execute against the final generated runtime wrappers.
 
-### P1 blocking tests
+### P1 regression coverage — merged in PR #46
 
-1. **Parry + natural 20:** no Parry reaction spend; attack remains a hit and critical; no contradictory parry log.
-2. **Abjure Foes:** correct eligible target count, range, visibility, Wisdom save bonus/proficiency, missing-score behavior, condition/exhaustion interaction, Legendary Resistance policy, damage-ending behavior, and the feature's turn restriction. Verify resource/action spend once.
-3. **Concentration:** one check per damage event in solo and multiplayer; same DC and modifier sources; DC is at least 10 and capped at 30; Temporary HP does not suppress/reduce the check; War Caster Advantage/Resilient/Exhaustion/class save proficiency work; multiple separate damage events cause separate checks; no duplicate check through V18 monster actions.
-4. **Indomitable:** failed save reroll with Fighter-level bonus, correct use count by Fighter level, no spend on original success, and persisted/cleared ready state.
-5. **Resilient:** selected ability proficiency reaches both `sr133HeroSave` and `sr14SavingThrow` once; no double proficiency with existing save arrays or multiclass features.
-6. **Monster action DC:** parsed action DC is authoritative even when it differs from `enemy.saveDC`; result, damage/condition, and combat log agree.
-7. **Migration inventory:** all seven known save paths and 13 shared-roll plus ten direct-total attack migrations are asserted individually or through an equivalent source-aware inventory; unexpected new comparisons fail the build.
+- Natural-20 Parry exclusion and reaction preservation.
+- Abjure Foes target eligibility, typed Wisdom saves, Legendary Resistance, effect termination on damage, and turn-action restriction.
+- Exactly one concentration check per damage event with mitigation/Temporary HP ordering, DC cap, and War Caster Advantage.
+- Indomitable failed-save reroll, Fighter-level bonus, use consumption, and prepared-state persistence.
+- Resilient proficiency through both active hero-save paths without double-counting.
+- Monster action-specific save DC on both sides of a creature-level DC mismatch.
+- Semantic d20 inventory detection for alternate comparison forms.
 
-### P2 / integration matrix
+### P2 regression coverage — PR #47
 
-- Advantage and Disadvantage cancellation across condition, Dodge, Help, Vex, invisibility, restrained/prone, Frightened source visibility, cover, and active effects.
-- Melee/ranged distinction, threatened ranged attacks, range, reach, line of sight, and opportunity attack reaction use.
-- Natural 1/20 on player attacks, monster attacks, spell attacks, companion/direct-total attacks, ordinary saves, checks, and death saves.
-- Critical damage dice for weapon, Sneak Attack, Hunter's Mark, spell, monster, companion, and feature-specific damage; flat modifiers must not be doubled.
-- Spell/feature effects on a successful or failed save, half-damage rounding, condition application, repeat saves, and resource spending.
-- Save/load and host/guest parity for every supported multiplayer path.
+- Ten direct-total attack callers use the typed `sr25ResolveAttackTotal` result rather than the Boolean-only adapter.
+- Natural-20 critical damage for initiative-order companion attacks, legacy downed-companion attacks, and Monk Focus strikes; flat modifiers remain single-counted.
+- Legacy Monk Focus action spends from the canonical class-resource ledger.
+- Hero-save wrapper options preserve explicit DC, Advantage mode, explicit auto-fail, Legendary Resistance policy/result, and `allowIndomitableReroll`.
 
-### Required acceptance
+### Verified CI results for the P2 implementation
 
-A path is not marked complete merely because a helper is correct or a generated bundle contains a token. Each active route needs:
-- an identified source owner and final wrapper;
-- an explicit mechanic/rules-profile assignment;
-- the exact d20 inputs and every modifier source;
-- a typed result consumed by the caller;
-- resource/action/critical/damage consequences tested;
-- a seeded final-runtime regression;
-- save/load and solo/co-op coverage where supported;
-- a documented exception when it intentionally uses a specialized procedure.
+| Check | Result |
+|---|---|
+| Node 20 V18 hardening | Passed |
+| Full repository regression | Passed |
+| V29 condition-engine regression | 465/465 |
+| V30 P1 attack/save assertions | 20/20 |
+| V30 P2 final-runtime assertions | 8/8 |
+| V20 screen-layout assertions | 43/43 |
+| Release integrity / generated asset validation | Passed |
 
----
+### Remaining integration scope
 
-## 8. Recommended implementation order
+The following broader checks remain separate from the two closed source findings: Help/Vex/cover/range interactions, line of sight and threatened ranged attacks, full spell/class/monster critical-damage coverage, long solo campaigns, and host/guest parity during manual two-device playtests. A passed final-runtime regression is not a substitute for those play sessions.
 
-1. Add failing tests for AS-01 through AS-06.
-2. Fix the save request/options contract and action-specific monster DC propagation.
-3. Route Abjure Foes through the typed creature-save service and correct target selection.
-4. Implement Indomitable and Resilient in the canonical hero-save request.
-5. Consolidate normal concentration checks into one damage-event-owned service; remove duplicate rolls and establish solo/co-op parity.
-6. Correct Parry's natural-20 exception.
-7. Upgrade direct-total attack callers to return typed records and audit each live caller's critical-damage model.
-8. Add a source-aware d20 inventory/build guard and strengthen the V25/V27 generated-runtime assertions.
-9. Run Node 20 V18 hardening, Node 22 full regression, Pages build, plus the new seeded tests. Then repeat after merge to main.
+The acceptance criteria remain: each newly added mechanic path needs an identified source owner and final wrapper, explicit rules-profile assignment, a typed result consumed by the caller, tested resource/action/damage consequences, and save/load plus solo/co-op coverage where supported.
 
-Do not begin broad spell/class/monster expansion until the P1 attack/save issues and final-runtime source inventory are closed.
+## 8. Implementation sequence and remaining scope
 
----
+The original P1/P2 implementation sequence above was executed in two stages:
+
+1. PR #46 repaired AS-01 through AS-06 and added the AS-08 semantic d20 inventory guard. The repairs were merged into `main` at `f72e3238abb4bc47ac3daa336239eca50e1ad68d`.
+2. PR #47 repaired AS-07 and AS-09, migrated the ten direct-total callers to typed attack results, added dice-only critical damage to the live owners, aligned legacy Monk Focus spending with the canonical resource ledger, and added final-runtime P2 tests.
+
+The P2 branch passed:
+- V18 hardening on Node 20.
+- Full repository regression.
+- 20/20 V30 P1 attack/save assertions.
+- 465/465 V29 condition-engine assertions.
+- 8/8 V30 P2 final-runtime attack-critical and save-option assertions.
+- V20 43/43 screen-layout checks and release-integrity checks.
+
+These results establish the two P2 code findings as repaired on the tested PR branch. They do not close the separate Help/Vex/cover/range interaction matrix or replace manual solo and two-device multiplayer playtests.
 
 ## 9. Reference documents and official rules sources
 
@@ -334,10 +361,10 @@ Primary 2024 rules references to use when implementing:
 
 ## 10. Audit disposition
 
-**Source audit complete for the named V17/V18/V25/V29 paths and the known V26/V27 migration lists.** This is not a claim that every d20-like expression in the historical monolith is active or that every campaign/monster/feature combination has been tested.
+**P1 source findings:** AS-01, AS-02, AS-03, AS-04, AS-05, AS-06, and AS-08 are repaired and merged into `main` in PR #46.
 
-**P1 issues to fix before calling attack/save integration complete:** AS-01, AS-02, AS-03, AS-04, AS-05, AS-06, and AS-08.
+**P2 source findings:** AS-07 and AS-09 are repaired in PR #47. The ten direct-total attack callers retain typed results; the live damage owners apply dice-only critical bonuses; and the complete save options request survives every active hero-save wrapper.
 
-**P2 work still required:** AS-07 and AS-09, plus the seeded interaction/critical-damage matrices.
+**Verified PR #47 acceptance:** Node 20 V18 hardening and the full repository regression both passed. The current final-runtime test reports 8/8 V30 P2 assertions passed, alongside 20/20 V30 P1 and 465/465 V29 condition-engine assertions.
 
-The next commit should add regression tests first, then fix the identified active defects. Keep the unverified and superseded paths explicitly labelled until the source inventory and final-runtime tests establish their status.
+This closes the two remaining P2 findings from the V30 source audit. It is not a claim that every historical d20-like expression in the monolith is live, or that every spell/class/monster interaction has been manually played in solo and multiplayer. Continue using the call-graph notes and remaining matrix as explicit follow-up scope.

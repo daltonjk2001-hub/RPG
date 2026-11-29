@@ -94,3 +94,22 @@ The active V11/V13.7 `sr11RollAttack` wrapper now adds Disadvantage when a Frigh
 ## V29 follow-up — Prone attack mode uses actual distance
 
 The active V11/V13.7 attack-mode wrapper now evaluates the attacker-to-target distance for attacks against Prone creatures: Advantage at 5 feet or closer, Disadvantage beyond 5 feet. The weapon's melee/ranged classification is only a fallback when combatants are not mapped. This also covers a ranged weapon attack made at close range. Regression coverage calls the final wrapped V11 attack roll against mapped Prone targets at 5 feet and 15 feet.
+
+
+## V30 P2 follow-up — Direct-total attacks preserve critical results
+
+The ten builder-migrated direct-total attack callers now receive the complete `sr25ResolveAttackTotal` record and branch on `attackResult.success`. They no longer reduce the record to the `sr25AttackTotalSuccess` Boolean compatibility helper. The helper remains available for older external integrations, but the generated runtime contains no migrated call site that discards the critical flag.
+
+The final call-graph review distinguishes three live damage owners from superseded handlers:
+
+| Live owner | Final route | Critical damage behavior |
+|---|---|---|
+| `sr10CompanionTurn` | V10 initiative-order companion turn, with the V29 repeat-save wrapper | Adds the extra dice from the companion's damage expression only; flat bonuses embedded in that expression are rolled once |
+| `sr3DeathSave` | Retained legacy manual death-save action control | Companion strike adds the extra damage dice only; non-dice modifiers are not multiplied |
+| Monk Focus branch in `usePower` | Current V9 class-feature handler wrapped by the V10 turn/action gate | Each successful 1d6 Focus strike rolls one extra 1d6 on a critical; Dexterity is added once per strike |
+
+The older `enemyTurn`, `sr3EnemyStrike`, `sr4EnemyPhase`, `sr5TacticalAction`, `sr6PlayerAttack`, `sr7EnemyTurn`, and `sr9EnemyPhase` direct-total expressions are retained as compatibility/historical source, but later final assignments supersede those attack owners in the current actor-order route. They use the typed result if invoked; they are not counted as current live damage paths.
+
+The builder continues to enforce exact expected counts for all ten source expressions. V25 generated-runtime tests now require the ten typed-result call sites and assert that only the Boolean helper declaration remains. The V30 P2 final-runtime suite seeds natural-20 companion, legacy downed-companion, and Monk Focus attacks to verify extra dice and undoubled flat modifiers.
+
+This closes the direct-total critical-result information-loss finding for the reviewed live paths. It does not close the wider Help/Vex/cover/range matrix or replace solo and two-device multiplayer playtests.
