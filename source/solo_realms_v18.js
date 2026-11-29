@@ -4863,11 +4863,11 @@ const sr133OldRollAttack=sr11RollAttack;
 sr11RollAttack=function(base,actor,target,melee=false){
   let adv=false,dis=false;
   const actorConditions=sr11Names(actor?.conditions),targetConditions=sr11Names(target?.conditions);
-  if(actorConditions.some(x=>['poisoned','restrained','blinded','prone'].includes(x)))dis=true;
+  if(actorConditions.some(x=>['poisoned','restrained','blinded','prone'].includes(x)))dis=true;if(actorConditions.includes('frightened')&&sr29FrightSourceVisible(actor,{}))dis=true;
   if(actorConditions.includes('invisible')||actor?.invisible||targetConditions.includes('blinded')||target?.blinded)adv=true;
   if(targetConditions.includes('invisible')||target?.invisible)dis=true;
   if(targetConditions.includes('prone')){if(melee)adv=true;else dis=true;}
-  if(targetConditions.some(x=>['restrained','stunned','paralyzed','unconscious'].includes(x)))adv=true;
+  if(targetConditions.some(x=>['restrained','stunned','paralyzed','petrified','unconscious'].includes(x)))adv=true;
   // The Dodge action imposes Disadvantage only when the dodging creature can see its attacker.
   const targetCanSeeActor=!actor?.invisible&&!actorConditions.includes('invisible')&&!actor?.hidden&&!actorConditions.includes('hidden')&&!targetConditions.includes('blinded')&&!target?.blinded;
   if(target?.dodging&&targetCanSeeActor)dis=true;
