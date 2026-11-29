@@ -24,6 +24,7 @@ try{
  reset(1);T.setPlayerExperience('veteran');
  assert('A level-1 character can belong to a veteran player',T.playerStage()==='veteran'&&T.directorContext().campaign.gameplayV21.playerStage==='veteran'&&T.directorContext().campaign.gameplayV21.playerExperience==='veteran');
  assert('Adventure controls expose an editable tabletop-experience preference',T.panel().includes('sr21-player-experience')&&T.panel().includes('Your tabletop experience'));
+ assert('Player experience is visible in the normal action flow rather than hidden among rule overrides',T.panel().indexOf('sr21-player-experience')>=0&&T.panel().indexOf('sr21-player-experience')<T.panel().indexOf('sr21-skill'));
  reset(20);T.setPlayerExperience('new');
  assert('A level-20 character can belong to a brand-new player',T.playerStage()==='new'&&T.directorContext().campaign.gameplayV21.playerStage==='new');
  const preferenceSnapshot=T18.snapshot('Player experience preference'),preferenceRestore=T18.validateSave(JSON.parse(JSON.stringify(preferenceSnapshot)));
