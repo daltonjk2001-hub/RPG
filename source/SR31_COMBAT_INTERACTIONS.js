@@ -159,7 +159,7 @@ if(typeof sr11HeroAttack==='function'){
     finally{if(typeof advance==='function')sr10Advance=advance;}
     const madeRoll=!!c?.lastAttackRoll&&c.lastAttackRoll!==priorRoll;
     const hit=madeRoll?sr31RollHit(c,e,b?.heroPos):false;
-    if(e&&advancePending&&madeRoll)sr31WeaponAttackMastery(e,c,c?.weapon,c.lastAttackRoll,hit,before-Number(e.hp));
+    if(e&&madeRoll)sr31WeaponAttackMastery(e,c,c?.weapon,c.lastAttackRoll,hit,before-Number(e.hp));
     if(advancePending&&typeof advance==='function'&&state?.combat===b)advance();
     return result;
   };
