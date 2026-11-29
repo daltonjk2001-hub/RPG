@@ -14100,16 +14100,25 @@ function sr29CanMoveToward(actor,target) {
 }
 function sr29CannotHarm(actor,target) {
   if (!sr29Has(actor,'charmed')) return false;
-  const effect=sr29Entries(actor).find(x=>x.name==='charmed');
-  const source=String(effect?.sourceId||effect?.sourceName||'');
-  const targetId=String(target?.id||target?.name||'');
-  return !!source && source===targetId;
+  const targetIds=[target?.id,target?.name]
+    .filter(value=>value!==undefined&&value!==null&&String(value).trim()).map(String);
+  if(!targetIds.length)return false;
+  return sr29Entries(actor).filter(item=>item.name==='charmed').some(effect=>{
+    const sourceIds=[effect.sourceId,effect.sourceName]
+      .filter(value=>value!==undefined&&value!==null&&String(value).trim()).map(String);
+    return sourceIds.some(sourceId=>targetIds.includes(sourceId));
+  });
 }
 function sr29SocialCheckAdvantage(actor,target) {
   if (!sr29Has(target,'charmed')) return false;
-  const effect=sr29Entries(target).find(x=>x.name==='charmed');
-  const source=String(effect?.sourceId||effect?.sourceName||'');
-  return !!source && source===String(actor?.id||actor?.name||'');
+  const actorIds=[actor?.id,actor?.name]
+    .filter(value=>value!==undefined&&value!==null&&String(value).trim()).map(String);
+  if(!actorIds.length)return false;
+  return sr29Entries(target).filter(item=>item.name==='charmed').some(effect=>{
+    const sourceIds=[effect.sourceId,effect.sourceName]
+      .filter(value=>value!==undefined&&value!==null&&String(value).trim()).map(String);
+    return sourceIds.some(sourceId=>actorIds.includes(sourceId));
+  });
 }
 function sr29CanAct(actor,actionType='action') {
   const status=sr29Status(actor);
