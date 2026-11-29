@@ -219,3 +219,10 @@ The following targeted changes have been made on `feature/full-system-gap-closur
 - Centralized normal concentration checks at the V29 typed damage boundary for solo player damage, multiplayer hero damage, and creature damage. The transaction measures post-mitigation HP plus temporary-HP loss; fully Guard-prevented damage causes no save. Each separate resolved hit can trigger its own check, while nested wrappers de-duplicate the same transaction.
 - Uses the shared Constitution save resolver with the standard DC (10 or half damage taken, whichever is higher). Incapacitated, dead, or unconscious targets automatically lose concentration. It recognizes both the current `target.concentration.spell` summary and older active-effect-only concentration records. Removed the separate V18 solo monster-damage concentration save to avoid double rolling; pending long-cast interruption remains its own process.
 - Authored unexecuted cases for solo success/failure, temporary HP, Guard prevention, multiplayer hero damage, creature damage, multiple separate hits, legacy effect-only records, and creature temporary HP. The concentration matrix remains Partial pending final execution, all grant/end/expiry path audits, and direct-HP-write completion.
+
+
+### Group and opposed ability-check increment
+
+- Added `sr25ResolveGroupAbilityCheck`: each participant resolves through the shared typed V25 ability-check resolver with their own skill/ability/modifier and Advantage/Disadvantage; the group succeeds when at least half succeed.
+- Added `sr25ResolveOpposedAbilityChecks`: two typed ability-check totals are compared, and a tie returns no winner rather than silently favoring either side.
+- Added unexecuted scenarios for 2-of-3 success, 1-of-3 failure, participant Advantage/Disadvantage, opposed winner/tie, and malformed input. The helpers are not yet connected to every group stealth, social contest, chase, grapple, or Director call site, so ability-check coverage remains Partial.
