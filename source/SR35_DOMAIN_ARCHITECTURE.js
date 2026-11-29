@@ -41,7 +41,7 @@ const SR35_AUDITED_MUTATORS=Object.freeze([
  'sr5ApplyCondition','sr5ApplyMastery','sr5ChooseSubclass','sr5ExhaustionChange','sr5FeatAdd','sr5SetConcentration',
  'sr6Apply','sr6ConcentrationDamage','sr6Expire','sr6PlayerAttack','sr7ApplyCondition','sr7ApplyMastery',
  'sr7ConsumeAnySlot','sr7ExpireConditions','sr7PlayerAttack','sr8ResolveCombatIntent','sr9Attack',
- 'sr14LegendaryActionsAfterTurn','sr18ApplySpellUtility','sr18RunLegendaryAction','sr21AwardLegacyXP','sr133HeroSave',
+ 'sr14LegendaryActionsAfterTurn','sr18ApplySpellUtility','sr18RunLegendaryAction','sr21AwardLegacyXP',
  'sr25ConsumeLegendaryResistance','sr25ResetLegendaryResistance','sr29ApplyLongRestPenaltyRecovery',
  'sr29ApplyReincarnateSpecies','sr29ApplyTrueResurrectionEffects','sr29ChangeExhaustion',
  'sr29ClearRevivedState','sr29MultiplayerAdvanceStableTime','sr29SetDraconicAncestry',
@@ -65,7 +65,7 @@ const SR35_NON_GAMEPLAY_MUTATORS=Object.freeze([
  'sr29AttackDistance','sr29RepeatSaveTurnKey','sr29ActionEconomyGate','sr33ResourceAvailable','sr33ValidateCommand',
  'sr34ValidateSpecific','sr14NormalizeConditions','sr3LoadSlot','makeEnemy','sr9MonsterForLevel',
  'sr6RulesPage','sr7SkillCheck','sr15WithClass','sr11RunTests','sr16RunTests',
- 'ensure','sr14FeaturePanel','sr14SubclassActions','sr18InferSpellEffect','sr21EnsureLegacy','sr25LegendaryResistanceStatus',
+ 'ensure','sr14FeaturePanel','sr14SubclassActions','sr133HeroSave','sr18InferSpellEffect','sr21EnsureLegacy','sr25LegendaryResistanceStatus',
  'sr29CanonicalAbilityCheck','sr30InitIndomitable','sr7RefreshProgression'
 ]);
 const SR35_RESET_POLICY=Object.freeze({
@@ -946,8 +946,7 @@ function sr35InstallMutationBoundary(){
  sr29SoloMarkDowned=wrap('death.mark-downed',sr29SoloMarkDowned,()=>state?.character);
  sr29TeleportApplyForceDamage=wrap('spell.teleport.force-damage',sr29TeleportApplyForceDamage,args=>args[0]?.character||args[0],args=>({amount:Number(args[1])||0,asHero:args[2]===true}));
  sr30ApplyIndomitable=wrap('class-feature.indomitable.reroll',sr30ApplyIndomitable,args=>args[1],args=>({ability:String(args[2]||'')}));
- // The full hero save owns the save result and any nested Indomitable resource spend.
- sr133HeroSave=wrap('saving-throw.hero.resolve',sr133HeroSave,args=>args[0],args=>({ability:String(args[1]||''),dc:Number(args[3]?.saveDC??args[3]?.dc)||0}));
+ // sr133HeroSave is a pure d20 resolver; only actual Indomitable resource use is transacted.
 }
 function sr35InstallRulesBoundary(){
  if(typeof sr25EnsureCampaignRules==='function'){
