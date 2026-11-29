@@ -19,7 +19,7 @@
 | damagePlayer / sr12DamageHero | damage.apply | Target, amount and damage type | V17/V12 damage, V29 downed/death and V30 mitigation/concentration |
 | sr12ApplyDamage / sr18MonsterApplyDamage | damage.apply | Target, amount and damage type | V12/V18 resistance, immunity, vulnerability and monster damage |
 | sr29SoloDeathSave / sr12DeathSave | death_save.resolve | Downed, not stable/dead, active combat | V29 solo/multiplayer death-save lifecycle |
-| shortRest / longRest | rest.complete | No active combat, actor status, rest type and Long Rest gold | V17/V18/V29/V30 rest, recovery and reset lifecycle |
+| shortRest / longRest | rest.complete | No active combat, actor status and rest type; no-cost resource-aware Long Rest | V17/V18/V29/V30 rest, recovery and reset lifecycle |
 | sr18AdvanceWorld | time.advance | Bounded time/day metadata | V18 world clock, V19 reactive pulse and V29 stable recovery |
 | sr18ResolveMonsterAction | saving_throw.resolve or attack.resolve; nested damage.apply/condition application | Target, save ability/DC or attack range | V18 stat-block action and V25/V29/V30 save/condition pipeline |
 | sr10EnemyTurn / sr12EnemyTurn / sr18MonsterTurnSolo | turn.advance and nested action command | Turn identity, acting enemy and selected target | V17/V12/V18 monster AI/initiative |
