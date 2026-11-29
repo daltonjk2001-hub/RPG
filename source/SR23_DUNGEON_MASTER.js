@@ -736,6 +736,9 @@ function sr23ResolvePlayerAction(text, options = {}) {
   }
 
   resolved.mode = plan.mode;
+  // Keep the detected/declared intent for player guidance even when a
+  // routine social or exploration action is resolved as a no-roll campaign action.
+  resolved.tutorialMode = explicitMode ? plan.mode : plan.detectedMode;
   if (!explicitSkill && plan.skill) resolved.skill = plan.skill;
   if (!explicitDifficulty && !explicitDC) {
     resolved.difficulty = 'auto';

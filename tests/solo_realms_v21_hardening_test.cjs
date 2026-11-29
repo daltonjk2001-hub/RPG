@@ -86,6 +86,14 @@ try{
  assert('A first-time player using a high-level character still sees onboarding',T.tutorial().includes('First-session guide'));
  T.state.campaign.sr21.onboarding.hidden=true;
  assert('A high-level newcomer can dismiss onboarding',T.tutorial()==='');
+ reset(12);T.state.campaign.sr21.onboarding={step:0,complete:false,hidden:false};
+ const highLevelTutorialActions=[['I search the old tower for a clue','exploration'],['I talk to the guard about the bridge','social'],['We travel onward for one watch','travel'],['We make camp and rest for the night','survival']];
+ for(let i=0;i<highLevelTutorialActions.length;i++){
+  const [text,mode]=highLevelTutorialActions[i];
+  T.resolve(text,{mode,roll:18,dc:5,target:mode==='social'?'Town Guard':undefined});
+  assert('High-level newcomer tutorial stage '+(i+1)+' advances after '+mode,T.state.campaign.sr21.onboarding.step===i+1);
+ }
+ assert('High-level newcomer can complete the full first-session guide',T.state.campaign.sr21.onboarding.complete===true);
  reset(1);T.state.campaign.sr21.onboarding={step:0,complete:false,hidden:false};
  const tutorialActions=[['I search the old tower for a clue','exploration'],['I talk to the guard about the bridge','social'],['We travel onward for one watch','travel'],['We make camp and rest for the night','survival']];
  for(let i=0;i<tutorialActions.length;i++){

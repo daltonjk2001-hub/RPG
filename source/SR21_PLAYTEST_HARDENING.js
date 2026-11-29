@@ -227,7 +227,7 @@ function sr21CanonicalCheck(ch,skill,dc,options,fatiguePenalty){
  return {roll:resolved.die,first,second,advantage,disadvantage,bonus,total:resolved.total,success:resolved.success,skill,dc,check,d20:resolved};
 }
 function sr21RecordTutorial(mode){
- const g=sr21EnsureCampaign();if(!g?.onboarding||g.onboarding.hidden||g.onboarding.complete||Number(state.character?.level)>3)return;
+ const g=sr21EnsureCampaign();if(!g?.onboarding||g.onboarding.hidden||g.onboarding.complete)return;
  const step=SR21_TUTORIAL_STEPS[g.onboarding.step];if(step&&mode===step.mode){g.onboarding.step++;if(g.onboarding.step>=SR21_TUTORIAL_STEPS.length)g.onboarding.complete=true;try{save();}catch(e){}}
 }
 function sr21ResolvePlayerAction(text,options={}){
@@ -302,7 +302,7 @@ function sr21ResolvePlayerAction(text,options={}){
  while(g.records.length>40){const archived=g.records.shift();g.archive.push(archived);}
  g.archive=g.archive.slice(-1000);
  if(!Array.isArray(state.log))state.log=[];state.log.push({day:outcome.day,msg:(success?'Success':'Complication')+' · '+mode+': '+action+' — '+rollText+'.'});if(state.log.length>300)state.log=state.log.slice(-300);
- sr21RecordTutorial(mode);try{save();}catch(e){}return outcome;
+ sr21RecordTutorial(opts.tutorialMode||mode);try{save();}catch(e){}return outcome;
 }
 function sr21SetObjective(title,detail='',goal=1){
  const v=sr21EnsureCampaign(),g=sr20EnsureCampaign();if(!v||!g)throw new Error('No active campaign.');
