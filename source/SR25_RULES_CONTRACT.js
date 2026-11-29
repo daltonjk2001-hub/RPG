@@ -555,8 +555,16 @@ function sr25AbilityModifier(score) {
   const value = Number(score ?? 10);
   return Math.floor(((Number.isFinite(value) ? value : 10) - 10) / 2);
 }
+function sr25CharacterLevel(character){
+  const direct=Number(character?.level);
+  if(Number.isInteger(direct)&&direct>=1&&direct<=20)return direct;
+  const levels=character?.classLevels&&typeof character.classLevels==='object'
+    ?Object.values(character.classLevels).reduce((sum,value)=>sum+Math.max(0,Math.floor(Number(value)||0)),0):0;
+  if(Number.isInteger(levels)&&levels>=1&&levels<=20)return levels;
+  return 1;
+}
 function sr25ProficiencyBonus(level) {
-  const normalized = Math.max(1, Math.min(20, Math.floor(Number(level) || 1)));
+  const normalized = Math.max(1, Math.min(20, Math.floor(Number(level) || 1));
   return 2 + Math.floor((normalized - 1) / 4);
 }
 function sr25SkillBonus(character, skill, options = {}) {
@@ -572,7 +580,7 @@ function sr25SkillBonus(character, skill, options = {}) {
     includes(character.expertiseSkills) || includes(character.skills?.expertise);
   const trained = includes(character.proficiencies) || includes(character.skillProficiencies) ||
     includes(character.skills?.proficient) || expert;
-  const proficiencyBonus = sr25ProficiencyBonus(character.level);
+  const proficiencyBonus = sr25ProficiencyBonus(sr25CharacterLevel(character));
   const abilityMod = sr25AbilityModifier(character.stats?.[ability] ?? character.stats?.[ability.toLowerCase()] ?? 10);
   const houseRules = sr25IsRecord(options.houseRules) ? options.houseRules : {};
   const className = String(character.classId || character.class || character.className || '').toLowerCase();
@@ -1021,6 +1029,7 @@ globalThis.__SR25_TEST = {
   attackTotalSuccess: sr25AttackTotalSuccess,
   normalizeLegacyResult: sr25NormalizeLegacyD20Result,
   abilityModifier: sr25AbilityModifier,
+  characterLevel: sr25CharacterLevel,
   proficiencyBonus: sr25ProficiencyBonus,
   skillBonus: sr25SkillBonus,
   profileDefaults: sr25ProfileDefaults,
