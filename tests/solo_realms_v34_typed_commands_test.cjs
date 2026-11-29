@@ -77,8 +77,19 @@ try{
  const afterSupplyRevision=T33.revision();
  T34.state.character.inventory=[];
  const missingSupply=T34.consumeSupply(/Rations/i);
- assert('A missing supply item is rejected without advancing the campaign revision',
+ assert('A missing supply item returns the legacy optional-supply false result without advancing the campaign revision',
   missingSupply===false&&T33.revision()===afterSupplyRevision);
+ const optionalSupplyStart=T33.revision();
+ const optionalSupply=T34.runTyped('player_action',{actor:T34.state.character,entryPoint:'v34-optional-supply',
+  payload:{actionText:'Continue after checking optional rations'}},()=>{
+   const consumed=T34.consumeSupply(/Rations/i);
+   T34.state.campaign.v34ContinuedAfterOptionalSupply=true;
+   return consumed===false;
+  });
+ const optionalSupplyTx=lastTransaction();
+ assert('A missing optional supply check joins the outer transaction as a compatibility no-op',
+  optionalSupply===true&&T34.state.campaign.v34ContinuedAfterOptionalSupply===true&&
+  T33.revision()===optionalSupplyStart+1&&optionalSupplyTx?.commandTypes.includes('legacy.invoke'));
 
  install();
  const beforePotionHP=T34.state.character.hp;
