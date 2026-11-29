@@ -190,7 +190,9 @@ function sr33ValidateCommand(command,options={}){
   actor=sr33FindActor(command.actorId);
   if(command.strictActor===true&&!actor)errors.push('actor-not-owned-or-not-found');
  }
+ else if(command.strictActor===true)errors.push('actor-required');
  if(command.strictTargets===true&&Array.isArray(targetIds)){
+  if(!targetIds.length)errors.push('target-required');
   for(const targetId of targetIds)if(!sr33FindTarget(targetId))errors.push('target-not-found:'+targetId);
  }
  let payload;
@@ -204,8 +206,8 @@ function sr33ValidateCommand(command,options={}){
   if(!Number.isFinite(Number(value))||Number(value)<min||Number(value)>max)errors.push('invalid-'+name);
  };
  if(command.type==='attack.resolve'){
-  number('distanceFeet',0,100000);
-  number('maxRangeFeet',0,100000);
+  number('distanceFeet',0,100000,command.strictTargets===true);
+  number('maxRangeFeet',0,100000,command.strictTargets===true);
   if(Number.isFinite(Number(payload.distanceFeet))&&Number.isFinite(Number(payload.maxRangeFeet))&&Number(payload.maxRangeFeet)>0&&Number(payload.distanceFeet)>Number(payload.maxRangeFeet))errors.push('target-out-of-range');
  }
  if(command.type==='saving_throw.resolve'){
@@ -333,6 +335,7 @@ function sr33DeferEffect(kind,prior,args){
 }
 function sr33RunTransaction(requestInput,planInput,execute){
  if(typeof execute!=='function')return {status:'rejected',reason:'executor-required'};
+ if(execute.constructor?.name==='AsyncFunction')return {status:'rejected',reason:'async-executor-not-allowed'};
  if(SR33_ACTIVE_TX){
   const nested=sr33ValidatePlan(planInput);
   if(!nested.ok)return {status:'rejected',reason:'invalid-command',errors:nested.errors};
@@ -499,8 +502,10 @@ function sr33Descriptor(entryPoint,args,kind){
   detail.payload={amount:Number(args[0])||0,reason:String(args[1]||'').slice(0,160),rewardId:String(args[2]||'').slice(0,180)};
  }else if(kind==='damage'){
   detail.actor=first?.character||first||state?.character;
-  detail.summary=entryPoint+' '+String(args[1]??args[0]??'').slice(0,50);
-  detail.payload={amount:Math.max(0,Number(args[1]??args[0])||0),damageType:String(args[2]||args[1]||'physical').slice(0,40)};
+  const amount=entryPoint==='damagePlayer'?args[0]:args[1]??args[0];
+  const damageType=entryPoint==='damagePlayer'?args[1]:args[2]||args[1]||'physical';
+  detail.summary=entryPoint+' '+String(amount??'').slice(0,50);
+  detail.payload={amount:Math.max(0,Number(amount)||0),damageType:String(damageType||'physical').slice(0,40)};
  }else if(kind==='spell_cast'){
   detail.actor=first?.character||first||state?.character;
   detail.summary=entryPoint;
