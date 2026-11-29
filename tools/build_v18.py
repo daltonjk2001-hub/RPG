@@ -751,7 +751,7 @@ function sr31WeaponProfile(actor,distance=0){
     # host-issued resume-capability handshake. It must exercise the actual V35
     # transport contract rather than the retired client-controlled playerKey.
     network_start = base.find("function sr12RunNetworkTests(){")
-    network_end = base.find("\\nglobalThis.__SR12_TEST", network_start)
+    network_end = base.find("\nglobalThis.__SR12_TEST", network_start)
     if network_start < 0 or network_end < 0:
         raise SystemExit("Expected the V12 simulated network test boundary.")
     network_test = base[network_start:network_end]
