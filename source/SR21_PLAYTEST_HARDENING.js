@@ -234,7 +234,7 @@ function sr21RecordTutorial(mode){
 function sr21CurrentWorldMinute(){
  const campaign=state?.campaign||{},clock=campaign?.sr18?.clock||{};
  const day=Math.max(1,Number(clock.day)||Number(campaign.day)||1);
- const minute=Number.isFinite(Number(clock.minuteOfDay))?Math.max(0,Math.min(1439,Number(clock.minuteOfDay))):((Math.max(1,Number(clock.watch)||1)-1)*240);
+ const minute=clock.minuteOfDay!==undefined&&clock.minuteOfDay!==null&&Number.isFinite(Number(clock.minuteOfDay))?Math.max(0,Math.min(1439,Number(clock.minuteOfDay))):((Math.max(1,Number(clock.watch)||1)-1)*240);
  return (day-1)*1440+minute;
 }
 function sr21RestPreflight(character,minutes){
