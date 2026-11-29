@@ -171,3 +171,9 @@ The following targeted changes have been made on `feature/full-system-gap-closur
 - **Documentation reconciliation:** corrected the pre-V29.70 stale condition/teleport gap list and updated V25/V27/V28, the rules coverage matrix, and README to match current code and branch work.
 
 **Important:** These are source changes and added acceptance cases, not verified behavior yet. No tests have been run on this branch, by design. The remaining phases and their checkboxes remain open until each subsystem is actually implemented, reviewed, and then tested in the final freeze phase.
+
+
+### Initiative implementation increment
+
+- Added a host-authoritative Alert Initiative Swap flow to the existing combat UI and COMBAT message handler. The Alert user selects an ally, a remote ally must consent from their own client, and a solo campaign companion requires an explicit local confirmation. The implementation swaps the two rolled initiative scores, reorders the active initiative list without rerolling, tracks once-per-Alert-character use, and closes the window when the first combat turn begins.
+- Authored regression scenarios for Alert eligibility, invalid consent source, score exchange/order, independent swaps by multiple Alert users, duplicate use, and the first-turn cutoff. These are not executed until final testing.
