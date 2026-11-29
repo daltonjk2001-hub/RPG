@@ -14,7 +14,7 @@ const SR35_AUDITED_MUTATORS=Object.freeze([
  'advanceSide','rewardEffect','chooseChoice','winCombat','longRest','tavern','buy','equip',
  'useItem','sellItem','srSpendMaterials','srAddMaterial','srGather','srGenerateTreasure',
  'srFinishDungeon','srDungeonEncounterComplete','srGMPage','sr3ChoiceAction','sr3NpcScene',
- 'sr3DeathSave','sr3AasimarHeal','sr3EnsureCampaign','sr4RunPlayerAction','sr4HeroAction',
+ 'sr3DeathSave','sr3AasimarHeal','sr4RunPlayerAction','sr4HeroAction',
  'sr4WinCombat','srAIApplyReward','srAIApplyDecision','srAIApplyPresetV43','sr5RunDowntime',
  'sr5ApplyV5Action','sr5AddMagicItem','sr5TakeBastionTurn','sr5Travel','sr7Craft',
  'sr7ExploreAction','srUseBomb','usePotion','sr12Potion','sr12HeroAction','sr12HeroAttack',
@@ -28,14 +28,14 @@ const SR35_AUDITED_MUTATORS=Object.freeze([
  'sr5CastSpell','sr5TacticalAction','sr7CastSpell','sr7UsePower','sr4RunAsPlayer',
  'sr12HostApply','shortRest','sr12MoveHero','sr12DamageHero','sr4DamageHero',
  'sr12ApplyDamage','sr18MonsterApplyDamage','heal','castSpell','sr3DealToEnemy',
- 'sr14Spend','sr20ConsumeSupply','sr29SoloDeathSave','sr12DeathSave','sr10CompanionTurn','sr7Move','addItem','sr7EnemyTurn','sr7RecalcSlots','sr7RefreshResources','sr7UpdateSlotTotals','sr7ChooseClassForLevel','sr9Move','sr9EnemyPhase','sr10Disengage','sr10Dodge','checkLevelUp'
+ 'sr14Spend','sr20ConsumeSupply','sr29SoloDeathSave','sr12DeathSave','sr10CompanionTurn','sr131ClearDowned','sr7Move','addItem','sr7EnemyTurn','sr7RecalcSlots','sr7RefreshResources','sr7UpdateSlotTotals','sr7ChooseClassForLevel','sr9Move','sr9EnemyPhase','sr10Disengage','sr10Dodge','checkLevelUp'
 ]);
 const SR35_NON_GAMEPLAY_MUTATORS=Object.freeze([
  'srEnsureState','sr4NormalizeJoinedHero','sr5Ensure','sr5MapMax','sr5MaxSpellLevel',
  'sr7Ensure','sr12PacketSize','sr14EnsureCharacter','sr15EnsureCharacter',
  'sr134RunTests','sr135RunTests','sr137RunTests','sr15RunTests','sr12RunTests',
  'sr10RunTests','sr9RunTests','sr13RunTests','sr131ClearDowned','sr133RunTests',
- 'sr12RunNetworkTests','sr14CampaignActor','sr14CachedPackFinal','sr131DiagonalBlocked',
+ 'sr12RunNetworkTests','sr3EnsureCampaign','sr14PledgeButtonHtml','srAIGetFusion','sr14CampaignActor','sr14CachedPackFinal','sr131DiagonalBlocked',
  'sr135SpellAreaTargets','sr5FeatBonus','sr15RestParty','sr9EnsureCombat','sr5MapMax',
  'sr5MaxSpellLevel','sr7ClassLevels','sr7TotalClassLevels','sr7CasterLevel','sr7RegularSlotsFor',
  'sr7PactSlotsFor','sr7MaxRageUses','sr7MaxSecondWind','sr12RateOK','sr12Token','sr4ValidHero',
@@ -667,6 +667,7 @@ function sr35InstallMutationBoundary(){
  for(const [name,operation] of entries)sr35WrapCore(name,operation);
  /* Direct state mutators found by the V17 source-write audit that are not always
   * invoked from an already-wrapped V34 entry point. */
+ if(typeof sr131ClearDowned==='function')sr131ClearDowned=sr35WrapMutation(sr131ClearDowned,'condition.death-state.clear',args=>args[0],null,()=>({effect:'healed'}));
  if(typeof checkLevelUp==='function')checkLevelUp=sr35WrapMutation(checkLevelUp,'progression.level-up',()=>state?.character,null,()=>({domain:'progression'}));
  if(typeof sr10Disengage==='function')sr10Disengage=sr35WrapMutation(sr10Disengage,'turn.action.disengage',()=>state?.character,null,()=>({actionCost:'action'}));
  if(typeof sr10Dodge==='function')sr10Dodge=sr35WrapMutation(sr10Dodge,'turn.action.dodge',()=>state?.character,null,()=>({actionCost:'action'}));
