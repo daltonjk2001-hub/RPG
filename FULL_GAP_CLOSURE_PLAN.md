@@ -251,3 +251,10 @@ The following targeted changes have been made on `feature/full-system-gap-closur
 
 - Replaced the ambiguous single `Make camp / rest` shortcut with separate buttons: `Short Rest · 1 in-game hour` and `Long Rest · 8 in-game hours`. They submit explicit action text that routes through the V21 rest-duration parser.
 - Added an unexecuted V20 Adventure panel assertion for both button labels and data actions. The underlying rest resource recovery, Hit Dice spending, class feature recovery, interruption, and eligibility work remains open.
+
+
+### Verified character capability context increment
+
+- Added a bounded `sr24DirectorCapabilitySnapshot` built from the active character record. It exposes recorded character identity/class/ancestry/background, total/class levels, six abilities, training and Expertise, known feats, recorded spell-access lists, inventory/equipment, tracked resource pools, HP, and active conditions. It reports field availability rather than filling absent fields with guessed values.
+- Connected adjudication and resolved-outcome narration prompts now include this snapshot. The prompt explicitly forbids inferring item possession, spell access, proficiency, resources, or feature eligibility from player narration; unknown fields remain unknown. The deterministic game engine still owns the actual eligibility and resource transaction.
+- Added unexecuted V24 cases for complete and sparse character records and for the prompt's no-inference policy. Final test and real campaign acceptance remain deferred.
