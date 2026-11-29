@@ -14345,7 +14345,7 @@ if(typeof sr14RunFeature==='function'){
   const sr29PriorRunFeature=sr14RunFeature;
   sr14RunFeature=function(player,key,option=''){
     const c=player?.character||state?.character,k=String(key||'');
-    const bonus=new Set(['rage','inspiration','wildShape','secondWind','flurry','layOnHands','huntersMark','cunningDash','cunningDisengage','cunningHide','innateSorcery']);
+    const bonus=new Set(['rage','inspiration','wildShape','secondWind','flurry','layOnHands','huntersMark','cunningDash','cunningDisengage','cunningHide','innateSorcery','stepOfWind']);
     const action=new Set(['divineSpark','eldritchBlast']);
     const free=new Set(['actionSurge']);
     const kind=k==='cuttingWords'?'reaction':bonus.has(k)?'bonus-action':action.has(k)?'action':free.has(k)?'free':null;
