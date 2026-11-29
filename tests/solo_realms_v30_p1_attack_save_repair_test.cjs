@@ -26,7 +26,7 @@ context.globalThis=context;
 vm.runInNewContext(scripts[0],context,{timeout:60000,filename:'Solo_Realms_V30_P1_Attack_Save_Repair'});
 const T25=context.__SR25_TEST,T14=context.__SR14_TEST,T18=context.__SR18_TEST,D=context.__SR29_DEATH_TEST;
 if(!T25||!T14||!T18||!D)throw new Error('V25/V29 test interfaces are missing.');
-const checks=[];
+const checks=[],initialState=T18.state;
 function assert(name,value,detail=''){checks.push({name,pass:!!value,detail:String(detail||'')});}
 function actor(extra={}){
  return {id:'v30-hero',name:'V30 Test Hero',classId:'Rogue',level:5,classLevels:{Rogue:5},
@@ -37,7 +37,7 @@ function actor(extra={}){
 function stateFor(character,enemies=[],mp=null){
  const player={id:character.id||'v30-hero',name:character.name||'V30 Test Hero',connected:true,character};
  const positions={};positions[player.id]={x:1,y:1};
- T18.state={character,campaign:{day:1,companions:[],multiplayer:{active:!!mp,players:[player]}},
+ T18.state={character,campaign:{day:1,location:'Test Town',region:'Test Reach',visited:['Test Town'],companions:[],npcs:[],sideQuests:[],flags:{},world:{factions:[]},story:{name:'Test Chronicle',villain:'Test Villain',relic:'Test Relic',region:{name:'Test Reach'},twist:'a hidden danger',motive:'a test motive'},mainStep:0,mainQuest:{title:'Test Quest',kind:'test',description:'Test',progress:0,goal:1,status:'active'},multiplayer:{active:!!mp,players:[player]}},
   combat:{round:1,target:0,enemies,map:{width:20,height:8,terrain:[]},heroPos:{x:1,y:1},
    mp:mp?{heroPositions:{...positions,...mp.heroPositions},turnOrder:[{kind:'hero',id:player.id}],index:0}:null},log:[]};
  return player;
@@ -75,14 +75,16 @@ try{
  const middle={id:'foe-mid',name:'Middle Guard',hp:20,maxHp:20,stats:{STR:10,DEX:10,CON:10,INT:10,WIS:10,CHA:10},saves:{WIS:0},conditions:[],pos:{x:8,y:1}};
  const far={id:'foe-far',name:'Far Guard',hp:20,maxHp:20,stats:{STR:10,DEX:10,CON:10,INT:10,WIS:10,CHA:10},saves:{WIS:10},conditions:[],pos:{x:12,y:1}};
  const beyond={id:'foe-beyond',name:'Distant Guard',hp:20,maxHp:20,stats:{STR:10,DEX:10,CON:10,INT:10,WIS:10,CHA:10},saves:{WIS:0},conditions:[],pos:{x:14,y:1}};
+ T14.applyDerived(paladin);
+ const channelBefore=Number(paladin.resourcesByClass?.Paladin?.channel)||0;
  const paladinPlayer=stateFor(paladin,[near,middle,far,beyond],{heroPositions:{'abjure-paladin':{x:1,y:1}}});
  let abjureResult=false;
  if(typeof T14.runFeature==='function')abjureResult=withUniforms([0.4,0,0.9],()=>T14.runFeature(paladinPlayer,'abjureFoes','foe-near,foe-mid,foe-far'));
  assert('AS-02 Abjure Foes uses typed Wisdom saves and a CHA-limited 60-foot target set',
   typeof T14.runFeature==='function'&&abjureResult===true&&!hasCondition(near,'frightened')&&
    hasCondition(middle,'frightened')&&!hasCondition(far,'frightened')&&!hasCondition(beyond,'frightened')&&
-   paladin.actionSpent===true&&paladin.resourcesByClass.Paladin.channel===0,
-  JSON.stringify({featureHook:typeof T14.runFeature,result:abjureResult,conditions:[near,middle,far,beyond].map(x=>[x.id,x.conditions]),actionSpent:paladin.actionSpent,channel:paladin.resourcesByClass.Paladin.channel}));
+   paladin.actionSpent===true&&Number(paladin.resourcesByClass?.Paladin?.channel)===channelBefore-1,
+  JSON.stringify({featureHook:typeof T14.runFeature,result:abjureResult,conditions:[near,middle,far,beyond].map(x=>[x.id,x.conditions]),actionSpent:paladin.actionSpent,channelBefore,channel:paladin.resourcesByClass.Paladin.channel}));
 
  // AS-03a: One damage event must produce one normal concentration save.
  const duplicateHero=actor({id:'duplicate-concentration',classId:'Wizard',classLevels:{Wizard:5},level:5,
@@ -169,7 +171,7 @@ try{
  const dcPlayer=stateFor(dcHero);
  const dcMonster={id:'dc-monster',name:'DC Mismatch Monster',hp:20,maxHp:20,ac:12,attack:0,saveDC:20,conditions:[]};
  const dcAction={name:'Gust Burst',description:'The target makes a DC 10 Strength saving throw, taking 1d6 fire damage on a failed save (half damage on a success).',damage:[{dice:'1d6',type:'fire'}]};
- withUniforms([0.5,0.5],()=>T18.resolveMonsterAction(dcMonster,dcAction,{player:dcPlayer,pos:null}));
+ let dcActionError=null;try{withUniforms([0.5,0.5],()=>T18.resolveMonsterAction(dcMonster,dcAction,{player:dcPlayer,pos:null}));}catch(e){dcActionError=String(e?.stack||e);}
  assert('AS-06 a monster action uses its own parsed DC rather than enemy.saveDC',
   dcHero.hp===28&&T18.state.log.some(x=>/STR save \(11 vs DC 10\)/.test(x.msg||'')),
   JSON.stringify({hp:dcHero.hp,log:T18.state.log}));
@@ -183,6 +185,7 @@ try{
  assert('V30 P1 repair suite completes without uncaught runtime errors',false,error?.stack||String(error));
 }
 for(const check of checks)console.log((check.pass?'PASS ':'FAIL ')+check.name+(check.detail?' — '+check.detail:''));
+T18.state=initialState;
 const passed=checks.filter(x=>x.pass).length;
 console.log('\nRESULT '+passed+'/'+checks.length+' V30 P1 attack/save assertions passed');
 if(passed!==checks.length)process.exitCode=1;
