@@ -28,14 +28,22 @@ const SR35_AUDITED_MUTATORS=Object.freeze([
  'sr5CastSpell','sr5TacticalAction','sr7CastSpell','sr7UsePower','sr4RunAsPlayer',
  'sr12HostApply','shortRest','sr12MoveHero','sr12DamageHero','sr4DamageHero',
  'sr12ApplyDamage','sr18MonsterApplyDamage','heal','castSpell','sr3DealToEnemy',
- 'sr14Spend','sr20ConsumeSupply','sr29SoloDeathSave','sr12DeathSave','sr10CompanionTurn','sr7Move','sr7EnemyTurn','sr7RecalcSlots','sr7RefreshResources','sr7UpdateSlotTotals','sr7ChooseClassForLevel','sr9Move','sr9EnemyPhase','sr10Disengage','sr10Dodge','checkLevelUp','castSpell'
+ 'sr14Spend','sr20ConsumeSupply','sr29SoloDeathSave','sr12DeathSave','sr10CompanionTurn','sr7Move','addItem','sr7EnemyTurn','sr7RecalcSlots','sr7RefreshResources','sr7UpdateSlotTotals','sr7ChooseClassForLevel','sr9Move','sr9EnemyPhase','sr10Disengage','sr10Dodge','checkLevelUp'
 ]);
 const SR35_NON_GAMEPLAY_MUTATORS=Object.freeze([
  'srEnsureState','sr4NormalizeJoinedHero','sr5Ensure','sr5MapMax','sr5MaxSpellLevel',
  'sr7Ensure','sr12PacketSize','sr14EnsureCharacter','sr15EnsureCharacter',
  'sr134RunTests','sr135RunTests','sr137RunTests','sr15RunTests','sr12RunTests',
  'sr10RunTests','sr9RunTests','sr13RunTests','sr131ClearDowned','sr133RunTests',
- 'sr12RunNetworkTests'
+ 'sr12RunNetworkTests','sr14CampaignActor','sr14CachedPackFinal','sr131DiagonalBlocked',
+ 'sr135SpellAreaTargets','sr5FeatBonus','sr15RestParty','sr9EnsureCombat','sr5MapMax',
+ 'sr5MaxSpellLevel','sr7ClassLevels','sr7TotalClassLevels','sr7CasterLevel','sr7RegularSlotsFor',
+ 'sr7PactSlotsFor','sr7MaxRageUses','sr7MaxSecondWind','sr12RateOK','sr12Token','sr4ValidHero',
+ 'sr4CampaignWorld','sr4EnsureCampaign','sr4RecordConsequence','sr4WorldTick','sr15ResourceMax',
+ 'sr15ClassLevel','sr14ClassLevel','sr134Levels','sr10IsHeroTurn','sr131Solid','sr9Dist','sr9Living',
+ 'sr25DCSource','sr25DCReference','sr35PlanResourceSpend','sr35PlanResourceReset','sr35PlanPurchase',
+ 'sr35PlanInventorySell','sr35PlanInventoryEquip','sr35PlanInventoryConsume','sr35PlanMaterialSpend',
+ 'sr35ValidateContentPack','sr35SafeContentValue'
 ]);
 const SR35_RESET_POLICY=Object.freeze({
  turn:Object.freeze({action:true,bonusAction:true,reaction:true,movement:true}),
