@@ -622,7 +622,7 @@ if(typeof sr12MoveHero==='function'){
     sr29ReconcileCombatGrapples();
     const from=sr12PlayerPos(player.id),to={x:Number(x),y:Number(y)};
     if(typeof sr29FrightenedMovementBlocked==='function'&&sr29FrightenedMovementBlocked(c,from,to,state)){
-      toast('You cannot willingly move closer to the visible source of your Fear.');return false;
+      toast('You cannot willingly move closer to the source of your Fear.');return false;
     }
     const stepCost=sr9Cell(to.x,to.y)?.kind==='difficult'?10:5;
     const standCost=sr11Has(c,'prone')?Math.ceil((Number(c.movement)||30)/2):0;
@@ -666,7 +666,7 @@ if(typeof sr9Move==='function'){
     if(!Number.isInteger(x)||!Number.isInteger(y)||Math.abs(x)>1||Math.abs(y)>1||(!x&&!y))return false;
     const from={x:Number(combat.heroPos.x),y:Number(combat.heroPos.y)},to={x:from.x+x,y:from.y+y};
     if(typeof sr29FrightenedMovementBlocked==='function'&&sr29FrightenedMovementBlocked(c,from,to,state)){
-      toast('You cannot willingly move closer to the visible source of your Fear.');return false;
+      toast('You cannot willingly move closer to the source of your Fear.');return false;
     }
     const cell=typeof sr9Cell==='function'?sr9Cell(to.x,to.y):null;
     if(typeof sr11Blocked==='function'&&sr11Blocked(to.x,to.y)){
