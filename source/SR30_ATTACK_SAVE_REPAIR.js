@@ -25,6 +25,18 @@ function sr30NeedsResilientBonus(character,ability){
  return String(character?.resilientSave||'').toUpperCase()===String(ability||'').toUpperCase()&&
   !sr30HasClassSaveProficiency(character,ability);
 }
+function sr30NeedsHeroSaveProficiency(character,ability){
+ const key=String(ability||'').toUpperCase();
+ const explicit=Array.isArray(character?.savingThrows)?character.savingThrows:Array.isArray(character?.savingThrowProficiencies)?character.savingThrowProficiencies:null;
+ if(explicit)return !explicit.includes(key)&&(String(character?.resilientSave||'').toUpperCase()===key);
+ const primary=CLASS_SAVES?.[character?.classId]||SR14_CLASSES?.[character?.classId]?.save||[];
+ if(primary.includes(key))return false;
+ const levels=character?.classLevels&&typeof character.classLevels==='object'?character.classLevels:{};
+ const multiclass=Object.entries(levels).some(([klass,level])=>klass!==character?.classId&&Number(level)>0&&
+  ((CLASS_SAVES?.[klass]||SR14_CLASSES?.[klass]?.save||[]).includes(key)));
+ if(multiclass)return true;
+ return sr30NeedsResilientBonus(character,key);
+}
 function sr30EffectSaveOptions(character,options={}){
  const effects=typeof sr18ActiveEffect==='function'?sr18ActiveEffect(character):(Array.isArray(character?.activeEffects)?character.activeEffects:[]);
  const advantage=effects.some(effect=>effect?.saveAdvantage===true);
@@ -69,7 +81,7 @@ function sr30ApplyIndomitable(result,character,ability,rerollFactory){
  const uses=Math.max(0,Math.floor(Number(character?.indomitableUses)||0));
  if(!character?.indomitableReady||uses<=0||result?.success===true||result?.chosenToFail===true||
     result?.autoFail===true||typeof rerollFactory!=='function')return result;
- const level=sr30ClassLevel(character,'Fighter');
+ const level=sr30Strict2024()?sr30ClassLevel(character,'Fighter'):0;
  if(level<9)return result;
  const reroll=rerollFactory();
  if(!reroll||reroll.chosenToFail===true)return result;
@@ -286,7 +298,7 @@ if(typeof sr133HeroSave==='function'){
  sr133HeroSave=function(character,ability,player,attacker,options={}){
   const explicitDC=options?.dc??options?.saveDC;const dcOption=explicitDC===undefined?undefined:Number(explicitDC);
   const effectiveAttacker=dcOption===undefined?attacker:{...(attacker||{}),saveDC:dcOption};
-  const run=()=>sr30EnhanceSaveResult(sr30PriorHeroSave.call(this,character,ability,player,effectiveAttacker,options),character,ability);
+  const run=()=>{const result=sr30PriorHeroSave.call(this,character,ability,player,effectiveAttacker,options);const enhanced=sr30EnhanceSaveResult(result,character,ability);if(sr30NeedsHeroSaveProficiency(character,ability)){const bonus=sr30ProficiencyBonus(character),total=Number(enhanced.total)+bonus,dc=Number(enhanced.dc);return {...enhanced,bonus:Number(enhanced.bonus||0)+bonus,total,success:enhanced.autoFail!==true&&Number.isFinite(total)&&Number.isFinite(dc)&&total>=dc,multiclassOrResilientBonus:bonus};}return enhanced;};
   const initial=run();
   return sr30ApplyIndomitable(initial,character,ability,()=>run());
  };
