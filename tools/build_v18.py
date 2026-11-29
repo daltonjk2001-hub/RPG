@@ -404,7 +404,7 @@ def build_runtime() -> str:
             1,
         ),
         (
-            "const diceCount=Math.min(6,2+Math.max(0,slot-1));const smite=rollDice(\u0060$\u007bsmiteDiceCount\u007dd8\u0060);dmg+=smite;c.smiteArmed=false;log(\u0060Divine Smite adds $\u007bsmite\u007d radiant damage using a level $\u007bslot\u007d slot.\u0060,'goodlog');",
+            "const diceCount=Math.min(6,2+Math.max(0,slot-1)),smiteDiceCount=diceCount*(crit?2:1);const smite=rollDice(\u0060$\u007bsmiteDiceCount\u007dd8\u0060);dmg+=smite;c.smiteArmed=false;log(\u0060Divine Smite adds $\u007bsmite\u007d radiant damage using a level $\u007bslot\u007d slot.\u0060,'goodlog');",
             "const diceCount=Math.min(6,2+Math.max(0,slot-1)),smiteDiceCount=diceCount*(crit?2:1);const smite=rollDice(\u0060$\u007bsmiteDiceCount\u007dd8\u0060);dmg+=smite;c.smiteArmed=false;log(\u0060Divine Smite adds $\u007bsmite\u007d radiant damage using a level $\u007bslot\u007d spell slot.\u0060,'goodlog');",
             1,
         ),
