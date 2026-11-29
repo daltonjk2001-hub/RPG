@@ -2,6 +2,7 @@
 set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT"
+node --check source/SR35_DOMAIN_ARCHITECTURE.js
 python3 tools/build_v18.py
 node --check source/solo_realms_v18.js
 node --check pwa/sw.js
