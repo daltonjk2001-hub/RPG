@@ -59,6 +59,12 @@ function install(extra={}){
 }
 function lastTx(){return T33.transactions[T33.transactions.length-1]||null;}
 function lastDomainEvent(){return T35.mutationLedger()[T35.mutationLedger().length-1]||null;}
+function diagnostic(extra={}){
+ const c=T34.state?.character;
+ return JSON.stringify({extra,revision:T33.revision(),lastEvent:lastDomainEvent(),
+  rejection:globalThis.__SR35_LAST_REJECTION||null,
+  character:c?{id:c.id,gold:c.gold,inventory:c.inventory,materials:c.materials}:null});
+}
 function connection(peer){
  const handlers={},sent=[];
  return {peer,open:true,handlers,sent,
@@ -163,12 +169,13 @@ async function run(){
  let state=install();
  const goldBefore=state.character.gold;
  const buyRevision=T33.revision();
- T35.buy('Healing potion',18);
+ const buyResult=T35.buy('Healing potion',18);
  const buyEvent=lastDomainEvent();
  assert('Shop purchase commits a transaction and records gold plus inventory changes',
   state.character.gold===goldBefore-18&&state.character.inventory[0].count===3&&
   T33.revision()===buyRevision+1&&buyEvent?.operation==='inventory.purchase'&&
-  buyEvent.actorChanges.some(item=>item.inventory)&&Object.keys(buyEvent.actorChanges[0]?.resources||{}).includes('gold'));
+  buyEvent.actorChanges.some(item=>item.inventory)&&Object.keys(buyEvent.actorChanges[0]?.resources||{}).includes('gold'),
+  diagnostic({buyResult,goldBefore,buyRevision}));
 
  const noGoldRevision=T33.revision(),goldAfterBuy=state.character.gold;
  const deniedBuy=T35.buy('Healing potion',999);
@@ -200,31 +207,34 @@ async function run(){
   T33.revision()===craftRevision+1&&lastDomainEvent()?.operation==='inventory.craft');
 
  const itemAddRevision=T33.revision();
- T35.addItem({id:'ration-bundle',name:'Trail rations',type:'supply',count:2});
+ const itemAddResult=T35.addItem({id:'ration-bundle',name:'Trail rations',type:'supply',count:2});
  const itemAddEvent=lastDomainEvent();
  assert('Direct item additions use the hero actor and persist the full inventory delta',
   state.character.inventory.some(item=>item.name==='Trail rations'&&item.count===2)&&
   T33.revision()===itemAddRevision+1&&itemAddEvent?.operation==='inventory.add'&&
-  itemAddEvent.actorChanges.some(change=>change.id==='hero-35'&&change.inventory));
+  itemAddEvent.actorChanges.some(change=>change.id==='hero-35'&&change.inventory),
+  diagnostic({itemAddResult,itemAddRevision}));
   T35.addItem({name:'Single lantern',type:'trinket'});
   assert('Inventory additions normalize missing legacy stack counts to one',
    state.character.inventory.some(item=>item.name==='Single lantern'&&item.count===1)&&
    lastDomainEvent()?.operation==='inventory.add');
 
  const materialAddRevision=T33.revision(),oreBefore=Number(state.character.materials.Ore||0);
- T35.addMaterial('Ore',2);
+ const materialAddResult=T35.addMaterial('Ore',2);
  assert('Material additions are validated and recorded against the actual hero actor',
   Number(state.character.materials.Ore)===oreBefore+2&&T33.revision()===materialAddRevision+1&&
-  lastDomainEvent()?.operation==='materials.add'&&lastDomainEvent().actorChanges.some(change=>change.id==='hero-35'));
+  lastDomainEvent()?.operation==='materials.add'&&lastDomainEvent().actorChanges.some(change=>change.id==='hero-35'),
+  diagnostic({materialAddResult,oreBefore,materialAddRevision}));
 
- T35.addSupply('Rations','A day of trail food.');
- T35.addItem({name:'Rations',type:'supply',count:1});
+ const supplyAddResult=T35.addSupply('Rations','A day of trail food.');
+ const supplyItemAddResult=T35.addItem({name:'Rations',type:'supply',count:1});
  const ration=state.character.inventory.find(item=>item.name==='Rations'&&item.type==='supply');
  const supplyCountBefore=ration?.count,supplyRevision=T33.revision();
- T35.consumeSupply(/rations/i);
+ const consumeSupplyResult=T35.consumeSupply(/rations/i);
  assert('V20 supply consumption is transacted and decrements the matched stack once',
   supplyCountBefore===2&&ration.count===1&&T33.revision()===supplyRevision+1&&
-  lastDomainEvent()?.operation==='item.supply.consume'&&lastDomainEvent().actorChanges.some(change=>change.id==='hero-35'));
+  lastDomainEvent()?.operation==='item.supply.consume'&&lastDomainEvent().actorChanges.some(change=>change.id==='hero-35'),
+  diagnostic({supplyAddResult,supplyItemAddResult,consumeSupplyResult,supplyCountBefore,supplyRevision,ration}));
 
  const magicRevision=T33.revision();
  T35.addMagicItem('Moon-Silver Signet');
@@ -250,7 +260,8 @@ async function run(){
  assert('Consumed spell components support quantity-based stacks and create one linked inventory event',
   componentResult===true&&componentState.character.inventory[0]?.quantity===1&&
   T33.revision()===componentRevision+1&&componentEvent?.operation==='spell.material.consume'&&
-  componentEvent.actorChanges.some(change=>change.id==='hero-35'&&change.inventory));
+  componentEvent.actorChanges.some(change=>change.id==='hero-35'&&change.inventory),
+  diagnostic({componentResult,componentRevision,componentEvent,componentInventory:componentState.character.inventory}));
  const preflightQuantity=componentState.character.inventory[0]?.quantity,preflightRevision=T33.revision();
  const preflightResult=T35.consumeMaterialComponent(componentState.character,revivify,{consume:false});
  assert('Long-cast material preflight validates ownership without spending or creating a transaction',
@@ -263,10 +274,11 @@ async function run(){
 
  const soloPotionState=install();state=T34.state;
  const potionBefore=soloPotionState.character.inventory[0].count,potionRevision=T33.revision();
- T35.usePotion();
+ const soloPotionResult=T35.usePotion();
  assert('Legacy no-argument potion consumption is validated and transaction-linked',
   soloPotionState.character.inventory[0].count===potionBefore-1&&T33.revision()===potionRevision+1&&
-  lastDomainEvent()?.operation==='item.potion.use.legacy');
+  lastDomainEvent()?.operation==='item.potion.use.legacy',
+  diagnostic({soloPotionResult,potionBefore,potionRevision}));
 
  const mpPotionState=install();state=T34.state;
  const mpPlayer={id:'mp-item-player',name:'MP Item Tester',connected:true,role:'Adventurer',
@@ -276,7 +288,8 @@ async function run(){
  assert('Multiplayer potion consumption captures the remote hero inventory and Action state',
   mpPotionResult===true&&mpPlayer.character.inventory[0].count===1&&mpPlayer.character.actionSpent===true&&
   T33.revision()===mpPotionRevision+1&&lastDomainEvent()?.operation==='item.potion.use.multiplayer'&&
-  lastDomainEvent().actorChanges.some(change=>change.id==='mp-item-hero'&&change.inventory));
+  lastDomainEvent().actorChanges.some(change=>change.id==='mp-item-hero'&&change.inventory),
+  diagnostic({mpPotionResult,mpPotionRevision,mpInventory:mpPlayer.character.inventory,mpAction:mpPlayer.character.actionSpent}));
 
  install();
  state=T34.state;
