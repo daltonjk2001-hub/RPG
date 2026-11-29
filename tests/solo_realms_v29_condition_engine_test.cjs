@@ -1062,6 +1062,21 @@ try{
   assert('Frightened imposes attack Disadvantage only while its source is in line of sight',
     visibleFearAttack.mode==='disadvantage'&&hiddenFearAttack.mode==='normal',
     JSON.stringify({visibleFearAttack,hiddenFearAttack}));
+ const dynamicFearHero=actor({id:'dynamic-fear-hero',name:'Dynamic Fear Hero',pos:{x:1,y:2}});
+ const dynamicFearSource=actor({id:'dynamic-fear-source',name:'Dynamic Fear Source',pos:{x:4,y:2}});
+ const dynamicFearTarget=actor({id:'dynamic-fear-target',name:'Dynamic Fear Target'});
+ T18.state={character:dynamicFearHero,campaign:{},combat:{mp:null,heroPos:{x:1,y:2},enemies:[dynamicFearSource],map:{width:8,height:6,terrain:fearTerrain}},log:[]};
+ T.apply(dynamicFearHero,'frightened',2,'Dynamic fear',{sourceId:'dynamic-fear-source'});
+ const liveVisibleCheck=T.skillMode(dynamicFearHero,'Perception');
+ const liveVisibleAttack=T.attackState(dynamicFearHero,dynamicFearTarget,{melee:true,distance:5}).mode;
+ T18.state.combat.map.terrain=fearTerrain.map(cell=>cell.x===2&&cell.y===2?{...cell,kind:'wall'}:cell);
+ const liveBlockedCheck=T.skillMode(dynamicFearHero,'Perception');
+ const liveBlockedAttack=T.attackState(dynamicFearHero,dynamicFearTarget,{melee:true,distance:5}).mode;
+ assert('Frightened dynamically applies check and attack Disadvantage when mapped source has line of sight, then removes both behind blocking terrain',
+   liveVisibleCheck==='disadvantage'&&liveVisibleAttack==='disadvantage'&&
+   liveBlockedCheck==='normal'&&liveBlockedAttack==='normal'&&
+   !Object.prototype.hasOwnProperty.call(T.entries(dynamicFearHero)[0]||{},'sourceVisible'),
+   JSON.stringify({liveVisibleCheck,liveVisibleAttack,liveBlockedCheck,liveBlockedAttack,condition:T.entries(dynamicFearHero)}));
  const expertiseCheck=actor({id:'expert-check',level:5,classId:'Wizard',stats:{STR:10,DEX:10,CON:10,INT:14,WIS:10,CHA:10},proficiencies:['History'],expertise:['History'],exhaustion:2});
  const expectedExpertise=T21.skillBonus(expertiseCheck,'History').total-4;
  const actualExpertise=T21.canonicalCheck(expertiseCheck,'History',15,{roll:12});
