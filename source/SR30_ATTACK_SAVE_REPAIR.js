@@ -42,17 +42,19 @@ function sr30EffectSaveOptions(character,options={}){
     sr30Strict2024()&&sr30HasFeat(character,'WarCaster'))next.mode='advantage';
  return next;
 }
-function sr30EnhanceSaveResult(result,character,ability){
+function sr30EnhanceSaveResult(result,character,ability,options={}){
  if(!result||typeof result!=='object')return result;
  let bonus=Number(result.bonus)||0,total=Number(result.total);
  const resilient=sr30NeedsResilientBonus(character,ability);
  const resilientBonus=resilient?sr30ProficiencyBonus(character):0;
  let effectBonus=0;
- const effects=typeof sr18ActiveEffect==='function'?sr18ActiveEffect(character):(Array.isArray(character?.activeEffects)?character.activeEffects:[]);
- for(const effect of effects){
-  if(['save','attackSave'].includes(String(effect?.bonusType||''))){
-   effectBonus+=Number(effect.bonus)||0;
-   if(effect.bonusDice&&typeof rollDice==='function')effectBonus+=Number(rollDice(effect.bonusDice))||0;
+ if(options.applyEffects!==false){
+  const effects=typeof sr18ActiveEffect==='function'?sr18ActiveEffect(character):(Array.isArray(character?.activeEffects)?character.activeEffects:[]);
+  for(const effect of effects){
+   if(['save','attackSave'].includes(String(effect?.bonusType||''))){
+    effectBonus+=Number(effect.bonus)||0;
+    if(effect.bonusDice&&typeof rollDice==='function')effectBonus+=Number(rollDice(effect.bonusDice))||0;
+   }
   }
  }
  bonus+=resilientBonus+effectBonus;
@@ -282,7 +284,7 @@ const sr30PriorSavingThrow=sr14SavingThrow;
 if(typeof sr14SavingThrow==='function'){
  sr14SavingThrow=function(character,ability,dc,options={}){
   const opts=sr30EffectSaveOptions(character,{...(options||{}),ability});
-  const run=()=>sr30EnhanceSaveResult(sr30PriorSavingThrow.call(this,character,ability,dc,opts),character,ability);
+  const run=()=>sr30EnhanceSaveResult(sr30PriorSavingThrow.call(this,character,ability,dc,opts),character,ability,{applyEffects:false});
   const initial=run();
   return sr30ApplyIndomitable(initial,character,ability,()=>run());
  };
