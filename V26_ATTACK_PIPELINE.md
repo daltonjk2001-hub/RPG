@@ -86,3 +86,7 @@ The V29.45–V29.47 passes extend the original V26 hit-resolution migration into
 ## V29 follow-up — Solo V11 weapon damage uses typed mitigation
 
 The active solo V11 grid weapon-attack path now sends its resolved post-critical, post-feature damage total through `sr12ApplyDamage` instead of directly subtracting enemy HP. This preserves one damage-resolution entry point for resistance, immunity, vulnerability, repeat-save hooks and post-damage processing. A seeded live solo regression compares otherwise identical hits against an unresistant target and a target resistant to all damage.
+
+## V29 follow-up — V11 attack modes honor source-aware Frightened and Petrified
+
+The active V11/V13.7 `sr11RollAttack` wrapper now adds Disadvantage when a Frightened attacker can currently see its resolved fear source, and does not add it when the source is blocked/out of sight. It also grants Advantage against Petrified targets. Existing Dodge, invisibility, ranged-threat, outline and Bardic Inspiration behavior remains in its existing wrapper. Automated regressions call the active wrapped V11 roll function against mapped line-of-sight fixtures.
