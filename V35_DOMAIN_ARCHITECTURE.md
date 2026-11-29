@@ -37,7 +37,7 @@ The V15 class-resource implementation remains the gameplay authority for the und
 
 V35.1 closes a solo-turn reset mismatch: the legacy solo initiative reset now also clears Bonus Action availability and the per-turn leveled-spell lock, matching the existing multiplayer turn-start contract. The focused `tests/solo_realms_v35_resource_reset_test.cjs` suite exercises resource spend/rejection, short-rest class recovery and Hit Dice, long-rest class pools/spell slots/Hit Dice/death-state recovery, solo and multiplayer turn starts, round-boundary preservation and next-turn Reaction refresh, transaction linkage, and campaign JSON persistence. It runs independently in the V35 Resource Reset GitHub Actions workflow. It passed **12/12** focused assertions on the current V35 head in [GitHub Actions run #46319674230](https://github.com/daltonjk2001-hub/RPG/actions/runs/46319674230), including a clean runtime rebuild and the active mutation ownership audit.
 
-The whole-repository hardening run [#46319674232](https://github.com/daltonjk2001-hub/RPG/actions/runs/46319674232) still fails six pre-existing V12/V13 multiplayer and save/feature checks. Those findings are not counted as resource/reset failures and remain separate work before V35 can merge.
+The whole-repository hardening run [#46319674232](https://github.com/daltonjk2001-hub/RPG/actions/runs/46319674232) still fails six V12/V13 multiplayer and save/feature integration checks on the V35 candidate. Their V35 interaction has not yet been isolated; they are outside this focused resource/reset suite but must be fixed before V35 can merge.
 
 ### Rules and DC provenance
 
