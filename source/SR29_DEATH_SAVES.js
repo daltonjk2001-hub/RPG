@@ -1269,8 +1269,8 @@ if(typeof app!=='undefined'&&app&&typeof app.addEventListener==='function'){
 if(typeof damagePlayer==='function'){
   const sr29PriorDamagePlayer=damagePlayer;
   damagePlayer=function(amount,...args){
-    const character=state?.character,raw=Math.max(0,Number(amount)||0),guard=Math.max(0,Number(character?.guard)||0);
-    const concentrationDamage=Math.max(0,raw-Math.min(raw,guard));
+    const character=state?.character,raw=Math.max(0,Number(amount)||0),damageType=args[0]||'physical';
+    const concentrationDamage=typeof sr30ConcentrationDamageAfterMitigation==='function'?sr30ConcentrationDamageAfterMitigation(character,raw,damageType):Math.max(0,raw-Math.min(raw,Math.max(0,Number(character?.guard)||0)));
     const result=sr29PriorDamagePlayer.call(this,amount,...args);
     if(concentrationDamage>0)sr29LongCastConcentrationCheck(character,concentrationDamage);
     return result;
@@ -1281,9 +1281,7 @@ if(typeof sr12DamageHero==='function'){
   const sr29PriorDamageHeroForLongCast=sr12DamageHero;
   sr12DamageHero=function(player,amount,damageType='physical',...args){
     const character=player?.character,raw=Math.max(0,Number(amount)||0);
-    const rage=Number(character?.rageRounds)>0&&character?.rageResist&&['physical','bludgeoning','piercing','slashing'].includes(String(damageType||'physical').toLowerCase());
-    const mitigated=rage?Math.ceil(raw/2):raw,guard=Math.max(0,Number(character?.guard)||0);
-    const concentrationDamage=Math.max(0,mitigated-Math.min(mitigated,guard));
+    const concentrationDamage=typeof sr30ConcentrationDamageAfterMitigation==='function'?sr30ConcentrationDamageAfterMitigation(character,raw,damageType):Math.max(0,raw-Math.min(raw,Math.max(0,Number(character?.guard)||0)));
     const result=sr29PriorDamageHeroForLongCast.call(this,player,amount,damageType,...args);
     if(concentrationDamage>0)sr29LongCastConcentrationCheck(character,concentrationDamage);
     return result;
