@@ -274,11 +274,37 @@ function sr29AutoFailSave(target,ability) {
   if(!['STR','DEX'].includes(key))return false;
   return ['paralyzed','petrified','stunned','unconscious'].some(n=>sr29Has(target,n));
 }
+function sr29FrightSourceRow(actor,effect,snapshot=state) {
+  const sourceId=String(effect?.sourceId||effect?.sourceName||'');
+  if(!sourceId)return null;
+  const participants=sr29CombatParticipants(snapshot);
+  return participants.find(row=>row.actor!==actor&&row.ids.includes(sourceId))||null;
+}
+function sr29FrightEffectSourceVisible(actor,effect,options={},snapshot=state) {
+  if(typeof options.frightenedSourceVisible==='boolean')return options.frightenedSourceVisible;
+  if(!actor||!effect||effect.name!=='frightened'||effect.sourceVisible===false||effect.sourceOutOfSight===true)return false;
+  if(sr29Has(actor,'blinded')||actor.blinded===true)return false;
+  const source=sr29FrightSourceRow(actor,effect,snapshot);
+  // Frightened sources outside the active encounter (for example a named scene
+  // threat) still need an explicit DM visibility fact; never guess their location.
+  if(!source)return effect.sourceVisible===true;
+  const hidden=sr29Has(source.actor,'invisible')||source.actor?.invisible===true||source.actor?.hidden===true;
+  if(hidden&&!sr29CanSeeInvisible(actor))return false;
+  const actorRow=sr29CombatParticipants(snapshot).find(row=>row.actor===actor);
+  const from=actorRow?.pos||actor?.pos||actor?.position;
+  const to=source.pos||source.actor?.pos||source.actor?.position;
+  const hasCoordinates=from&&to&&[from.x,from.y,to.x,to.y].every(value=>Number.isFinite(Number(value)));
+  if(hasCoordinates&&snapshot?.combat?.map&&typeof sr11HasLOS==='function'){
+    try{return sr11HasLOS(from,to)===true;}catch(error){return false;}
+  }
+  // A stored positive flag remains a compatibility fallback only when the active
+  // tactical map cannot resolve geometry. A map with positions must use LOS above.
+  return effect.sourceVisible===true;
+}
 function sr29FrightSourceVisible(actor,options={}) {
   if(typeof options.frightenedSourceVisible==='boolean')return options.frightenedSourceVisible;
-  const item=sr29Entries(actor).find(x=>x.name==='frightened');
-  if(item&&typeof item.sourceVisible==='boolean')return item.sourceVisible;
-  return item?.sourceOutOfSight===true?false:false;
+  return sr29Entries(actor).filter(item=>item.name==='frightened')
+    .some(item=>sr29FrightEffectSourceVisible(actor,item,options));
 }
 function sr29AttackState(attacker,target,options={}) {
   if(typeof state!=='undefined'&&state?.combat)sr29ReconcileCombatGrapples();
@@ -312,11 +338,11 @@ function sr29CriticalOnHit(target,options={}) {
     (sr29Has(target,'paralyzed')||sr29Has(target,'unconscious'));
 }
 function sr29CanMoveToward(actor,target) {
-  if (!sr29Has(actor,'frightened') || !sr29FrightSourceVisible(actor,{})) return true;
-  const effect=sr29Entries(actor).find(x=>x.name==='frightened');
-  const source=String(effect?.sourceId||effect?.sourceName||'');
-  const targetId=String(target?.id||target?.name||'');
-  return !source || source!==targetId;
+  if(!sr29Has(actor,'frightened'))return true;
+  const targetIds=[target?.id,target?.name].filter(Boolean).map(String);
+  return !sr29Entries(actor).filter(item=>item.name==='frightened')
+    .some(effect=>sr29FrightEffectSourceVisible(actor,effect)&&
+      [effect.sourceId,effect.sourceName].filter(Boolean).map(String).some(id=>targetIds.includes(id)));
 }
 function sr29CannotHarm(actor,target) {
   if (!sr29Has(actor,'charmed')) return false;
@@ -392,13 +418,12 @@ function sr29DistanceBetween(a,b,options={}) {
 }
 function sr29FrightenedMovementBlocked(actor,from,to,snapshot=state) {
   if(!actor||!from||!to)return false;
-  const effects=sr29Entries(actor).filter(item=>item.name==='frightened'&&item.sourceVisible===true);
+  const effects=sr29Entries(actor).filter(item=>item.name==='frightened');
   if(!effects.length)return false;
   const participants=sr29CombatParticipants(snapshot);
   for(const effect of effects){
-    const sourceId=String(effect.sourceId||effect.sourceName||'');
-    if(!sourceId)continue;
-    const source=participants.find(row=>row.actor!==actor&&row.ids.includes(sourceId));
+    if(!sr29FrightEffectSourceVisible(actor,effect,{},snapshot))continue;
+    const source=sr29FrightSourceRow(actor,effect,snapshot);
     if(!source?.pos)continue;
     const before=sr29DistanceBetween(from,source.pos),after=sr29DistanceBetween(to,source.pos);
     if(Number.isFinite(before)&&Number.isFinite(after)&&after<before)return true;
@@ -1042,7 +1067,7 @@ globalThis.__SR29_TEST={
   namesFor:sr29Names,status:sr29Status,isImmune:sr29IsImmune,changeExhaustion:sr29ChangeExhaustion,
   longRestExhaustion:sr29LongRestExhaustion,autoFailSave:sr29AutoFailSave,attackState:sr29AttackState,
   skillMode:sr29SkillMode,criticalOnHit:sr29CriticalOnHit,canAct:sr29CanAct,canMove:sr29CanMove,
-  canMoveToward:sr29CanMoveToward,frightenedMovementBlocked:sr29FrightenedMovementBlocked,cannotHarm:sr29CannotHarm,socialCheckAdvantage:sr29SocialCheckAdvantage,
+  canMoveToward:sr29CanMoveToward,frightenedSourceVisible:sr29FrightSourceVisible,frightenedMovementBlocked:sr29FrightenedMovementBlocked,cannotHarm:sr29CannotHarm,socialCheckAdvantage:sr29SocialCheckAdvantage,
   conditionPanel:sr29ConditionPanel,uiTargets:sr29UiTargets,resolveUiTarget:sr29UiTarget,
   canonicalAbilityCheck:sr29CanonicalAbilityCheck,heroSave:typeof sr133HeroSave==='function'?sr133HeroSave:null,
   damageMultiplier:sr29DamageMultiplier,applyEnemyDamage:typeof sr12ApplyDamage==='function'?sr12ApplyDamage:null,
