@@ -333,15 +333,49 @@ async function run(){
  const planned=T35.planContentImport(pack);
  const checksum=await T35.hashContentPack(planned.pack);
  const imported=await T35.importContentPack({...pack,checksum});
+ const reorderedA={...planned.pack,records:[{id:'ref-001',name:'A test reference',summary:'Non-executable data.'}]};
+ const reorderedB={...planned.pack,records:[{summary:'Non-executable data.',name:'A test reference',id:'ref-001'}]};
+ const [canonicalA,canonicalB]=await Promise.all([T35.hashContentPack(reorderedA),T35.hashContentPack(reorderedB)]);
+ const changedHash=await T35.hashContentPack({...reorderedA,records:[{...reorderedA.records[0],summary:'Changed data.'}]});
  const rejectedRights=T35.validateContentPack({...pack,packId:'v35-no-rights',permissionAttested:false});
  const rejectedScript=T35.validateContentPack({...pack,packId:'v35-scripted',records:[{id:'bad',name:'Bad data',script:'alert(1)'}]});
- const rejectedChecksum=await T35.importContentPack({...pack,packId:'v35-bad-hash',checksum:'sha256:bad'});
- assert('Data-only content import records source, version, license, attribution and SHA-256',
+ const rejectedNestedCode=T35.validateContentPack({...pack,packId:'v35-nested-code',records:[{id:'bad-code',name:'Bad code',code:'return 1'}]});
+ const rejectedEvent=T35.validateContentPack({...pack,packId:'v35-event-handler',records:[{id:'bad-event',name:'Bad event',onerror:'run()'}]});
+ const rejectedHtml=T35.validateContentPack({...pack,packId:'v35-html',records:[{id:'bad-html',name:'Bad HTML',summary:'<img src=x onerror=alert(1)>'}]});
+ const rejectedScriptUrl=T35.validateContentPack({...pack,packId:'v35-script-url',records:[{id:'bad-url',name:'Bad URL',url:'javascript:alert(1)'}]});
+ const rejectedMalformedUrl=T35.validateContentPack({...pack,packId:'v35-malformed-url',sourceUrl:'https://'});
+ const rejectedCredentialUrl=T35.validateContentPack({...pack,packId:'v35-credential-url',sourceUrl:'https://user:secret@example.invalid/pack'});
+ const rejectedSrdLicense=T35.validateContentPack({...pack,packId:'v35-bad-srd-license',distributionClass:'srd-derived',license:'MIT'});
+ const rejectedUnknownOpenLicense=T35.validateContentPack({...pack,packId:'v35-unknown-open-license',distributionClass:'third-party-open',license:'Custom-Unknown'});
+ const duplicateRecords=T35.validateContentPack({...pack,packId:'v35-duplicate-records',records:[
+  {id:'same-id',name:'First record'},{id:'SAME-ID',name:'Second record'}]});
+ const largePack=T35.validateContentPack({...pack,packId:'v35-too-large',records:Array.from({length:60},(_,i)=>({
+  id:'large-'+i,name:'Large record '+i,description:'x'.repeat(19000)}))});
+ const invalidChecksum=T35.validateContentPack({...pack,packId:'v35-invalid-checksum',checksum:'sha256:bad'});
+ const rejectedChecksum=await T35.importContentPack({...pack,packId:'v35-bad-hash',checksum:'sha256:'+'0'.repeat(64)});
+ const duplicateRevision=T33.revision(),duplicateImport=await T35.importContentPack({...pack,checksum});
+ const importedCampaign=JSON.parse(JSON.stringify(T34.state.campaign));
+ T34.state.campaign=importedCampaign;state=T34.state;
+ const persisted=T35.ensureLedger(importedCampaign)?.contentPacks?.some(item=>item.packId===pack.packId&&item.checksum===checksum);
+ assert('Data-only content import records complete provenance, canonical SHA-256 and non-executable data',
   planned.ok&&imported.status==='committed'&&imported.checksum===checksum&&
   T35.contentPacks().some(item=>item.packId===pack.packId&&item.checksum===checksum&&item.executable===false));
- assert('Content import rejects missing rights attestation, executable fields and checksum mismatch',
-  rejectedRights.ok===false&&rejectedScript.ok===false&&rejectedChecksum.status==='rejected'&&
-  rejectedChecksum.reason==='content-checksum-mismatch');
+ assert('Equivalent content records hash identically regardless of object-key order',
+  canonicalA===canonicalB&&changedHash!==canonicalA);
+ assert('Content imports enforce bounded size, unique record IDs, and strict checksum syntax',
+  largePack.ok===false&&largePack.reason==='content-pack-too-large'&&
+  duplicateRecords.reason?.startsWith('duplicate-record-id:')&&invalidChecksum.reason==='invalid-content-checksum-format');
+ assert('Content imports reject nested code, event handlers, markup and script URLs',
+  rejectedScript.ok===false&&rejectedNestedCode.ok===false&&rejectedEvent.ok===false&&
+  rejectedHtml.ok===false&&rejectedScriptUrl.ok===false);
+ assert('Content imports require valid HTTPS origins and recognized distribution licenses',
+  rejectedMalformedUrl.ok===false&&rejectedCredentialUrl.ok===false&&
+  rejectedSrdLicense.ok===false&&rejectedUnknownOpenLicense.ok===false);
+ assert('Rights attestation and imported content survive campaign JSON persistence',
+  rejectedRights.ok===false&&persisted===true);
+ assert('Duplicate content pack IDs are rejected atomically without a new campaign revision',
+  duplicateImport.status==='rejected'&&duplicateImport.reason==='duplicate-content-pack-id'&&
+  T33.revision()===duplicateRevision&&T35.contentPacks().filter(item=>item.packId===pack.packId).length===1);
 
  install();
  T34.state.campaign.consequenceLog=[];
@@ -433,6 +467,7 @@ async function run(){
  const scope=String(process.env.SR35_TEST_SCOPE||'all');
  const selected=scope==='inventory'
   ?checks.filter(item=>/inventory|shop|equipment|sell|selling|craft|material|supply|potion|spell component|long-cast material|magic-item/i.test(item.name))
+  :scope==='content'?checks.filter(item=>/content|provenance|SHA-256|D20 outcomes|Committed transaction events/i.test(item.name))
   :checks;
  for(const item of selected)console.log((item.pass?'PASS ':'FAIL ')+item.name+(item.detail?' — '+item.detail:''));
  console.log('\nRESULT '+selected.filter(item=>item.pass).length+'/'+selected.length+' V35 '+scope+' assertions passed');

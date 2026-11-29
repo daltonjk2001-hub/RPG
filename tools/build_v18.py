@@ -842,10 +842,14 @@ function sr31WeaponProfile(actor,distance=0){
 
 def write_content_provenance(combined: str) -> dict[str, object]:
     """Write deterministic SHA-256 provenance for shipped content inputs."""
+    # Inventory every canonical source used to build the shipped runtime, not
+    # only the files that contain the most visible rules/data integrations.
     files = (
-        SRC, RULES_CONTRACT, CONDITION_ENGINE, GRAPPLE_GAMEPLAY, DEATH_SAVES,
-        ATTACK_SAVE_REPAIR, COMBAT_INTERACTIONS, ACTION_TRANSACTIONS,
-        TYPED_COMMANDS, DOMAIN_ARCHITECTURE, ATTRIBUTION,
+        SRC, SAVE_GUARD, LEGACY_LEDGER, LAYER, STUDIO, BEHAVIOR, GAMEPLAY,
+        SCREEN_LAYOUT, PLAYTEST_HARDENING, DIRECTOR, CUSTOM_AI_DM, RULES_CONTRACT,
+        CONDITION_ENGINE, GRAPPLE_GAMEPLAY, DEATH_SAVES, ATTACK_SAVE_REPAIR,
+        COMBAT_INTERACTIONS, ACTION_TRANSACTIONS, TYPED_COMMANDS,
+        DOMAIN_ARCHITECTURE, THEME_CSS, BASE_HTML, ATTRIBUTION,
     )
     file_records = []
     raw_by_path: dict[str, bytes] = {}
@@ -873,9 +877,11 @@ def write_content_provenance(combined: str) -> dict[str, object]:
     srd_files = (SRC, RULES_CONTRACT, CONDITION_ENGINE, ATTRIBUTION)
     third_party_files = (SRC, ATTRIBUTION)
     original_files = (
-        SRC, RULES_CONTRACT, CONDITION_ENGINE, GRAPPLE_GAMEPLAY, DEATH_SAVES,
-        ATTACK_SAVE_REPAIR, COMBAT_INTERACTIONS, ACTION_TRANSACTIONS,
-        TYPED_COMMANDS, DOMAIN_ARCHITECTURE,
+        SRC, SAVE_GUARD, LEGACY_LEDGER, LAYER, STUDIO, BEHAVIOR, GAMEPLAY,
+        SCREEN_LAYOUT, PLAYTEST_HARDENING, DIRECTOR, CUSTOM_AI_DM, RULES_CONTRACT,
+        CONDITION_ENGINE, GRAPPLE_GAMEPLAY, DEATH_SAVES, ATTACK_SAVE_REPAIR,
+        COMBAT_INTERACTIONS, ACTION_TRANSACTIONS, TYPED_COMMANDS,
+        DOMAIN_ARCHITECTURE, THEME_CSS, BASE_HTML,
     )
     manifest: dict[str, object] = {
         "schema": "solo-realms-content-provenance-v1",
@@ -894,6 +900,7 @@ def write_content_provenance(combined: str) -> dict[str, object]:
                 "source_version": "5.2.1",
                 "license": "CC-BY-4.0",
                 "attribution": "Dungeons & Dragons SRD 5.2.1, © 2024 Wizards of the Coast LLC, CC BY 4.0",
+                "scope": "Rules, spells, equipment, monsters, feats and other adapted SRD content",
                 "source_url": "https://www.dndbeyond.com/sources/dnd/srd-5-2-1",
                 "bundle_files": [path.relative_to(ROOT).as_posix() for path in srd_files],
                 "bundle_sha256": digest_bundle(srd_files),
@@ -902,9 +909,10 @@ def write_content_provenance(combined: str) -> dict[str, object]:
                 "pack_id": "adkinn-srd-5.2.1",
                 "distribution_class": "third-party-open",
                 "source_name": "adkinn/srd-5.2.1",
-                "source_version": "repository mirror; underlying data attributes SRD 5.2.1 and Open5e",
+                "source_version": "repository mirror; source data attributes SRD 5.2.1 and Open5e",
                 "license": "CC-BY-4.0",
                 "attribution": "Community structured-data conversion; underlying SRD 5.2.1 attribution retained",
+                "scope": "Structured monster and condition data",
                 "source_url": "https://github.com/adkinn/srd-5.2.1",
                 "bundle_files": [path.relative_to(ROOT).as_posix() for path in third_party_files],
                 "bundle_sha256": digest_bundle(third_party_files),
@@ -916,6 +924,7 @@ def write_content_provenance(combined: str) -> dict[str, object]:
                 "source_version": "repository mirror; SRD 5.2.1 corpus",
                 "license": "CC-BY-4.0",
                 "attribution": "Community Markdown conversion of SRD 5.2.1; official SRD remains authoritative",
+                "scope": "Reference corpus for classes, spells, equipment, feats and rules",
                 "source_url": "https://github.com/webnoodles/dnd-5e24-srd-markdown",
                 "bundle_files": [path.relative_to(ROOT).as_posix() for path in third_party_files],
                 "bundle_sha256": digest_bundle(third_party_files),
@@ -924,9 +933,10 @@ def write_content_provenance(combined: str) -> dict[str, object]:
                 "pack_id": "solo-realms-original",
                 "distribution_class": "original",
                 "source_name": "Solo Realms project",
-                "source_version": "repository build inputs",
+                "source_version": "repository history; per-file Git revision is authoritative",
                 "license": "Repository terms apply; no separate content license is asserted by this manifest",
                 "attribution": "Original Solo Realms software, campaign material and authored additions",
+                "scope": "Original game systems, UI, narrative and campaign additions",
                 "source_url": "https://github.com/daltonjk2001-hub/RPG",
                 "bundle_files": [path.relative_to(ROOT).as_posix() for path in original_files],
                 "bundle_sha256": digest_bundle(original_files),
@@ -935,7 +945,9 @@ def write_content_provenance(combined: str) -> dict[str, object]:
         "import_contract": {
             "schema": "solo-realms-content-pack-v1",
             "checksum_algorithm": "SHA-256",
-            "checksum_scope": "Canonical JSON of the normalized data-only pack, computed at import time and persisted with the imported pack.",
+            "checksum_scope": "UTF-8 JSON of the normalized data-only pack with object keys recursively sorted; array order is significant.",
+            "checksum_canonicalization": "Recursive lexicographic object-key ordering; array order preserved; UTF-8 bytes hashed with SHA-256.",
+            "max_pack_bytes": 1048576,
             "requires_source_version_license_attribution": True,
             "user_import_requires_rights_attestation": True,
             "executable_content_allowed": False,

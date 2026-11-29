@@ -388,61 +388,132 @@ function sr35PlanMagicItemAdd(input={}){
  return item?{ok:true,name,rarity:String(item.rarity||'')}:{ok:false,reason:'unknown-magic-item'};
 }
 
+const SR35_MAX_CONTENT_PACK_BYTES=1048576;
+const SR35_UNSAFE_CONTENT_KEYS=new Set([
+ '__proto__','prototype','constructor','script','javascript','function','eval','html','code',
+ 'handler','eventhandler','eventlistener','srcdoc','innerhtml','outerhtml',
+ 'onabort','onanimationend','onanimationiteration','onanimationstart','onauxclick','onbeforeinput',
+ 'onbeforeunload','onblur','oncancel','onchange','onclick','onclose','oncontextmenu','oncopy',
+ 'oncut','ondblclick','ondrag','ondragend','ondragenter','ondragleave','ondragover','ondragstart',
+ 'ondrop','onerror','onfocus','onfocusin','onfocusout','oninput','oninvalid','onkeydown',
+ 'onkeypress','onkeyup','onload','onmessage','onmousedown','onmouseenter','onmouseleave',
+ 'onmousemove','onmouseout','onmouseover','onmouseup','onpaste','onpointercancel','onpointerdown',
+ 'onpointerenter','onpointerleave','onpointermove','onpointerout','onpointerover','onpointerup',
+ 'onreset','onresize','onscroll','onselect','onsubmit','ontouchcancel','ontouchend',
+ 'ontouchmove','ontouchstart','onunload','onwheel'
+]);
 function sr35SafeContentValue(value,depth=0){
  if(depth>8)return {ok:false,reason:'record-depth-limit'};
  if(value===null||typeof value==='boolean')return {ok:true};
  if(typeof value==='number')return {ok:Number.isFinite(value),reason:'non-finite-number'};
- if(typeof value==='string')return {ok:value.length<=20000,reason:'string-too-long'};
- if(Array.isArray(value)){
-  if(value.length>5000)return {ok:false,reason:'array-too-large'};
-  for(const item of value){const r=sr35SafeContentValue(item,depth+1);if(!r.ok)return r;}
+ if(typeof value==='string'){
+  if(value.length>20000)return {ok:false,reason:'string-too-long'};
+  if(/<\/?[a-z][^>]*>|<!doctype\b|javascript\s*:|vbscript\s*:|data\s*:\s*text\/html/i.test(value))
+   return {ok:false,reason:'html-or-script-content-not-supported'};
   return {ok:true};
  }
- if(!value||typeof value!=='object'||Object.prototype.toString.call(value)!=='[object Object]')return {ok:false,reason:'record-must-be-plain-data'};
+ if(Array.isArray(value)){
+  if(value.length>5000)return {ok:false,reason:'array-too-large'};
+  for(const item of value){const result=sr35SafeContentValue(item,depth+1);if(!result.ok)return result;}
+  return {ok:true};
+ }
+ if(!value||typeof value!=='object'||Object.prototype.toString.call(value)!=='[object Object]')
+  return {ok:false,reason:'record-must-be-plain-data'};
  const prototype=Object.getPrototypeOf(value);
- if(prototype!==null&&Object.prototype.toString.call(prototype)!=='[object Object]')return {ok:false,reason:'record-must-be-plain-data'};
+ if(prototype!==null&&Object.prototype.toString.call(prototype)!=='[object Object]')
+  return {ok:false,reason:'record-must-be-plain-data'};
+ if(typeof Object.getOwnPropertySymbols==='function'&&Object.getOwnPropertySymbols(value).length)
+  return {ok:false,reason:'symbol-fields-not-supported'};
  const keys=Object.keys(value);
  if(keys.length>200)return {ok:false,reason:'record-too-many-fields'};
  for(const key of keys){
-  if(['__proto__','prototype','constructor','script','javascript','function','eval','html','onload','onclick'].includes(key.toLowerCase()))return {ok:false,reason:'executable-or-unsafe-field:'+key};
-  const result=sr35SafeContentValue(value[key],depth+1);if(!result.ok)return result;
+  if(SR35_UNSAFE_CONTENT_KEYS.has(key.toLowerCase()))
+   return {ok:false,reason:'executable-or-unsafe-field:'+key};
+  const descriptor=Object.getOwnPropertyDescriptor(value,key);
+  if(!descriptor||!Object.prototype.hasOwnProperty.call(descriptor,'value'))
+   return {ok:false,reason:'accessor-fields-not-supported:'+key};
+  const result=sr35SafeContentValue(descriptor.value,depth+1);if(!result.ok)return result;
  }
  return {ok:true};
 }
 function sr35ValidateContentPack(input={}){
  if(!input||typeof input!=='object'||Array.isArray(input))return {ok:false,reason:'pack-must-be-an-object'};
+ const safeInput=sr35SafeContentValue(input);
+ if(!safeInput.ok)return {ok:false,reason:'pack:'+safeInput.reason};
+ if(input.schema!==undefined&&input.schema!=='solo-realms-content-pack-v1')
+  return {ok:false,reason:'unsupported-content-pack-schema'};
+ const allowedKeys=new Set(['schema','packId','distributionClass','sourceName','sourceVersion','license',
+  'attribution','sourceUrl','contentType','permissionAttested','executable','code','script','checksum','records']);
+ for(const key of Object.keys(input))if(!allowedKeys.has(key))
+  return {ok:false,reason:'unsupported-pack-field:'+key};
  const distributionClass=String(input.distributionClass||'');
- if(!['original','srd-derived','third-party-open','user-imported','reference-only'].includes(distributionClass))return {ok:false,reason:'invalid-distribution-class'};
+ if(!['original','srd-derived','third-party-open','user-imported','reference-only'].includes(distributionClass))
+  return {ok:false,reason:'invalid-distribution-class'};
  const required=['packId','sourceName','sourceVersion','license','attribution','contentType'];
- for(const key of required)if(typeof input[key]!=='string'||!input[key].trim()||input[key].length>300)return {ok:false,reason:'missing-or-invalid-'+key};
+ for(const key of required)if(typeof input[key]!=='string'||!input[key].trim()||input[key].length>300)
+  return {ok:false,reason:'missing-or-invalid-'+key};
  if(!/^[a-z0-9][a-z0-9._-]{1,79}$/i.test(input.packId))return {ok:false,reason:'invalid-pack-id'};
- if(!['monster','spell','item','feat','class','subclass','condition','encounter','reference'].includes(String(input.contentType)))return {ok:false,reason:'unsupported-content-type'};
- if(!Array.isArray(input.records)||input.records.length<1||input.records.length>1000)return {ok:false,reason:'record-count-out-of-range'};
- if(distributionClass==='srd-derived'&&String(input.license)!=='CC-BY-4.0')return {ok:false,reason:'srd-content-must-retain-cc-by-4.0'};
- if(distributionClass==='third-party-open'&&!['CC-BY-4.0','CC0-1.0','MIT','Apache-2.0','BSD-3-Clause','GPL-3.0-only','OFL-1.1'].includes(String(input.license)))return {ok:false,reason:'third-party-open-license-must-be-recognized'};
- if(distributionClass==='user-imported'&&input.permissionAttested!==true)return {ok:false,reason:'user-import-requires-rights-attestation'};
- if(distributionClass==='reference-only'&&input.executable===true)return {ok:false,reason:'reference-only-content-cannot-be-executable'};
- if(input.executable===true||input.code!==undefined||input.script!==undefined)return {ok:false,reason:'executable-content-is-not-supported'};
+ if(!['monster','spell','item','feat','class','subclass','condition','encounter','reference'].includes(String(input.contentType)))
+  return {ok:false,reason:'unsupported-content-type'};
+ if(!Array.isArray(input.records)||input.records.length<1||input.records.length>1000)
+  return {ok:false,reason:'record-count-out-of-range'};
+ if(distributionClass==='srd-derived'&&String(input.license)!=='CC-BY-4.0')
+  return {ok:false,reason:'srd-content-must-retain-cc-by-4.0'};
+ if(distributionClass==='third-party-open'&&
+   !['CC-BY-4.0','CC0-1.0','MIT','Apache-2.0','BSD-3-Clause','GPL-3.0-only','OFL-1.1'].includes(String(input.license)))
+  return {ok:false,reason:'third-party-open-license-must-be-recognized'};
+ if(distributionClass==='user-imported'&&input.permissionAttested!==true)
+  return {ok:false,reason:'user-import-requires-rights-attestation'};
+ if(input.executable===true||input.code!==undefined||input.script!==undefined)
+  return {ok:false,reason:'executable-content-is-not-supported'};
+ if(input.checksum!==undefined&&input.checksum!==''&&
+   (typeof input.checksum!=='string'||!/^sha256:[0-9a-f]{64}$/i.test(input.checksum)))
+  return {ok:false,reason:'invalid-content-checksum-format'};
+ const sourceUrl=typeof input.sourceUrl==='string'?input.sourceUrl.trim():'';
+ const externalSourceRequired=distributionClass!=='original'&&distributionClass!=='reference-only';
+ if(externalSourceRequired&&!sourceUrl)return {ok:false,reason:'external-source-requires-https-url'};
+ if(sourceUrl){
+  let parsed;
+  try{parsed=new URL(sourceUrl);}catch(error){return {ok:false,reason:'source-url-must-be-valid-https'};}
+  if(parsed.protocol!=='https:'||!parsed.hostname||parsed.username||parsed.password)
+   return {ok:false,reason:'source-url-must-be-valid-https'};
+ }
+ const recordIds=new Set();
  for(let i=0;i<input.records.length;i++){
   const record=input.records[i];
-  if(!record||typeof record!=='object'||Array.isArray(record)||typeof record.id!=='string'||!record.id.trim()||
-     typeof record.name!=='string'||!record.name.trim())return {ok:false,reason:'record-'+i+'-requires-id-and-name'};
-  const safe=sr35SafeContentValue(record);if(!safe.ok)return {ok:false,reason:'record-'+i+':'+safe.reason};
+  if(!record||typeof record!=='object'||Array.isArray(record)||
+     typeof record.id!=='string'||!record.id.trim()||record.id.length>120||
+     typeof record.name!=='string'||!record.name.trim()||record.name.length>300)
+   return {ok:false,reason:'record-'+i+'-requires-bounded-id-and-name'};
+  const key=record.id.trim().toLowerCase();
+  if(recordIds.has(key))return {ok:false,reason:'duplicate-record-id:'+record.id};
+  recordIds.add(key);
+  const safe=sr35SafeContentValue(record);
+  if(!safe.ok)return {ok:false,reason:'record-'+i+':'+safe.reason};
  }
- if(distributionClass!=='original'&&distributionClass!=='reference-only'&&
-    (typeof input.sourceUrl!=='string'||!/^https:\/\//i.test(input.sourceUrl)))return {ok:false,reason:'external-source-requires-https-url'};
  const normalized={
-  schema:'solo-realms-content-pack-v1',packId:String(input.packId),distributionClass,sourceName:String(input.sourceName),
-  sourceVersion:String(input.sourceVersion),license:String(input.license),attribution:String(input.attribution),
-  sourceUrl:String(input.sourceUrl||''),contentType:String(input.contentType),
-  permissionAttested:input.permissionAttested===true,executable:false,
-  records:sr35Copy(input.records)
+  schema:'solo-realms-content-pack-v1',packId:String(input.packId),distributionClass,
+  sourceName:String(input.sourceName).trim(),sourceVersion:String(input.sourceVersion).trim(),
+  license:String(input.license).trim(),attribution:String(input.attribution).trim(),
+  sourceUrl,contentType:String(input.contentType),permissionAttested:input.permissionAttested===true,
+  executable:false,records:sr35Copy(input.records)
  };
- return {ok:true,normalized};
+ let serialized;
+ try{serialized=sr35Stable(normalized);}catch(error){return {ok:false,reason:'content-pack-serialization-failed'};}
+ let byteLength;
+ try{byteLength=new TextEncoder().encode(serialized).byteLength;}
+ catch(error){return {ok:false,reason:'secure-text-encoding-unavailable'};}
+ if(byteLength>SR35_MAX_CONTENT_PACK_BYTES)
+  return {ok:false,reason:'content-pack-too-large',maxBytes:SR35_MAX_CONTENT_PACK_BYTES,actualBytes:byteLength};
+ return {ok:true,normalized,byteLength};
 }
 async function sr35HashContentPack(pack){
- if(typeof crypto==='undefined'||!crypto?.subtle||typeof TextEncoder==='undefined')throw new Error('Secure SHA-256 is unavailable in this browser.');
- const bytes=new TextEncoder().encode(JSON.stringify(pack));
+ if(typeof crypto==='undefined'||!crypto?.subtle||typeof TextEncoder==='undefined')
+  throw new Error('Secure SHA-256 is unavailable in this browser.');
+ const safe=sr35SafeContentValue(pack);
+ if(!safe.ok)throw new Error('Unsafe content pack: '+safe.reason);
+ const bytes=new TextEncoder().encode(sr35Stable(pack));
+ if(bytes.byteLength>SR35_MAX_CONTENT_PACK_BYTES)throw new Error('content-pack-too-large');
  const digest=await crypto.subtle.digest('SHA-256',bytes);
  return 'sha256:'+Array.from(new Uint8Array(digest),x=>x.toString(16).padStart(2,'0')).join('');
 }
@@ -450,29 +521,38 @@ async function sr35ImportContentPack(input){
  const validation=sr35ValidateContentPack(input);
  if(!validation.ok)return {status:'rejected',reason:validation.reason};
  let checksum;
- try{checksum=await sr35HashContentPack(validation.normalized);}catch(error){return {status:'rejected',reason:String(error?.message||error)};}
+ try{checksum=await sr35HashContentPack(validation.normalized);}
+ catch(error){return {status:'rejected',reason:String(error?.message||error)};}
  const supplied=String(input.checksum||'').toLowerCase();
  if(supplied&&supplied!==checksum)return {status:'rejected',reason:'content-checksum-mismatch',expected:checksum};
  const pack={...validation.normalized,checksum,importedAt:new Date().toISOString()};
  if(!state?.campaign)return {status:'rejected',reason:'campaign-required'};
- const tx=sr33RunLegacy('custom',{actor:state.character,entryPoint:'v35.content.import',
-  summary:'Import validated data-only content pack',
-  payload:{domain:'content.import',packId:pack.packId,distributionClass:pack.distributionClass,
-   sourceName:pack.sourceName,sourceVersion:pack.sourceVersion,license:pack.license,checksum:pack.checksum,
-   recordCount:pack.records.length,executable:false},
-  ruleRef:'content-provenance-v1'},()=>{
-   const ledger=sr35EnsureLedger(state.campaign);if(!ledger)throw new Error('domain-ledger-invalid');
-   if(ledger.contentPacks.some(item=>item.packId===pack.packId))throw new Error('duplicate-content-pack-id');
-   ledger.contentPacks.push(sr35Copy(pack));
-   return {packId:pack.packId,checksum:pack.checksum,recordCount:pack.records.length,executable:false};
-  });
- if(tx.status==='committed'||tx.status==='nested')return {status:tx.status,result:tx.result,checksum};
+ let tx;
+ try{
+  tx=sr33RunLegacy('custom',{actor:state.character,entryPoint:'v35.content.import',
+   summary:'Import validated data-only content pack',
+   payload:{domain:'content.import',packId:pack.packId,distributionClass:pack.distributionClass,
+    sourceName:pack.sourceName,sourceVersion:pack.sourceVersion,license:pack.license,checksum:pack.checksum,
+    recordCount:pack.records.length,executable:false},
+   ruleRef:'content-provenance-v1'},()=>{
+    const ledger=sr35EnsureLedger(state.campaign);
+    if(!ledger)throw new Error('domain-ledger-invalid');
+    if(ledger.contentPacks.some(item=>item.packId===pack.packId))throw new Error('duplicate-content-pack-id');
+    ledger.contentPacks.push(sr35Copy(pack));
+    return {packId:pack.packId,checksum:pack.checksum,recordCount:pack.records.length,executable:false};
+   });
+ }catch(error){
+  return {status:'rejected',reason:String(error?.message||error)};
+ }
+ if(tx.status==='committed'||tx.status==='nested')
+  return {status:tx.status,result:tx.result,checksum};
  return {status:'rejected',reason:tx.reason||tx.errors?.[0]||'content-import-not-committed'};
 }
 function sr35PlanContentImport(input){
  const validated=sr35ValidateContentPack(input);
- return validated.ok?{ok:true,pack:validated.normalized}:validated;
+ return validated.ok?{ok:true,pack:validated.normalized,byteLength:validated.byteLength}:validated;
 }
+
 function sr35AuthorizationDecision(player,message,campaign=state?.campaign){
  const mp=campaign?.multiplayer;
  if(!mp?.active||!Array.isArray(mp.players))return {ok:false,reason:'multiplayer-session-inactive'};
@@ -1292,6 +1372,7 @@ window.__SR35_TEST={
  planDomainCommand:sr35PlanDomainCommand,planRulesProvenance:sr35PlanRulesProvenance,
  evaluateAuthorization:sr35EvaluateAuthorization,
  validateContentPack:sr35ValidateContentPack,hashContentPack:sr35HashContentPack,
+ contentRegistry:()=>sr35Copy(SR35_CONTENT_REGISTRY),
  importContentPack:sr35ImportContentPack,ensureLedger:sr35EnsureLedger,
  snapshotWorld:sr35WorldSnapshot,worldDiff:sr35WorldDiff,rulesSnapshot:sr35RulesSnapshot,
  authorize:sr35AuthorizationDecision,diagnostics:sr35DomainDiagnostics,

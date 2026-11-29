@@ -4,6 +4,7 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT"
 node --check source/SR35_DOMAIN_ARCHITECTURE.js
 python3 tools/build_v18.py
+python3 tools/audit_content_provenance.py
 node --check source/solo_realms_v18.js
 node --check pwa/sw.js
 for suite in multiplayer legacy ui pwa rules_campaign resource reactive reliability systems save_db; do
