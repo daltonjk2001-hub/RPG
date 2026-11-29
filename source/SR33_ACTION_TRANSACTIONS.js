@@ -510,6 +510,14 @@ function sr33WrapFunction(original,actionType,describe){
   const detail=typeof describe==='function'?describe(args)||{}:{};
   const tx=sr33RunLegacy(actionType,detail,()=>original.apply(this,args));
   if(tx.status==='committed'||tx.status==='replayed'||tx.status==='nested')return tx.result;
+  if(tx.status==='rejected'&&typeof toast==='function'){
+   const message=tx.reason==='stale-revision'
+    ?'The campaign changed while this action was being prepared. Submit the action again.'
+    :tx.reason==='idempotency-key-conflict'
+     ?'This action ID was already used for a different request. Submit it again as a new action.'
+     :'Action was not applied: '+String(tx.errors?.[0]||tx.reason||'transaction validation failed').slice(0,180);
+   try{toast(message);}catch(error){}
+  }
   return false;
  };
 }
