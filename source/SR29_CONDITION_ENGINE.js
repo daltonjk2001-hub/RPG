@@ -1043,13 +1043,16 @@ if(typeof sr18MonsterApplyDamage==='function') {
   const sr29PriorMonsterDamage=sr18MonsterApplyDamage;
   sr18MonsterApplyDamage=function(target,amount,type,enemy) {
     const character=target?.player?.character;
-    if(!state?.combat?.mp||!sr29Has(character,'petrified'))return sr29PriorMonsterDamage(target,amount,type,enemy);
-    const original=Array.isArray(character.resistances)?character.resistances:null;
-    const resistances=original?original.slice():[];
+    if(!character||!sr29Has(character,'petrified'))return sr29PriorMonsterDamage(target,amount,type,enemy);
+    // Petrified grants resistance through the same monster-damage adapter in solo
+    // and multiplayer combat. Preserve the exact original metadata type/value.
+    const hadOwn=Object.prototype.hasOwnProperty.call(character,'resistances');
+    const original=character.resistances;
+    const resistances=Array.isArray(original)?original.slice():(original===undefined||original===null?[]:[original]);
     if(!resistances.some(x=>String(x).toLowerCase()==='all'))resistances.push('all');
     character.resistances=resistances;
     try{return sr29PriorMonsterDamage(target,amount,type,enemy);}
-    finally{if(original)character.resistances=original;else delete character.resistances;}
+    finally{if(hadOwn)character.resistances=original;else delete character.resistances;}
   };
 }
 
