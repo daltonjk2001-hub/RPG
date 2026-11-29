@@ -199,6 +199,35 @@ try{
  const followingSave=T25.resolveCreatureSavingThrow(saveChoiceHero,'WIS',[15],3,15,{});
  assert('Voluntary failure consumes the next-save choice even when a natural 20 was rolled',voluntarySave.chosenToFail===true&&voluntarySave.success===false&&voluntarySave.total===null&&!saveChoiceHero._sr25NextSaveChoice,JSON.stringify(voluntarySave));
  assert('The voluntary-failure choice does not leak into the following saving throw',followingSave.success===true&&followingSave.chosenToFail!==true&&followingSave.total===18,JSON.stringify(followingSave));
+ const groupA=hero('Rogue');groupA.name='Group Scout A';
+ const groupB=hero('Rogue');groupB.name='Group Scout B';
+ const groupC=hero('Fighter');groupC.name='Group Scout C';
+ const groupSuccess=T25.resolveGroupAbilityCheck([
+   {actor:groupA,skill:'Stealth',roll:15},
+   {actor:groupB,skill:'Stealth',roll:5},
+   {actor:groupC,skill:'Stealth',roll:10}
+ ],'Stealth',15);
+ assert('Group ability check succeeds when at least half of the participants succeed',groupSuccess.success&&groupSuccess.successes===2&&groupSuccess.requiredSuccesses===2&&groupSuccess.checks[0].modifier===9,JSON.stringify(groupSuccess));
+ const groupFailure=T25.resolveGroupAbilityCheck([
+   {actor:groupA,skill:'Stealth',roll:5},
+   {actor:groupB,skill:'Stealth',roll:5},
+   {actor:groupC,skill:'Stealth',roll:15}
+ ],'Stealth',15);
+ assert('Group ability check fails when fewer than half of the participants succeed',!groupFailure.success&&groupFailure.successes===1&&groupFailure.requiredSuccesses===2,JSON.stringify(groupFailure));
+ const groupAdvantage=T25.resolveGroupAbilityCheck([{actor:groupA,skill:'Stealth',rolls:[5,17],advantage:true}], 'Stealth',20);
+ const groupDisadvantage=T25.resolveGroupAbilityCheck([{actor:groupB,skill:'Stealth',rolls:[17,5],disadvantage:true}], 'Stealth',20);
+ assert('Group checks honor each participant’s Advantage and Disadvantage through the shared d20 resolver',groupAdvantage.checks[0].die===17&&groupDisadvantage.checks[0].die===5);
+ const opposed=T25.resolveOpposedAbilityChecks(
+   {id:'scout',name:'Scout',modifier:4,roll:14},
+   {id:'sentinel',name:'Sentinel',modifier:3,roll:14}
+ );
+ assert('Opposed ability checks compare final typed totals and identify the higher result',opposed.firstTotal===18&&opposed.secondTotal===17&&opposed.winner==='scout'&&!opposed.tie,JSON.stringify(opposed));
+ const opposedTie=T25.resolveOpposedAbilityChecks(
+   {id:'scout',name:'Scout',modifier:4,roll:14},
+   {id:'sentinel',name:'Sentinel',modifier:4,roll:14}
+ );
+ assert('An opposed-check tie produces no winner rather than silently favoring the first participant',opposedTie.tie&&opposedTie.winner===null&&opposedTie.firstTotal===opposedTie.secondTotal,JSON.stringify(opposedTie));
+ assert('Group and opposed check resolvers reject malformed participant input',(()=>{try{T25.resolveGroupAbilityCheck([], 'Stealth', 12);return false;}catch(error){return true;}})()&&(()=>{try{T25.resolveOpposedAbilityChecks({modifier:1,roll:10},null);return false;}catch(error){return true;}})());
  const directorContext=T25.directorContext();
  assert('Director context receives the active ruleset and persisted house-rule flags',directorContext.campaign.ruleset?.id==='solo-realms-v24-enhanced'&&directorContext.campaign.ruleset.houseRules.coverACBonus===true);
 }catch(error){
