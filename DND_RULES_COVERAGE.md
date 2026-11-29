@@ -297,7 +297,7 @@ This dashboard maps the D&D reference PDF's Parts I–III and Appendices A–B t
 
 - A narrow deterministic feasibility guard rejects clearly impossible physical attempts before rolling; it does not claim comprehensive capability or magic adjudication.
 - A connected Director response cannot downgrade a locally identified meaningful-risk check to no-roll. Invalid or unsafe plans fall back to the local deterministic plan.
-- Regression coverage verifies the guard and risk floor. The broader Phase 2 adjudication goals remain Partial: richer intent parsing, context-aware capabilities, multi-step intents, negation/quotation robustness, and consequence-aware outcomes are still required.
+- Regression coverage verifies the guard and risk floor. The broader Phase 2 adjudication goals remain Partial: richer intent parsing and context-aware capabilities remain Partial; implicit comma/conjunction action detection is implemented on the gap-closure branch with final verification pending, while nested/ambiguous multi-step intent planning, broader negation/quotation robustness, and consequence-aware outcomes still require work.
 
 
 ## V23.2 — Capability-aware feasibility guard
@@ -313,7 +313,7 @@ This dashboard maps the D&D reference PDF's Parts I–III and Appendices A–B t
 - **Added:** a deterministic guard detects explicitly sequenced clauses when at least two are independently risky.
 - **Player flow:** the player receives a prompt to resolve the first step, then can continue with the next action after its result.
 - **Safety:** the connected Director is not called for the rejected compound submission, and the local resolver rejects it independently before dice or campaign writes.
-- **Limits:** implicit comma lists without clear sequencing language, complex subordinate clauses, and full multi-step action planning remain open.
+- **Limits:** implicit comma/conjunction lists with recognizable independent risky action verbs are now detected on the gap-closure branch; nested subordinate clauses, ambiguous/coreferential actions, and full multi-step planning remain open pending final regression/device acceptance.
 
 
 ## V23.3.1 — Unlocked-door risk regression
