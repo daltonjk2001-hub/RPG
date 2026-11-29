@@ -827,7 +827,6 @@ function sr35InstallMutationBoundary(){
  if(typeof sr7ChooseClassForLevel==='function')sr7ChooseClassForLevel=sr35WrapMutation(sr7ChooseClassForLevel,'progression.multiclass.level',()=>state?.character,null,args=>({classId:String(args[0]||'')}));
  if(typeof sr9Move==='function')sr9Move=sr35WrapMutation(sr9Move,'combat.grid.movement',()=>state?.character,null,args=>({dx:Number(args[0])||0,dy:Number(args[1])||0}));
  if(typeof sr9EnemyPhase==='function')sr9EnemyPhase=sr35WrapMutation(sr9EnemyPhase,'combat.enemy-phase.grid',()=>state?.character,null,()=>({phase:'enemy'}));
- if(typeof castSpell==='function')castSpell=sr35WrapMutation(castSpell,'spell.cast.legacy-v17',()=>state?.character,null,args=>({spellId:String(args[0]||'')}));
 }
 function sr35InstallRulesBoundary(){
  if(typeof sr25EnsureCampaignRules==='function'){
