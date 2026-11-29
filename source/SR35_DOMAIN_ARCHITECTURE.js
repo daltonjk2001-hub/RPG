@@ -70,7 +70,8 @@ const SR35_NON_GAMEPLAY_MUTATORS=Object.freeze([
 ]);
 const SR35_RESET_POLICY=Object.freeze({
  turn:Object.freeze({action:true,bonusAction:true,reaction:true,movement:true}),
- round:Object.freeze({reaction:true,conditions:true,timedEffects:true}),
+ /* Reactions refresh at each creature's next turn, not at the round boundary. */
+ round:Object.freeze({reactionAtTurnStart:true,conditions:true,timedEffects:true}),
  short:Object.freeze({hitDice:true,shortRestFeatures:true,warlockPactMagic:true}),
  long:Object.freeze({hitDice:true,spellSlots:true,longRestFeatures:true,exhaustion:true,deathState:true})
 });
@@ -168,8 +169,13 @@ function sr35WorldSnapshot(){
  (campaign.companions||[]).forEach((actor,index)=>add(actor,'companion',index));
  (campaign.npcs||[]).forEach((actor,index)=>add(actor,'npc',index));
  (root.combat?.enemies||[]).forEach((actor,index)=>add(actor,'enemy',index));
+ const combat=root.combat||null,mp=combat?.mp||null;
+ const activeTurn=Array.isArray(mp?.turnOrder)?mp.turnOrder[Number(mp.index)||0]:null;
  const campaignState={
   day:campaign.day??null,clock:campaign.clock??null,
+  combatRound:combat?.round??null,
+  combatTurnIndex:mp?.index??combat?.turnIndex??null,
+  activeCombatActorId:activeTurn?.id??null,
   craftingMaterials:sr35Copy(campaign.crafting?.materials),
   travelFatigue:campaign.travel?.fatigue??null,
   crafting:sr35Copy(campaign.crafting),bastion:sr35Copy(campaign.bastion),
