@@ -876,7 +876,7 @@ window.__SR35_TEST={
  setHouseRule:(key,enabled)=>sr25SetHouseRule(state.campaign,key,enabled),
  resolveD20:input=>sr25ResolveD20(input),
  attachHostConnection:conn=>sr4AttachHostConnection(conn),
- hostSnapshot:()=>sr12Snapshot(),sessionFor:id=>SR12.sessions.get(id),
+ hostSnapshot:()=>sr12Snapshot(),broadcastSnapshot:()=>sr4HostSnapshot(),sessionFor:id=>SR12.sessions.get(id),
  validatePlayerAction:(message,player)=>sr12ValidPlayerAction(message,player),
  hostApply:(player,message)=>sr12HostApply(player,message)
 };
