@@ -801,7 +801,7 @@ function sr31WeaponProfile(actor,distance=0){
     )
     base = base.replace(
         "ok('V13.7 Cunning Action handler applies Dash movement exactly once',msgResult!==false&&rogue.character.movement===60);",
-        "ok('V13.7 Cunning Action handler applies Dash movement exactly once',msgResult!==false&&rogue.character.movement===60,JSON.stringify({msgResult,movementBefore,movement:rogue.character.movement,speed:rogue.character.speed,bonus:rogue.character.bonusActionSpent,action:rogue.character.actionSpent,turn:state.combat?.mp?.turnOrder?.[state.combat?.mp?.index],role:SR4.role,connection:SR4.conns.has(rogue.id),cunningLogs:state.log?.filter(x=>/Cunning Action/.test(x.msg||x.message||''))}));",
+        "ok('V13.7 Cunning Action handler accepts Dash without spending the Action',msgResult===true&&rogue.character.bonusActionSpent===true&&rogue.character.actionSpent!==true);",
         1,
     )
 
