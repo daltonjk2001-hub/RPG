@@ -2,7 +2,7 @@
 
 Solo Realms is an offline-first, browser-based D&D campaign game with an optional connected AI Dungeon Master and multiplayer mode.
 
-The repository retains the V18 standalone/PWA build structure for compatibility, but the current game is the cumulative V19–V33 system. The V18 filenames are build-entry names, not a statement that the game is still at V18.
+The repository retains the V18 standalone/PWA build structure for compatibility, but the current game is the cumulative V19–V34 system. The V18 filenames are build-entry names, not a statement that the game is still at V18.
 
 ## Start playing
 
@@ -24,9 +24,10 @@ To install the free rules reference library, open **More → Rules & Settings �
 - **V29:** canonical condition instances, duration/expiry handling, condition-driven combat effects, and Exhaustion rules.
 - **V30:** attack/save source audit and repair of seven P1 and two P2 findings, including typed direct-total critical results and complete save-options forwarding.
 - **V31:** Help/Vex, Advantage/Disadvantage aggregation, threatened ranged attacks, cover, weapon range/reach and supported weapon-mastery integration.
-- **V33:** revisioned action transactions, idempotent replay, stale Director proposal rejection, atomic rollback/commit, post-commit narration, and a covered active-source inventory. This is a compatibility boundary; per-feature command migration and authenticated multiplayer authorization remain open.
+- **V33:** revisioned action transactions, idempotent replay, stale Director proposal rejection, atomic rollback/commit, post-commit narration, and a covered active-source inventory.
+- **V34:** typed precondition migration for active attacks, spells, class resources, item stacks, healing/damage, death saves, rests, movement and monster actions. Existing mechanics resolvers remain authoritative; full pure-domain extraction, resource-ledger unification and authenticated multiplayer authorization remain open.
 
-The six-pillar D&D implementation backlog maps the current V33 codebase to unfinished systems, cross-system workstreams, dependency gates, and acceptance criteria: see [DND_IMPLEMENTATION_BACKLOG.md](DND_IMPLEMENTATION_BACKLOG.md). The [V32 repository audit](V32_REPOSITORY_AUDIT.md) reconciles the latest fixes and remaining work. The rules-coverage dashboard remains the detailed ledger for core mechanics: see [`DND_RULES_COVERAGE.md`](DND_RULES_COVERAGE.md) and [`V29_CONDITION_ENGINE.md`](V29_CONDITION_ENGINE.md).
+The six-pillar D&D implementation backlog maps the current V34 codebase to unfinished systems, cross-system workstreams, dependency gates, and acceptance criteria: see [DND_IMPLEMENTATION_BACKLOG.md](DND_IMPLEMENTATION_BACKLOG.md). The [V32 repository audit](V32_REPOSITORY_AUDIT.md) reconciles the latest fixes and remaining work. The rules-coverage dashboard remains the detailed ledger for core mechanics: see [`DND_RULES_COVERAGE.md`](DND_RULES_COVERAGE.md) and [`V29_CONDITION_ENGINE.md`](V29_CONDITION_ENGINE.md).
 
 ## Repository map
 
@@ -52,7 +53,7 @@ Requirements: Python 3 and Node.js. From the repository root:
 bash tests/run_v18.sh
 ```
 
-The runner rebuilds the tracked release outputs, synchronizes `docs/` from `pwa/`, checks JavaScript syntax and the generated-runtime d20 inventory, and runs the V18 compatibility suites plus the V20–V33 gameplay, Director, rules, transaction, save-integrity, layout, and release-integrity tests.
+The runner rebuilds the tracked release outputs, synchronizes `docs/` from `pwa/`, checks JavaScript syntax and the generated-runtime d20 inventory, and runs the V18 compatibility suites plus the V20–V34 gameplay, Director, rules, transaction, save-integrity, layout, and release-integrity tests.
 
 GitHub Actions runs the complete suite on Node.js 20 and Node.js 22. The Pages publication workflow rebuilds and deploys from `main` only after the full main-branch regression succeeds. Generated release files are committed by automation; do not edit the standalone HTML, assembled runtime, or `docs/` mirror by hand. Change the canonical source and run the build instead.
 
@@ -65,6 +66,8 @@ GitHub Actions runs the complete suite on Node.js 20 and Node.js 22. The Pages p
 - [V32 repository audit](V32_REPOSITORY_AUDIT.md) — completed V30/V31 findings, verified CI evidence, remaining priorities, and audit boundaries.
 - [V33 action transaction architecture](V33_ACTION_TRANSACTION_ARCHITECTURE.md) — request/command validation, revision/idempotency semantics, atomic commit/rollback and remaining migration limits.
 - [V33 active source inventory](V33_ACTIVE_SOURCE_INVENTORY.md) — verified Director, combat, damage, rest, monster and progression entry points covered by the transaction bridge.
+- [V34 typed command migration](V34_TYPED_COMMAND_MIGRATION.md) — typed command preconditions, upgraded active gameplay paths, and explicit remaining migration boundaries.
+- [V34 active command inventory](V34_ACTIVE_COMMAND_INVENTORY.md) — the V34-covered live bindings and typed command families.
 - [V22 save architecture](ARCHITECTURE_V22.md)
 - [The Chronicler AI DM design](CUSTOM_AI_DUNGEON_MASTER.md)
 - [V23 Director-first design](V23_DM_DESIGN.md)
