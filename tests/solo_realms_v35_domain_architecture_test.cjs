@@ -59,6 +59,18 @@ function install(extra={}){
 }
 function lastTx(){return T33.transactions[T33.transactions.length-1]||null;}
 function lastDomainEvent(){return T35.mutationLedger()[T35.mutationLedger().length-1]||null;}
+function connection(peer){
+ const handlers={},sent=[];
+ return {peer,open:true,handlers,sent,
+  on(name,fn){handlers[name]=fn;},
+  send(message){sent.push(message);},
+  close(){this.open=false;if(handlers.close)handlers.close();}
+ };
+}
+function fire(conn,name,value){if(typeof conn.handlers[name]==='function')conn.handlers[name](value);}
+function jsonHasResume(snapshot){
+ return !!snapshot?.state?.campaign?.multiplayer?.players?.some(player=>Object.prototype.hasOwnProperty.call(player||{},'resumeToken'));
+}
 async function run(){
  install();
  assert('V35 registers a versioned domain ledger and bounded transaction archive',
