@@ -105,6 +105,18 @@ try{
  const supportedLineages=['Black','Blue','Brass','Bronze','Copper','Gold','Green','Red','Silver','White'];
  assert('The new-character creator presents a Draconic Ancestry selector containing all ten lineages',creatorMarkup.includes('name="draconicAncestryChoice"')&&supportedLineages.every(name=>creatorMarkup.includes(`value="${name}"`)),creatorMarkup.includes('id="draconicAncestryField"'));
  assert('Dragonborn creation requires a supported lineage and rejects blank or unknown choices',!RV.isValidDraconicAncestry('')&&!RV.isValidDraconicAncestry('Purple')&&supportedLineages.every(name=>RV.isValidDraconicAncestry(name)));
+ const petrifiedSolo=actor({id:'petrified-solo-defense',name:'Petrified Solo Defender',hp:30,maxHp:30,resistances:['necrotic']});
+ T18.state={character:petrifiedSolo,campaign:{},combat:{mp:null},log:[]};
+ T.apply(petrifiedSolo,'petrified','permanent','Petrification');
+ const petrifiedSoloDamage=T.applyMonsterDamage({player:{id:'petrified-solo-defense',name:petrifiedSolo.name,character:petrifiedSolo}},10,'fire',{name:'Solo Fire Attacker'});
+ assert('Petrified halves monster damage in the solo path and preserves the character resistance record',petrifiedSoloDamage===5&&petrifiedSolo.hp===25&&JSON.stringify(petrifiedSolo.resistances)===JSON.stringify(['necrotic']),JSON.stringify({damage:petrifiedSoloDamage,hp:petrifiedSolo.hp,resistances:petrifiedSolo.resistances}));
+ const petrifiedMp=actor({id:'petrified-mp-defense',name:'Petrified Multiplayer Defender',hp:30,maxHp:30,resistances:'necrotic'});
+ const petrifiedMpPlayer={id:'petrified-mp-defense',name:petrifiedMp.name,connected:true,character:petrifiedMp};
+ T18.state={character:petrifiedMp,campaign:{multiplayer:{active:true,players:[petrifiedMpPlayer]}},combat:{mp:{}},log:[]};
+ T.apply(petrifiedMp,'petrified','permanent','Petrification');
+ const petrifiedMpDamage=T.applyMonsterDamage({player:petrifiedMpPlayer},10,'fire',{name:'Multiplayer Fire Attacker'});
+ assert('Petrified halves multiplayer monster damage without changing string-form resistance metadata',petrifiedMpDamage===5&&petrifiedMp.hp===25&&petrifiedMp.resistances==='necrotic',JSON.stringify({damage:petrifiedMpDamage,hp:petrifiedMp.hp,resistances:petrifiedMp.resistances}));
+ T18.state={character:actor(),campaign:{},combat:null,log:[]};
  const consumedDiamond=actor({inventory:[{id:'revivify-diamond',name:'Diamond',type:'gem',value:300,count:1}]});
  const consumedDiamondResult=RV.consumeMaterialComponent(consumedDiamond,{name:'Revivify',components:'V, S, M (diamond worth 300 gp, consumed)'});
  assert('A consumed material component is removed after a successful material check even when its consume marker exists only in components',consumedDiamondResult&&consumedDiamond.inventory.length===0);
