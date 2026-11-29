@@ -28,7 +28,7 @@ const SR35_AUDITED_MUTATORS=Object.freeze([
  'sr5CastSpell','sr5TacticalAction','sr7CastSpell','sr7UsePower','sr4RunAsPlayer',
  'sr12HostApply','shortRest','sr12MoveHero','sr12DamageHero','sr4DamageHero',
  'sr12ApplyDamage','sr18MonsterApplyDamage','heal','castSpell','sr3DealToEnemy',
- 'sr14Spend','sr20ConsumeSupply','sr12SpellAction','sr4HostCombatAction'
+ 'sr14Spend','sr20ConsumeSupply','sr29SoloDeathSave','sr12DeathSave','sr10CompanionTurn','sr12SpellAction','sr4HostCombatAction'
 ]);
 const SR35_NON_GAMEPLAY_MUTATORS=Object.freeze([
  'srEnsureState','sr4NormalizeJoinedHero','sr5Ensure','sr5MapMax','sr5MaxSpellLevel',
@@ -160,12 +160,13 @@ function sr35WorldDiff(before,after){
 function sr35EnsureLedger(campaign=state?.campaign){
  if(!campaign||typeof campaign!=='object')return null;
  if(campaign.sr35===undefined||campaign.sr35===null){
-  campaign.sr35={schema:SR35_LEDGER_SCHEMA,revision:0,nextSequence:1,events:[],archive:[],contentPacks:[]};
+  campaign.sr35={schema:SR35_LEDGER_SCHEMA,revision:0,nextSequence:1,events:[],archive:[],contentPacks:[],transactionArchive:[]};
  }
  const ledger=campaign.sr35;
  if(!ledger||typeof ledger!=='object'||ledger.schema!==SR35_LEDGER_SCHEMA||
    !Array.isArray(ledger.events)||!Array.isArray(ledger.archive)||!Array.isArray(ledger.contentPacks)||
-   ledger.events.length>SR35_MAX_EVENTS||ledger.archive.length>SR35_MAX_ARCHIVE)return null;
+   !Array.isArray(ledger.transactionArchive)||
+   ledger.events.length>SR35_MAX_EVENTS||ledger.archive.length>SR35_MAX_ARCHIVE||ledger.transactionArchive.length>SR35_MAX_ARCHIVE)return null;
  const revision=Number(ledger.revision),next=Number(ledger.nextSequence);
  if(!Number.isSafeInteger(revision)||revision<0||!Number.isSafeInteger(next)||next<1)return null;
  ledger.revision=revision;ledger.nextSequence=Math.max(next,revision+1);
@@ -248,7 +249,7 @@ function sr35PlanInventoryConsume(input={}){
  const item=Number.isInteger(index)&&index>=0?inventory[index]:null;
  if(!item)return {ok:false,reason:'item-not-owned'};
  if(Number(item.count??item.quantity??1)<1)return {ok:false,reason:'item-stack-empty'};
- if(!['potion','supply','consumable','tool'].includes(String(item.type||'')))return {ok:false,reason:'item-not-consumable'};
+ if(String(item.type||'')!=='potion')return {ok:false,reason:'item-not-consumable'};
  return {ok:true,index,itemId:String(item.id??item.name??''),quantity:1};
 }
 function sr35PlanMaterialSpend(input={}){
@@ -351,10 +352,9 @@ function sr35AuthorizationDecision(player,message,campaign=state?.campaign){
  const owner=mp.players.find(candidate=>candidate?.id===player.id&&candidate.connected===true);
  if(!owner||owner!==player)return {ok:false,reason:'connection-does-not-own-actor'};
  if(!message||typeof message!=='object'||Array.isArray(message))return {ok:false,reason:'invalid-command-envelope'};
- if(SR12?.sessions instanceof Map&&SR12.sessions.size){
-  const expected=SR12.sessions.get(player.id);
-  if(!expected||message.session!==expected)return {ok:false,reason:'session-capability-mismatch'};
- }
+ if(!(SR12?.sessions instanceof Map))return {ok:false,reason:'session-authority-unavailable'};
+ const expected=SR12.sessions.get(player.id);
+ if(!expected||message.session!==expected)return {ok:false,reason:'session-capability-mismatch'};
  const host=String(mp.hostPeerId||'')===player.id||String(player.role||'')==='Host';
  const hostOnly=new Set(['AI_ACTION','AI_SETTINGS','AI_SETTING','AI_CHAT_CLEAR','AI_PRESET']);
  if(hostOnly.has(String(message.type||''))&&!host)return {ok:false,reason:'host-permission-required'};
@@ -696,7 +696,7 @@ function sr35InstallMultiplayerAuthorization(){
        conn.send({type:'REJECT',reason:'This party is full (maximum four player heroes).'});conn.close();return;
       }
       const character=sr4NormalizeJoinedHero(message.character);
-      player={id:conn.peer,playerKey:'v35-capability',resumeToken:sr12Token(),name:character.name,
+      player={id:conn.peer,resumeToken:sr12Token(),name:character.name,
        role:'Adventurer',character,connected:true,joinedAt:Date.now()};
       mp.players.push(player);
       log(player.name+' joins the adventuring party.','goodlog');
