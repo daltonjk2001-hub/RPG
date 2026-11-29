@@ -454,11 +454,15 @@ function sr33BuildCommand(actionType,details){
  else if(actionType==='time_advance'||actionType==='short_rest'||actionType==='long_rest')type='time.advance';
  else if(actionType==='monster_turn'||actionType==='monster_action'||actionType==='death_save')type='turn.advance';
  return {type,actorId:details.actorId||undefined,targetIds:(details.targetIds||[]).slice(0,20),
-  strictActor:false,strictTargets:false,payload,ruleRef:details.ruleRef||undefined};
+  strictActor:!!details.actorId,strictTargets:details.strictTargets===true,payload,ruleRef:details.ruleRef||undefined};
 }
 function sr33RunLegacy(actionType,details,execute){
  if(SR33_ACTIVE_TX){
-  const command=sr33BuildCommand(actionType,details||{});
+  const detail=details||{};
+  const actor=sr33IsRecord(detail.actor)?detail.actor:state?.character;
+  const actorId=sr33EntityKey(actor);
+  const targetIds=(Array.isArray(detail.targets)?detail.targets:[]).map(sr33EntityKey).filter(Boolean);
+  const command=sr33BuildCommand(actionType,{...detail,actorId,targetIds});
   const errors=sr33ValidateCommand(command);
   if(errors.length)throw new Error('Nested command rejected: '+errors.join(', '));
   if(SR33_ACTIVE_TX.commands.length>=SR33_MAX_COMMANDS)throw new Error('Nested action exceeds transaction command limit.');
@@ -469,7 +473,8 @@ function sr33RunLegacy(actionType,details,execute){
  const ledger=sr33CurrentLedger();
  if(!ledger)return {status:'rejected',reason:'transaction-ledger-invalid'};
  const detail=details||{};
- const actorId=sr33EntityKey(detail.actor||state?.character);
+ const actor=sr33IsRecord(detail.actor)?detail.actor:state?.character;
+ const actorId=sr33EntityKey(actor);
  const targetIds=(Array.isArray(detail.targets)?detail.targets:[]).map(sr33EntityKey).filter(Boolean);
  const payload=sr33Plain(detail.payload||{});
  const request={
@@ -509,7 +514,7 @@ function sr33Descriptor(entryPoint,args,kind){
   detail.actor=state?.character;detail.summary=String(args[1]||'Reward').slice(0,180);
   detail.payload={amount:Number(args[0])||0,reason:String(args[1]||'').slice(0,160),rewardId:String(args[2]||'').slice(0,180)};
  }else if(kind==='damage'){
-  detail.actor=first?.character||first||state?.character;
+  detail.actor=entryPoint==='damagePlayer'?state?.character:(first?.character||first||state?.character);
   const amount=entryPoint==='damagePlayer'?args[0]:args[1]??args[0];
   const damageType=entryPoint==='damagePlayer'?args[1]:args[2]||args[1]||'physical';
   detail.summary=entryPoint+' '+String(amount??'').slice(0,50);
@@ -527,7 +532,10 @@ function sr33Descriptor(entryPoint,args,kind){
   detail.summary=entryPoint;
   detail.payload={minutes:Math.max(0,Number(args.find(x=>typeof x==='number'))||0),entryPoint};
  }else if(kind==='monster_turn'||kind==='monster_action'){
-  detail.actor=first||state?.character;detail.summary=String(first?.name||entryPoint).slice(0,180);
+  detail.actor=(entryPoint==='sr10EnemyTurn'||entryPoint==='sr18MonsterTurnSolo')&&Number.isInteger(Number(first?.index))
+   ?state?.combat?.enemies?.[Number(first.index)]||state?.character
+   :first||state?.character;
+  detail.summary=String(detail.actor?.name||entryPoint).slice(0,180);
   detail.targets=target&&typeof target==='object'?[target]:[];
   detail.payload={entryPoint,turnId:String(state?.combat?.round||0)+':'+String(first?.id||first?.name||'actor')};
  }else if(kind==='player_attack'||kind==='hero_action'){
