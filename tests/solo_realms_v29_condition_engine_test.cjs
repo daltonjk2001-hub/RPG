@@ -1601,6 +1601,22 @@ try{
   const priorSoloRogueRandom=math.random;math.random=()=>0.5;
   try{D.soloHeroAttack();}finally{math.random=priorSoloRogueRandom;}
   assert('Solo Rogue criticals double weapon and Sneak Attack dice against a Paralyzed target',soloRogueTarget.hp===74&&soloRogue.sneakAttackUsed===true&&T18.state.log.some(x=>/Critical hit/.test(x.msg))&&T18.state.log.some(x=>/Sneak Attack adds critical extra damage/.test(x.msg)),JSON.stringify({hp:soloRogueTarget.hp,log:T18.state.log.slice(0,5)}));
+  const soloTypedDamageTerrain=[];for(let x=0;x<8;x++)for(let y=0;y<6;y++)soloTypedDamageTerrain.push({x,y,kind:'floor'});
+  const soloTypedDamageHeroA=actor({id:'solo-typed-damage-a',name:'Solo Typed Damage Hero A',classId:'Fighter',level:5,classLevels:{Fighter:5},weapon:'Longsword',stats:{STR:18,DEX:10,CON:10,INT:10,WIS:10,CHA:10}});
+  const soloTypedDamageHeroB=actor({id:'solo-typed-damage-b',name:'Solo Typed Damage Hero B',classId:'Fighter',level:5,classLevels:{Fighter:5},weapon:'Longsword',stats:{STR:18,DEX:10,CON:10,INT:10,WIS:10,CHA:10}});
+  const soloPlainDamageTarget=actor({id:'solo-plain-damage-target',name:'Unresistant Damage Target',hp:100,maxHp:100,ac:1,pos:{x:2,y:1}});
+  const soloResistantDamageTarget=actor({id:'solo-resistant-damage-target',name:'Resistant Damage Target',hp:100,maxHp:100,ac:1,resistances:['all'],pos:{x:2,y:1}});
+  const soloTypedBefore=T18.state;
+  const priorTypedDamageRandom=math.random;math.random=()=>0.5;
+  let soloPlainDamage=0,soloResistantDamage=0;
+  try{
+    T18.state={character:soloTypedDamageHeroA,campaign:{companions:[]},combat:{mp:null,heroPos:{x:1,y:1},target:0,enemies:[soloPlainDamageTarget],map:{width:8,height:6,terrain:soloTypedDamageTerrain},round:1},log:[]};
+    D.soloHeroAttack();soloPlainDamage=100-soloPlainDamageTarget.hp;
+    T18.state={character:soloTypedDamageHeroB,campaign:{companions:[]},combat:{mp:null,heroPos:{x:1,y:1},target:0,enemies:[soloResistantDamageTarget],map:{width:8,height:6,terrain:soloTypedDamageTerrain},round:1},log:[]};
+    D.soloHeroAttack();soloResistantDamage=100-soloResistantDamageTarget.hp;
+  }finally{math.random=priorTypedDamageRandom;T18.state=soloTypedBefore;}
+  assert('Active solo V11 grid weapon damage uses typed mitigation and halves damage against Resistance to all',soloPlainDamage>0&&soloResistantDamage===Math.floor(soloPlainDamage/2)&&soloResistantDamageTarget.hp===100-soloResistantDamage,JSON.stringify({soloPlainDamage,soloResistantDamage,plainHp:soloPlainDamageTarget.hp,resistantHp:soloResistantDamageTarget.hp}));
+
   const mpWeaponHero=actor({id:'mp-weapon-hero',name:'MP Weapon Hero',classId:'Fighter',level:5,weapon:'Longsword',actionSpent:false,stats:{STR:18,DEX:10,CON:10,INT:10,WIS:10,CHA:10}});
   const mpWeaponPlayer={id:'mp-weapon-hero',name:'MP Weapon Hero',connected:true,character:mpWeaponHero};
   const mpWeaponTarget=actor({id:'mp-weapon-target',name:'Paralyzed Multiplayer Target',hp:100,maxHp:100,ac:1,pos:{x:2,y:1}});
