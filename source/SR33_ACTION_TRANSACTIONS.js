@@ -471,7 +471,7 @@ function sr33BuildCommand(actionType,details){
  else if(actionType==='time_advance'||actionType==='short_rest'||actionType==='long_rest')type='time.advance';
  else if(actionType==='monster_turn'||actionType==='monster_action'||actionType==='death_save')type='turn.advance';
  return {type,actorId:details.actorId||undefined,targetIds:(details.targetIds||[]).slice(0,20),
-  strictActor:!!details.actorId,strictTargets:details.strictTargets===true,payload,ruleRef:details.ruleRef||undefined};
+  strictActor:!!details.actorId&&!!sr33FindActor(details.actorId),strictTargets:details.strictTargets===true,payload,ruleRef:details.ruleRef||undefined};
 }
 function sr33RunLegacy(actionType,details,execute){
  if(SR33_ACTIVE_TX){
