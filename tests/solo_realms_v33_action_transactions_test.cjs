@@ -201,6 +201,20 @@ try{
  assert('Repeating the same Director action ID returns the prior outcome without advancing campaign state twice',
   actionReplay?.id===action.id&&T33.revision()===afterActionRevision&&T33.transactions.length===actionTransactionCount);
 
+ // A connected Director proposal is bound to the revision observed before its asynchronous request.
+ const proposalRevision=T33.revision();
+ const competing=T33.run(request('v33:competing-action',proposalRevision),plan(command()),()=>{
+  T33.state.character.gold-=1;
+  return true;
+ });
+ const clockActionsBeforeStale=Number(T33.state.campaign.sr20?.clock?.actions)||0;
+ const staleProposal=T23.resolve('I inspect the old watchtower for tracks.',{
+  mode:'exploration',roll:15,actionId:'v33:stale-director-proposal',expectedRevision:proposalRevision
+ });
+ assert('A delayed Director proposal is rejected when the campaign revision changed while it was being prepared',
+  competing.status==='committed'&&staleProposal===false&&T33.revision()===proposalRevision+1&&
+  (Number(T33.state.campaign.sr20?.clock?.actions)||0)===clockActionsBeforeStale);
+
  for(const item of checks)console.log((item.pass?'PASS ':'FAIL ')+item.name+(item.detail?' — '+item.detail:''));
  console.log('\nRESULT '+checks.filter(item=>item.pass).length+'/'+checks.length+' V33 action-transaction assertions passed');
  if(checks.some(item=>!item.pass))process.exitCode=1;
