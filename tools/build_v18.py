@@ -755,6 +755,11 @@ function sr31WeaponProfile(actor,distance=0){
     if network_start < 0 or network_end < 0:
         raise SystemExit("Expected the V12 simulated network test boundary.")
     network_test = base[network_start:network_end]
+    network_test = network_test.replace(
+        "const out=[],ok=(name,pass)=>out.push({name,pass:!!pass});",
+        "const out=[],ok=(name,pass,detail='')=>out.push({name,pass:!!pass,detail});",
+        1,
+    )
     network_replacements = [
         ("c1.fire('data',{type:'JOIN',protocol:20,version:'18.0.0',playerKey:'guest-key-012345678901234567890',character:guestHero});",
          "c1.fire('data',{type:'JOIN',protocol:20,version:'18.0.0',character:guestHero});"),
@@ -783,13 +788,13 @@ function sr31WeaponProfile(actor,distance=0){
     # changes a result; these additions affect test output only.
     diagnostic_replacements = [
         ("ok('V13.7 Dodge grants Advantage on Dexterity saves and class save proficiency',sv.advantage&&sv.bonus===profBonus()+2&&sv.success);",
-         "ok('V13.7 Dodge grants Advantage on Dexterity saves and class save proficiency',sv.advantage&&sv.bonus===profBonus()+2&&sv.success,JSON.stringify(sv));"),
+         "ok('V13.7 Dodge grants Advantage on Dexterity saves and class save proficiency',sv.advantage&&sv.bonus===profBonus()+2&&sv.success,JSON.stringify({sv,last:globalThis.__SR35_LAST_REJECTION||null}));"),
         ("ok('V13.7 cover adds its bonus to Dexterity saves',sv.cover===5&&sv.total===20+profBonus()+2+5);",
-         "ok('V13.7 cover adds its bonus to Dexterity saves',sv.cover===5&&sv.total===20+profBonus()+2+5,JSON.stringify(sv));"),
+         "ok('V13.7 cover adds its bonus to Dexterity saves',sv.cover===5&&sv.total===20+profBonus()+2+5,JSON.stringify({sv,last:globalThis.__SR35_LAST_REJECTION||null}));"),
         ("ok('Short Rest restores one Rage, Action Surge, Channel Divinity and Wild Shape use',samples.Barbarian.rageUses===1&&samples.Fighter.actionSurgeUses===1&&samples.Cleric.channelDivinityUses===1&&samples.Druid.wildShapeUses===1);",
          "ok('Short Rest restores one Rage, Action Surge, Channel Divinity and Wild Shape use',samples.Barbarian.rageUses===1&&samples.Fighter.actionSurgeUses===1&&samples.Cleric.channelDivinityUses===1&&samples.Druid.wildShapeUses===1,JSON.stringify(Object.fromEntries(['Barbarian','Fighter','Cleric','Druid'].map(k=>[k,{uses:samples[k].rageUses??samples[k].actionSurgeUses??samples[k].channelDivinityUses??samples[k].wildShapeUses}]))));"),
         ("ok('Host combat packet handler routes authenticated Rogue Cunning Action choices',msgResult!==false&&rogue.character.movement===60);",
-         "ok('Host combat packet handler routes authenticated Rogue Cunning Action choices',msgResult!==false&&rogue.character.movement===60,JSON.stringify({msgResult,movement:rogue.character.movement,bonus:rogue.character.bonusActionSpent,action:rogue.character.actionSpent,turn:state.combat?.mp?.turnOrder?.[state.combat?.mp?.index],role:SR4.role,connection:SR4.conns.has(rogue.id)}));"),
+         "ok('Host combat packet handler routes authenticated Rogue Cunning Action choices',msgResult!==false&&rogue.character.movement===60,JSON.stringify({msgResult,movement:rogue.character.movement,bonus:rogue.character.bonusActionSpent,action:rogue.character.actionSpent,turn:state.combat?.mp?.turnOrder?.[state.combat?.mp?.index],role:SR4.role,connection:SR4.conns.has(rogue.id),cunningLogs:state.log?.filter(x=>/Cunning Action/.test(x.msg||x.message||''))}));"),
     ]
     for old_value, new_value in diagnostic_replacements:
         if base.count(old_value) != 1:
