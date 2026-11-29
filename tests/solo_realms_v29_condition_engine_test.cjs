@@ -468,6 +468,13 @@ try{
  assert('Frightened visibility is derived from the live map: an opaque wall blocks source sight and approach restriction',clearFearSight&&wallBlocksFearSight&&wallAllowsApproach,JSON.stringify({clearFearSight,wallBlocksFearSight,wallAllowsApproach}));
  assert('An invisible Frightened source is unseen unless the affected creature can see invisibility',unseenFearSource&&unseenSourceAllowsApproach&&trueSightSeesFearSource,JSON.stringify({unseenFearSource,unseenSourceAllowsApproach,trueSightSeesFearSource}));
  fearGridSource.invisible=false;fearGridHero.canSeeInvisible=false;
+ const fearCampaignHero=actor({id:'fear-campaign-hero',name:'Fear Campaign Hero',pos:{x:1,y:3}});
+ const fearCampaignNpc=actor({id:'fear-campaign-npc',name:'Campaign Fear Source',pos:{x:4,y:3}});
+ T18.state={character:fearCampaignHero,campaign:{npcs:[fearCampaignNpc]},combat:{mp:null,heroPos:{x:1,y:3},enemies:[],map:{width:8,height:6,terrain:fearTerrain}},log:[]};
+ T.apply(fearCampaignHero,'frightened','permanent','Campaign fear',{sourceId:'fear-campaign-npc',sourceVisible:false});
+ assert('Frightened sight resolves a named campaign NPC by live position even when no stale visible flag was set',T.frightenedSourceVisible(fearCampaignHero)===true,JSON.stringify({conditions:fearCampaignHero.conditions,sourcePos:fearCampaignNpc.pos}));
+ const campaignFearWall={x:2,y:3,kind:'wall'};T18.state.combat.map.terrain.push(campaignFearWall);
+ assert('Frightened sight recomputes when a wall blocks a campaign NPC source',T.frightenedSourceVisible(fearCampaignHero)===false);
  const fearMpHero=actor({id:'fear-mp-hero',name:'Fear Multiplayer Hero',movement:30});
  const fearMpPlayer={id:'fear-mp-hero',name:'Fear Multiplayer Hero',connected:true,character:fearMpHero};
  const fearMpSource=actor({id:'fear-mp-source',name:'Fear MP Source',hp:20,pos:{x:4,y:1}});
