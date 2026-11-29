@@ -35,7 +35,7 @@ function hero(extra={}){
    {id:'potion-34',name:'Healing Potion',type:'potion',count:2,healing:'1d4+1'},
    {id:'rations-34',name:'Rations',type:'supply',count:2}
   ],spells:[],preparedSpells:[],conditions:[],activeEffects:[],
-  resourcesByClass:{Paladin:{channel:1,layOnHands:5}},actionSpent:false,bonusActionSpent:false,reactionAvailable:true,
+  resourcesByClass:{Paladin:{channel:1,channelMax:2,layOnHands:5,layOnHandsMax:45}},actionSpent:false,bonusActionSpent:false,reactionAvailable:true,
   ...extra};
 }
 function fresh(){
@@ -142,13 +142,13 @@ try{
   itemErrors.some(x=>x.includes('item-not-owned')||x.includes('item-id-required')));
 
  const restCommand=T34.buildCommand('long_rest',{entryPoint:'longRest',actorId:'hero-34',
-  payload:{entryPoint:'longRest',restType:'long',goldCost:5}});
+  payload:{entryPoint:'longRest',restType:'long'}});
  T34.state.combat={round:1,enemies:[]};
  const combatRestErrors=T34.validateCommand(restCommand);
  assert('Rest commands are rejected during active combat',combatRestErrors.some(x=>x.includes('cannot-rest-during-combat')));
- T34.state.combat=null;T34.state.character.gold=1;
- const goldRestErrors=T34.validateCommand(restCommand);
- assert('Long Rest preconditions validate the required gold cost',goldRestErrors.some(x=>x.includes('insufficient-gold-for-long-rest')));
+ T34.state.combat=null;T34.state.character.gold=0;
+ const validLongRestPreconditions=T34.validateCommand(restCommand);
+ assert('The active resource-aware Long Rest does not require legacy inn gold',!validLongRestPreconditions.some(x=>x.includes('insufficient-gold-for-long-rest')));
 
  install();
  T34.state.character.weapon='Dagger';
@@ -174,8 +174,8 @@ try{
  const goldBefore=T34.state.character.gold,dayBefore=T34.state.campaign.day,restStart=T33.revision();
  const restResult=T34.longRest();
  const restTx=lastTransaction();
- assert('A valid Long Rest commits as rest.complete with its nested world-time changes',
-  restResult!==false&&T34.state.character.gold===goldBefore-5&&T34.state.campaign.day===dayBefore+1&&
+ assert('A valid Long Rest commits as rest.complete, advances exactly one day, and preserves the no-cost rest rule',
+  restResult!==false&&T34.state.character.gold===goldBefore&&T34.state.campaign.day===dayBefore+1&&
   T33.revision()===restStart+1&&restTx?.commandTypes.includes('rest.complete'),
   JSON.stringify({restResult,gold:T34.state.character.gold,goldBefore,day:T34.state.campaign.day,dayBefore,
    revision:T33.revision(),restStart,restTx,toast:toast.textContent||toast.innerHTML}));
