@@ -93,8 +93,12 @@ function sr35Copy(value){
  try{return JSON.parse(JSON.stringify(value));}catch(error){return null;}
 }
 function sr35Stable(value){
- try{return JSON.stringify(value,Object.keys(value&&typeof value==='object'?value:{}).sort());}
- catch(error){try{return JSON.stringify(value);}catch(ignore){return String(value);}}
+ const normalize=input=>{
+  if(Array.isArray(input))return input.map(normalize);
+  if(input&&typeof input==='object'){const out={};for(const key of Object.keys(input).sort())out[key]=normalize(input[key]);return out;}
+  return input;
+ };
+ try{return JSON.stringify(normalize(value));}catch(error){return String(value);}
 }
 function sr35EntityId(actor,index=0,kind='actor'){
  const raw=String(actor?.id??actor?.characterId??actor?.name??(kind+'-'+index)).slice(0,160);
@@ -153,6 +157,8 @@ function sr35WorldSnapshot(){
   day:campaign.day??null,clock:campaign.clock??null,
   craftingMaterials:sr35Copy(campaign.crafting?.materials),
   travelFatigue:campaign.travel?.fatigue??null,
+  crafting:sr35Copy(campaign.crafting),bastion:sr35Copy(campaign.bastion),
+  contentPacks:(campaign.sr35?.contentPacks||[]).map(pack=>({packId:pack.packId,checksum:pack.checksum,recordCount:pack.records?.length||0})),
   clockDay:campaign.sr18?.clock?.day??null,
   clockWatch:campaign.sr18?.clock?.watch??null
  };
@@ -289,14 +295,17 @@ function sr35PlanMaterialSpend(input={}){
 }
 function sr35SafeContentValue(value,depth=0){
  if(depth>8)return {ok:false,reason:'record-depth-limit'};
- if(value===null||typeof value==='boolean'||typeof value==='number')return {ok:Number.isFinite(value),reason:'non-finite-number'};
+ if(value===null||typeof value==='boolean')return {ok:true};
+ if(typeof value==='number')return {ok:Number.isFinite(value),reason:'non-finite-number'};
  if(typeof value==='string')return {ok:value.length<=20000,reason:'string-too-long'};
  if(Array.isArray(value)){
   if(value.length>5000)return {ok:false,reason:'array-too-large'};
   for(const item of value){const r=sr35SafeContentValue(item,depth+1);if(!r.ok)return r;}
   return {ok:true};
  }
- if(!value||typeof value!=='object'||Object.getPrototypeOf(value)!==Object.prototype)return {ok:false,reason:'record-must-be-plain-data'};
+ if(!value||typeof value!=='object'||Object.prototype.toString.call(value)!=='[object Object]')return {ok:false,reason:'record-must-be-plain-data'};
+ const prototype=Object.getPrototypeOf(value);
+ if(prototype!==null&&Object.prototype.toString.call(prototype)!=='[object Object]')return {ok:false,reason:'record-must-be-plain-data'};
  const keys=Object.keys(value);
  if(keys.length>200)return {ok:false,reason:'record-too-many-fields'};
  for(const key of keys){
@@ -315,6 +324,7 @@ function sr35ValidateContentPack(input={}){
  if(!['monster','spell','item','feat','class','subclass','condition','encounter','reference'].includes(String(input.contentType)))return {ok:false,reason:'unsupported-content-type'};
  if(!Array.isArray(input.records)||input.records.length<1||input.records.length>1000)return {ok:false,reason:'record-count-out-of-range'};
  if(distributionClass==='srd-derived'&&String(input.license)!=='CC-BY-4.0')return {ok:false,reason:'srd-content-must-retain-cc-by-4.0'};
+ if(distributionClass==='third-party-open'&&!['CC-BY-4.0','CC0-1.0','MIT','Apache-2.0','BSD-3-Clause','GPL-3.0-only','OFL-1.1'].includes(String(input.license)))return {ok:false,reason:'third-party-open-license-must-be-recognized'};
  if(distributionClass==='user-imported'&&input.permissionAttested!==true)return {ok:false,reason:'user-import-requires-rights-attestation'};
  if(distributionClass==='reference-only'&&input.executable===true)return {ok:false,reason:'reference-only-content-cannot-be-executable'};
  if(input.executable===true||input.code!==undefined||input.script!==undefined)return {ok:false,reason:'executable-content-is-not-supported'};
