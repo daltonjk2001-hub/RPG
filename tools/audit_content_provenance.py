@@ -56,8 +56,8 @@ EXPECTED_BUNDLES = {
 
 REGISTRY_ENTRY = re.compile(
     r"\{id:'(?P<pack_id>[^']+)',distributionClass:'(?P<distribution_class>[^']+)',"
-    r"sourceName:'(?P<source_name>[^']+)',\s*sourceVersion:'(?P<source_version>[^']+)',"
-    r"license:'(?P<license>[^']+)',sourceUrl:'(?P<source_url>[^']*)',"
+    r"sourceName:'(?P<source_name>[^']+)',\s*sourceVersion:'(?P<source_version>[^']+)',\s*"
+    r"license:'(?P<license>[^']+)',\s*sourceUrl:'(?P<source_url>[^']*)',"
     r"\s*attribution:'(?P<attribution>[^']+)',\s*scope:'(?P<scope>[^']+)'\s*\}",
     re.DOTALL,
 )
