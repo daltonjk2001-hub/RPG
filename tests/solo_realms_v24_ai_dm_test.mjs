@@ -48,7 +48,8 @@ context.globalThis = context;
 vm.runInNewContext(scripts[0], context, { timeout: 60000, filename: 'Solo_Realms_V24_Custom_AI_DM' });
 const T = context.__SR24_TEST;
 const T23 = context.__SR23_TEST;
-if (!T || !T23) throw new Error('V23/V24 test interfaces are missing.');
+const T21 = context.__SR21_TEST;
+if (!T || !T23 || !T21) throw new Error('V21/V23/V24 test interfaces are missing.');
 let passed = 0;
 function assert(name, value) {
   if (!value) throw new Error('FAIL ' + name);
@@ -89,6 +90,15 @@ const sampleState = {
 };
 T23.state = sampleState;
 T23.ensure();
+T21.ensure();
+T21.setPlayerExperience('new');
+const promptFallback = T23.plan('I inspect the old watchtower for a concealed route.');
+const newPlayerPrompt = T.buildPlanPrompt('I inspect the old watchtower for a concealed route.', promptFallback, T21.directorContext(), []);
+assert('Connected Director receives the new-player profile and gives plain-language explanation guidance', newPlayerPrompt.includes('PLAYER EXPERIENCE GUIDANCE') && newPlayerPrompt.includes('"playerExperience":"new"') && newPlayerPrompt.includes('plain language'));
+assert('Player-experience instructions explicitly forbid changing mechanics or probabilities', newPlayerPrompt.includes('Never change a skill, DC, check requirement, consequence, probability, or character capability'));
+T21.setPlayerExperience('veteran');
+const veteranPlayerPrompt = T.buildPlanPrompt('I inspect the old watchtower for a concealed route.', promptFallback, T21.directorContext(), []);
+assert('Connected Director receives veteran guidance separately from the character sheet', veteranPlayerPrompt.includes('"playerExperience":"veteran"') && veteranPlayerPrompt.includes('without teaching basic concepts'));
 context.localStorage.setItem(storageKey, JSON.stringify({ version: '24.0.0', gatewayEndpoint: 'https://chronicler.example/api/director' }));
 assert('Stored gateway endpoint enables connected mode', T.connectionAvailable() === true);
 let captured = null;
