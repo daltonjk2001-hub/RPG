@@ -1045,6 +1045,12 @@ try{
  assert('Condition dashboard applies a condition to a remote multiplayer participant',remoteCondition.applied&&T.has(uiAlly,'poisoned'));
  const remoteRemoved=T.removeUiCondition(uiWorld,'player:remote-player','poisoned',T.entries(uiAlly)[0]?.id);
  assert('Condition dashboard removes only the selected remote participant condition',remoteRemoved.removed===1&&!T.has(uiAlly,'poisoned'));
+ const companionCondition=T.applyUiCondition(uiWorld,'companion:companion-ui','restrained',2,false,'Web');
+ assert('Condition dashboard applies conditions to campaign companions',companionCondition.applied&&T.has(uiCompanion,'restrained'));
+ const companionRemoved=T.removeUiCondition(uiWorld,'companion:companion-ui','restrained',T.entries(uiCompanion)[0]?.id);
+ assert('Condition dashboard removes the selected companion condition instance',companionRemoved.removed===1&&!T.has(uiCompanion,'restrained'));
+ const npcCondition=T.applyUiCondition(uiWorld,'npc:npc-ui','charmed',2,false,'Charm Person','charm-caster');
+ assert('Condition dashboard applies source-linked conditions to campaign NPCs',npcCondition.applied&&T.has(uiNpc,'charmed')&&T.entries(uiNpc).some(item=>item.sourceId==='charm-caster'));
  assert('Condition dashboard renders for the player and solo combat enemies',conditionPanel.includes('sr29-condition-panel')&&conditionPanel.includes('You · Hero')&&conditionPanel.includes('Enemy · Goblin'));
  assert('Condition dashboard displays existing source and duration instances',conditionPanel.includes('Spider venom')&&conditionPanel.includes('2 rounds')&&conditionPanel.includes('Ghoul'));
  const uiApplied=T.applyUiCondition(uiWorld,'enemy:0','frightened',3,false,'Dragon fear','dragon-ui',true);
