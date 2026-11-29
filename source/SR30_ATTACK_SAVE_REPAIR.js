@@ -85,7 +85,7 @@ function sr30ApplyIndomitable(result,character,ability,rerollFactory,options={})
  const dc=Number(reroll.dc??result.dc??result.targetNumber??0);
  const baseTotal=Number(reroll.total);
  const total=Number.isFinite(baseTotal)?baseTotal+level:-Infinity;
- const success=reroll.autoFail!==true&&Number.isFinite(dc)&&total>=dc;
+ const success=reroll.legendaryResistanceUsed===true||(reroll.autoFail!==true&&Number.isFinite(dc)&&total>=dc);
  character.indomitableUses=Math.max(0,uses-1);
  character.indomitableReady=false;
  const baseBonus=Number(reroll.bonus)||0;
@@ -488,6 +488,7 @@ globalThis.__SR30_TEST={
  abjureClaimChoice:sr30AbjureClaimChoice,abjureBeginEnemyTurn:sr30AbjureBeginEnemyTurn,
  endAbjureFearOnDamage:sr30EndAbjureFrightenedOnDamage,hasAbjureFear:sr30HasAbjureFear,
  initIndomitable:sr30InitIndomitable,enhanceSave:sr30EnhanceSaveResult,
+ heroSave:typeof sr133HeroSave==='function'?sr133HeroSave:null,
  companionTurn:typeof sr10CompanionTurn==='function'?sr10CompanionTurn:null,
  legacyDeathSave:typeof sr3DeathSave==='function'?sr3DeathSave:null,
  usePower:typeof usePower==='function'?usePower:null,
