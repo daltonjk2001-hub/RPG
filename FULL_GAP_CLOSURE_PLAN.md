@@ -258,3 +258,12 @@ The following targeted changes have been made on `feature/full-system-gap-closur
 - Added a bounded `sr24DirectorCapabilitySnapshot` built from the active character record. It exposes recorded character identity/class/ancestry/background, total/class levels, six abilities, training and Expertise, known feats, recorded spell-access lists, inventory/equipment, tracked resource pools, HP, and active conditions. It reports field availability rather than filling absent fields with guessed values.
 - Connected adjudication and resolved-outcome narration prompts now include this snapshot. The prompt explicitly forbids inferring item possession, spell access, proficiency, resources, or feature eligibility from player narration; unknown fields remain unknown. The deterministic game engine still owns the actual eligibility and resource transaction.
 - Added unexecuted V24 cases for complete and sparse character records and for the prompt's no-inference policy. Final test and real campaign acceptance remain deferred.
+
+
+### Hit Dice and rest eligibility implementation increment
+
+- Added a versioned per-character `_sr29HitDice` ledger derived from recognized class names and recorded class levels, including separate die pools for multiclass characters. Unknown class/level records are not guessed.
+- Completed Short Rest now exposes one-die-at-a-time controls, rolls the corresponding class Hit Die, adds Constitution modifier (minimum 1), prevents HP overflow, and records pool expenditure. The player chooses when to finish the Short Rest. Ledger and pending state use ordinary character serialization.
+- Long Rest recovery now restores HP to maximum, restores all spent Hit Dice, reduces Exhaustion by one, and keeps existing resurrection penalty/caster tax/Dragonborn recovery logic. The last-completed-rest world minute persists per character and enforces the 16-hour cooldown.
+- Both rests require at least 1 HP and are blocked during active combat. The V21 action resolver advances only campaign time (1 hour / 8 hours); it does not start real-world timers. Added unexecuted V29/V21 acceptance cases for multiclass pool sizing, die roll + Constitution, HP cap, JSON round trip, exhaustion, cooldown, HP threshold, and active-combat rejection.
+- Still open: map every class/subclass/item resource to exact short/long-rest recharge metadata, interrupted-rest/world-event handling, all actor roster edge cases, and final regression/device acceptance.
