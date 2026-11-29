@@ -61,7 +61,7 @@ function sr34ActorPosition(actor,player){
 }
 function sr34Distance(actor,target,player){
  const from=sr34ActorPosition(actor,player);
- const to=target?.pos||target?.position||null;
+ const to=sr34ActorPosition(target)||target?.pos||target?.position||null;
  if(!from||!to)return null;
  const distance=typeof sr31CombatDistance==='function'?sr31CombatDistance(from,to):
   typeof sr12Distance==='function'?sr12Distance(from,to):
@@ -195,12 +195,14 @@ function sr34ValidateSpecific(command,actor,errors){
    const slot=sr34SpellSlot(actor,spell,payload);
    if(slot.required&&!slot.available)add('spell-slot-unavailable:'+spellId);
    if(payload.slotLevel!==undefined&&slot.available&&Number(payload.slotLevel)>0&&Number(payload.slotLevel)<Number(spell.level))add('spell-slot-too-low:'+spellId);
+   if(payload.rangeCheck===true){
+    const distance=Number(payload.distanceFeet),maximum=Number(payload.maxRangeFeet);
+    if(!Number.isFinite(distance)||distance<0||!Number.isFinite(maximum)||maximum<=0)add('spell-range-data-required:'+spellId);
+    else if(distance>maximum)add('spell-target-out-of-range:'+spellId);
+   }
    const cost=Number(payload.materialCostGP)||0;
    if(cost>0){
     const inventory=Array.isArray(actor.inventory)?actor.inventory:[];
-    const material=inventory.find(item=>
-     ['gem','material'].includes(String(item?.type||'').toLowerCase())||
-     /diamond|ruby|pearl|ivory/i.test(String(item?.name||'')));
     const qualifies=inventory.some(item=>
      (['gem','material'].includes(String(item?.type||'').toLowerCase())||/diamond|ruby|pearl|ivory/i.test(String(item?.name||'')))&&
      Number(item?.value)>=cost&&Number(item?.count??1)>0);
@@ -296,7 +298,7 @@ function sr34BuildCommand(actionType,details={}){
   else if(actionType==='monster_turn')type='turn.advance';
   else if(actionType==='monster_action')type=payload.saveAbility?'saving_throw.resolve':'attack.resolve';
   else if(actionType==='death_save')type='death_save.resolve';
-  else if(actionType==='feature_use')type=details.entryPoint==='sr14Spend'?'resource.spend':'action.resolve';
+  else if(actionType==='feature_use')type=payload.entryPoint==='sr14Spend'?'resource.spend':'action.resolve';
   else if(actionType==='campaign_update')type='campaign.fact.record';
  }
  return {
@@ -323,9 +325,9 @@ function sr34Descriptor(entryPoint,args,kind){
  const attachTarget=target=>{
   const entity=sr34TargetEntity(target);
   if(entity){
-   targets=[entity];detail.targets=targets;detail.strictTargets=true;
+   targets=[entity];detail.targets=targets;detail.strictTargets=false;
    detail.payload.targetRequired=true;
-   detail.payload.targetMustBeAlive=Number(entity?.hp)>0||entity?.character?Number(entity.character.hp)>0:false;
+   detail.payload.targetMustBeAlive=Number(entity?.character?.hp??entity?.hp)>0;
   }
   return entity;
  };
@@ -380,10 +382,11 @@ function sr34Descriptor(entryPoint,args,kind){
   }
   if(action==='end')detail.payload.turnId=String(state?.combat?.round||0)+':'+String(first?.id||'player');
  }else if(kind==='spell_cast'||entryPoint==='castSpell'){
-  const playerRecord=first?.character?first:{id:'solo',name:state?.character?.name,character:state?.character};
-  const caster=playerRecord.character||state?.character,name=String(kind==='spell_cast'?second:first||'');
+  const playerRecord=entryPoint==='castSpell'?{id:'solo',name:state?.character?.name,character:state?.character}:
+   first?.character?first:{id:'solo',name:state?.character?.name,character:state?.character};
+  const caster=playerRecord.character||state?.character,name=String(entryPoint==='castSpell'?first:second||'');
   const spell=sr34SpellFor(name);
-  const allyId=kind==='spell_cast'?third:null;
+  const allyId=entryPoint==='castSpell'?null:third;
   const targetPlayer=allyId&&state?.campaign?.multiplayer?.players?.find(p=>String(p.id)===String(allyId));
   const selectedEnemy=typeof sr4Target==='function'&&state?.combat?.mp?sr4Target():
    typeof targetEnemy==='function'&&state?.combat?targetEnemy():null;
@@ -473,7 +476,7 @@ function sr34Descriptor(entryPoint,args,kind){
   const save=typeof sr14ParseMonsterSave==='function'?sr14ParseMonsterSave(String(action?.description||'')):null;
   detail.actor=enemy;detail.summary='Monster '+String(action?.name||'action');
   detail.payload={entryPoint,actionName:String(action?.name||''),saveAbility:save?.ability||'',
-   dc:Number(save?.dc)||0,damageDice:String(typeof sr14MonsterActionDamage==='function'?sr14MonsterActionDamage(action)||'':''),
+   ability:String(save?.ability||'').toUpperCase(),dc:Number(save?.dc)||0,damageDice:String(typeof sr14MonsterActionDamage==='function'?sr14MonsterActionDamage(action)||'':''),
    damageType:String(action?.damage?.[0]?.type||'physical'),targetRequired:!!victim,
    targetMustBeAlive:!!victim&&Number(victim.hp)>0,
    rangeCheck:!!range&&!!range.ranged&&distance!==null&&Number(range.longRange||range.normalRange)>0,
