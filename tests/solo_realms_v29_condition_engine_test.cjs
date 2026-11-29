@@ -832,6 +832,23 @@ try{
    const petrifiedAttackRoll=T.attackRoll(0,v11PetrifiedAttacker,v11PetrifiedTarget,true);
    assert('Active V11 attack rolls gain Advantage against a Petrified target',petrifiedAttackRoll.adv&&petrifiedAttackRoll.r===19,JSON.stringify(petrifiedAttackRoll));
  }finally{math.random=oldPetrifiedAttackRandom;T18.state={character:actor(),campaign:{},combat:null,log:[]};}
+ // Prone attack Advantage is based on actual distance, not the melee/ranged weapon flag.
+ const v11ProneAttacker=actor({id:'v11-prone-attacker',name:'V11 Prone Attacker',pos:{x:1,y:1}});
+ const v11ProneNear=actor({id:'v11-prone-near',name:'Nearby Prone Target',pos:{x:2,y:1},hp:20});
+ T.apply(v11ProneNear,'prone','permanent','Prone distance test');
+ T18.state={character:v11ProneAttacker,campaign:{},combat:{mp:null,heroPos:{x:1,y:1},enemies:[v11ProneNear],map:{width:8,height:6,terrain:[]}},log:[]};
+ const oldProneNearRandom=math.random;
+ try{
+   let nearRolls=[0.9,0.1],nearIndex=0;math.random=()=>nearRolls[nearIndex++]??0.5;
+   const rangedAtCloseRange=T.attackRoll(0,v11ProneAttacker,v11ProneNear,false);
+   assert('V11 ranged weapon attack against Prone target within 5 feet has Advantage',rangedAtCloseRange.adv&&!rangedAtCloseRange.dis&&rangedAtCloseRange.r===19,JSON.stringify(rangedAtCloseRange));
+   const v11ProneFar=actor({id:'v11-prone-far',name:'Distant Prone Target',pos:{x:4,y:1},hp:20});
+   T.apply(v11ProneFar,'prone','permanent','Prone distance test');
+   T18.state.combat.enemies=[v11ProneFar];
+   let farRolls=[0.9,0.1],farIndex=0;math.random=()=>farRolls[farIndex++]??0.5;
+   const rangedAtLongRange=T.attackRoll(0,v11ProneAttacker,v11ProneFar,false);
+   assert('V11 ranged weapon attack against Prone target beyond 5 feet has Disadvantage',rangedAtLongRange.dis&&!rangedAtLongRange.adv&&rangedAtLongRange.r===3,JSON.stringify(rangedAtLongRange));
+ }finally{math.random=oldProneNearRandom;T18.state={character:actor(),campaign:{},combat:null,log:[]};}
  const fatigueMonster=actor({id:'fatigue-monster',name:'Fatigued Monster',pos:{x:1,y:1},baseSpeed:30,speed:30,exhaustion:2,speedPenalty:5});
  const fatigueMonsterHero=actor({id:'fatigue-monster-target',name:'Fatigue Monster Target'});
  const fatigueTerrain=[];for(let x=0;x<8;x++)for(let y=0;y<6;y++)fatigueTerrain.push({x,y,kind:'floor'});
