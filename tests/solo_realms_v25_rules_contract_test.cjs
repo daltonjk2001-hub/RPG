@@ -222,6 +222,11 @@ try{
    {id:'sentinel',name:'Sentinel',modifier:3,roll:14}
  );
  assert('Opposed ability checks compare final typed totals and identify the higher result',opposed.firstTotal===18&&opposed.secondTotal===17&&opposed.winner==='scout'&&!opposed.tie&&opposed.checks.every(x=>x.success===null&&x.resolution.targetNumber===null),JSON.stringify(opposed));
+ const multiclassHero=hero('Fighter');delete multiclassHero.level;multiclassHero.classLevels={Fighter:2,Rogue:3};
+ const multiclassSkill=T25.skillBonus(multiclassHero,'Stealth');
+ assert('Multiclass proficiency bonus derives from the sum of class levels when the cached total level is absent',T25.characterLevel(multiclassHero)===5&&multiclassSkill.proficiency===3&&multiclassSkill.expertise===3&&multiclassSkill.total===12,JSON.stringify({level:T25.characterLevel(multiclassHero),skill:multiclassSkill}));
+ multiclassHero.level=4;
+ assert('An explicit validated total character level remains authoritative over stale class-level totals',T25.characterLevel(multiclassHero)===4&&T25.skillBonus(multiclassHero,'Stealth').proficiency===2);
  const opposedTie=T25.resolveOpposedAbilityChecks(
    {id:'scout',name:'Scout',modifier:4,roll:14},
    {id:'sentinel',name:'Sentinel',modifier:4,roll:14}
