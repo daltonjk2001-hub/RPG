@@ -90,3 +90,7 @@ The active solo V11 grid weapon-attack path now sends its resolved post-critical
 ## V29 follow-up — V11 attack modes honor source-aware Frightened and Petrified
 
 The active V11/V13.7 `sr11RollAttack` wrapper now adds Disadvantage when a Frightened attacker can currently see its resolved fear source, and does not add it when the source is blocked/out of sight. It also grants Advantage against Petrified targets. Existing Dodge, invisibility, ranged-threat, outline and Bardic Inspiration behavior remains in its existing wrapper. Automated regressions call the active wrapped V11 roll function against mapped line-of-sight fixtures.
+
+## V29 follow-up — Prone attack mode uses actual distance
+
+The active V11/V13.7 attack-mode wrapper now evaluates the attacker-to-target distance for attacks against Prone creatures: Advantage at 5 feet or closer, Disadvantage beyond 5 feet. The weapon's melee/ranged classification is only a fallback when combatants are not mapped. This also covers a ranged weapon attack made at close range. Regression coverage calls the final wrapped V11 attack roll against mapped Prone targets at 5 feet and 15 feet.

@@ -231,6 +231,12 @@ def build_runtime() -> str:
         "if(targetConditions.some(x=>['restrained','stunned','paralyzed','petrified','unconscious'].includes(x)))adv=true;",
     )
 
+    prone_target_attack_distance = "if(targetConditions.includes('prone')){if(melee)adv=true;else dis=true;}"
+    prone_target_attack_replacement = """if(targetConditions.includes('prone')){const participants=typeof sr29CombatParticipants==='function'?sr29CombatParticipants(state):[],actorPosition=participants.find(row=>row.actor===actor)?.pos||null,targetPosition=participants.find(row=>row.actor===target)?.pos||null,actualDistance=actorPosition&&targetPosition&&typeof sr29DistanceBetween==='function'?sr29DistanceBetween(actorPosition,targetPosition):null,withinFive=Number.isFinite(actualDistance)?actualDistance<=5:melee;if(withinFive)adv=true;else dis=true;}"""
+    if base.count(prone_target_attack_distance) != 1:
+        raise SystemExit("Expected one active V13.7 Prone target distance rule.")
+    base = base.replace(prone_target_attack_distance, prone_target_attack_replacement)
+
     attack_checks = [
         ("roll.r===20||(roll.r!==1&&roll.total>=ac)", "sr25AttackSuccess(roll,ac)", 3),
         ("roll.r===20||(roll.r!==1&&roll.total>=e.ac)", "sr25AttackSuccess(roll,e.ac)", 2),
