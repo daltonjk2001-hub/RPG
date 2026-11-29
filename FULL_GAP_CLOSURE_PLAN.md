@@ -245,3 +245,9 @@ The following targeted changes have been made on `feature/full-system-gap-closur
 
 - Added an expandable Adventure Quick Rules Reference generated from the V25 typical DC ladder and the V29 condition registry when available. It covers check/attack natural-roll distinctions, group/opposed check outcomes, concentration saves, fictional rest durations, and the current registered condition names.
 - The panel explicitly says that it is not a complete rules glossary and that class-specific rest recovery still has additional eligibility/resource rules. Added unexecuted tests for DC-ladder values, mechanics summary text, and the visible scope warning. Spell, class, feat, and item rules remain to be covered comprehensively.
+
+
+### Player-facing rest choice increment
+
+- Replaced the ambiguous single `Make camp / rest` shortcut with separate buttons: `Short Rest · 1 in-game hour` and `Long Rest · 8 in-game hours`. They submit explicit action text that routes through the V21 rest-duration parser.
+- Added an unexecuted V20 Adventure panel assertion for both button labels and data actions. The underlying rest resource recovery, Hit Dice spending, class feature recovery, interruption, and eligibility work remains open.
