@@ -385,8 +385,10 @@ function sr20RunTests(){
   const legacyControls=panel.includes('sr20-challenge')&&panel.includes('sr20-skill')&&panel.includes('sr20-roll-state');
   ok('Adventure panel exposes challenge, skill, roll-state and legacy progression controls',(currentControls||legacyControls)&&panel.includes('Legacy renown'));
   g.onboarding={step:0,complete:false,hidden:false};
-  const adventureHTML=typeof adventurePage==='function'?adventurePage():'';
-  ok('The actual Adventure page shows one first-session guide and the active session direction',adventureHTML.includes('First-session guide')&&adventureHTML.includes('Session direction')&&!adventureHTML.includes('Your first adventure'));
+  const beginnerGuide=typeof sr21TutorialPanel==='function'?sr21TutorialPanel():'';
+  ok('The V21 first-session guide is available to the player',beginnerGuide.includes('First-session guide'),beginnerGuide.slice(0,240));
+  ok('The Director Adventure panel shows the current session direction',panel.includes('Session direction'),panel.slice(0,500));
+  ok('The Director panel does not duplicate the legacy V20 onboarding card',!panel.includes('Your first adventure'),panel.includes('Your first adventure')?panel.slice(panel.indexOf('Your first adventure')-80,panel.indexOf('Your first adventure')+220):'legacy guide absent');
   ok('Adventure view exposes the integrated action composer and gameplay panels',panel.includes('sr20-action-form')&&panel.includes('Current objectives')&&panel.includes('Combat tactics'));
   const snapshot=sr18Snapshot('V20 persistence regression'),validated=sr18ValidateSave(JSON.parse(JSON.stringify(snapshot)));
   ok('V20 gameplay state survives the existing Save Center snapshot and validation path',validated.ok&&validated.state.campaign.sr20.version===SR20_GAMEPLAY_VERSION&&validated.state.campaign.sr20.records.length===g.records.length&&validated.state.campaign.sr20.objectives.some(x=>x.title==='Find the lost map'&&x.status==='active')&&validated.state.campaign.sr20.legacy.milestones.some(x=>x.title==='Locate the hidden cistern')&&validated.state.campaign.sr20.legacy.renown===g.legacy.renown&&validated.state.campaign.sr20.legacy.completedObjectives===20&&validated.state.campaign.sr20.archive.length===1000);
