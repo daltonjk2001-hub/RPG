@@ -130,14 +130,6 @@ def main() -> int:
 
     classified = set(gameplay) | set(helpers)
     unclassified = sorted(set(all_owners) - classified)
-    missing_source = sorted((set(gameplay) | set(helpers)) - set(all_owners) - {
-        # These are V35's own pure planners / registry and V33/V34 runtime adapters,
-        # which are intentionally not direct writers in the older V17 base.
-        "sr35PlanResourceSpend", "sr35PlanResourceReset", "sr35PlanPurchase",
-        "sr35PlanInventorySell", "sr35PlanInventoryEquip", "sr35PlanInventoryConsume",
-        "sr35PlanMaterialSpend", "sr35ValidateContentPack", "sr35SafeContentValue",
-    })
-
     if duplicate_gameplay or duplicate_helpers or overlap or unclassified or missing_adapters:
         print("FAIL V35 active mutation inventory audit")
         if duplicate_gameplay: print("Duplicate gameplay owners:", ", ".join(duplicate_gameplay))
@@ -148,7 +140,6 @@ def main() -> int:
             for name in unclassified:
                 print(f"  {name}: {', '.join(sorted(all_owners[name]))}")
         if missing_adapters: print("Gameplay owners without installed adapters:", ", ".join(missing_adapters))
-        if missing_source: print("Registry entries not found in source scan:", ", ".join(missing_source))
         return 1
 
     print(
