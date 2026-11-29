@@ -344,7 +344,7 @@ def build_runtime() -> str:
     mp_weapon_gate = (
         "const w=WEAPONS[c.weapon]||WEAPONS.Dagger,dist=sr12Distance(sr12PlayerPos(player.id),e.pos),longWeapons=['Longbow','Shortbow','LightCrossbow','HeavyCrossbow'];"
         "const ranged=longWeapons.includes(c.weapon)||(dist>5&&sr9WeaponRange()>5),range=ranged?sr9WeaponRange():5;"
-        "if(dist>range){toast(" + chr(96) + "Target is " + chr(36) + "{dist} ft away; this attack reaches " + chr(36) + "{range} ft." + chr(96) + ");return false;}"
+        "\\n  if(dist>range){toast(" + chr(96) + "Target is " + chr(36) + "{dist} ft away; this attack reaches " + chr(36) + "{range} ft." + chr(96) + ");return false;}"
     )
     if base.count(mp_weapon_gate) != 1:
         raise SystemExit("Expected one active multiplayer weapon range gate.")
