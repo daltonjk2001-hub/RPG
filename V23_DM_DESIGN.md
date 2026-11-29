@@ -224,3 +224,10 @@ Automated tests cannot validate whether narration is compelling or whether DC ch
 - Suppressed non-player actions do not fall through to the older broad mode heuristic and accidentally become tactical checks.
 - First-person player action remains recognized, including when it follows an enemy action in the same sentence.
 - Regression coverage includes discussing an enemy's attack, an enemy attacking the player, a known NPC casting a spell, and a player counterattacking.
+
+
+## Full-gap-closure branch — implicit consequential action sequences
+
+The V23 multi-step guard now recognizes a second action clause after a comma or conjunction when that clause begins with a recognized independent action verb (including imperative wording) or an explicit first-person intent. Each candidate still passes through the ordinary mode/risk classifier; the guard does not split descriptive comma lists, routine questions, quoted reported speech, or NPC actions into extra player checks. The original wording for each accepted step is preserved. Regression cases have been added for comma-only infiltration/lock/key sequences, conjunction-only search/inspection sequences, descriptive commas, NPC continuations, and quoted NPC speech. These are authored but not run until implementation freeze.
+
+**Remaining limit:** this is still a conservative deterministic clause detector, not full semantic multi-step planning. Nested subordinate clauses, pronoun/coreference ambiguity, implicit actions without recognized leading verbs, and complex interleaved player/NPC actions need further work.
