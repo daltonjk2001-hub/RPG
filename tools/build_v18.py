@@ -545,6 +545,14 @@ def build_runtime() -> str:
     mp_damage_begin = base.index(mp_damage_start)
     mp_concentration_end = base.index("if(c.hp<=0)", mp_damage_begin)
     base = base[:mp_damage_begin] + "const actual=sr4DamageHero(player,dmg);" + base[mp_concentration_end:]
+    # A creature affected by Abjure Foes spends its turn on one permitted choice.
+    mp_abjure_move = "if(distance>5){sr12EnemyStep(enemy,target.pos);distance=sr12Distance(enemy.pos,target.pos);}"
+    if base.count(mp_abjure_move) != 1:
+        raise SystemExit("Expected one multiplayer monster movement-before-attack branch for Abjure Foes.")
+    base = base.replace(
+        mp_abjure_move,
+        "if(distance>5){sr12EnemyStep(enemy,target.pos);distance=sr12Distance(enemy.pos,target.pos);if(!sr30AbjureCanUse(enemy,'action'))return;}"
+    )
 
     # V29 long casts use the same V7 regular/Pact slot pools as ordinary casts.
     combined = base + save_guard + "\n\n" + legacy_ledger + "\n\n" + layer + "\n\n" + studio + "\n\n" + behavior + "\n\n" + gameplay + "\n\n" + screen_layout + "\n\n" + playtest_hardening + "\n\n" + director + "\n\n" + custom_ai_dm + "\n\n" + rules_contract + "\n\n" + condition_engine + "\n\n" + grapple_gameplay + "\n\n" + death_saves + "\n\n" + attack_save_repair + "\n})();\n"
