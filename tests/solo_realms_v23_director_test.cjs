@@ -339,14 +339,16 @@ try {
   assert('A no-roll mention of objective details without a meaningful action cannot advance progress', freeAction.noRoll === true && T.state.campaign.sr20.objectives[0].progress === 0);
 
   reset();
+  const routineKeeperQuestion=T.plan('I ask the keeper about the hidden cistern.');
+  assert('A routine question about a hidden place does not create an automatic social check',routineKeeperQuestion.noRoll===true&&routineKeeperQuestion.requiresCheck===false);
   const mainObjective=T.state.campaign.sr20.objectives.find(x=>x.type==='main');
   mainObjective.detail='Question its keeper, then turn the hidden cistern wheel';
   mainObjective.goal=2;
-  const firstObjectiveStep=T.resolve('I ask the keeper about the hidden cistern.');
+  const firstObjectiveStep=T.resolve('I ask the keeper about the cistern.');
   assert('A meaningful routine step can advance the main story without forcing an artificial roll',firstObjectiveStep.noRoll===true&&mainObjective.progress===1&&mainObjective.status==='active');
-  const paraphrasedRepeat=T.resolve('I question the keeper about the hidden cistern.');
+  const paraphrasedRepeat=T.resolve('I question the keeper about the cistern.');
   assert('A paraphrase of the same same-day step cannot farm additional objective progress',paraphrasedRepeat.noRoll===true&&mainObjective.progress===1);
-  const secondObjectiveStep=T.resolve('I turn the wheel at the hidden cistern.');
+  const secondObjectiveStep=T.resolve('I turn the wheel at the cistern.');
   assert('A distinct no-roll objective step completes the story goal and updates the main quest',secondObjectiveStep.noRoll===true&&mainObjective.progress===2&&mainObjective.status==='completed'&&T.state.campaign.mainQuest.progress===2&&T.state.campaign.flags?.sr20MainObjectiveCompleted===true);
   const completedSessionPanel=T.panel();
   assert('Completing the main goal presents a clear next-session direction',completedSessionPanel.includes('The current story goal is complete')&&completedSessionPanel.includes('Outstanding complications'));

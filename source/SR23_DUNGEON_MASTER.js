@@ -145,7 +145,7 @@ function sr23IsRest(action) {
 
 function sr23HasMeaningfulRisk(action, mode) {
   const text = sr23MaskQuotedText(String(action || '')).toLowerCase();
-  const explicit = /\b(?:under fire|while pursued|during a storm|blizzard|flood|raging river|deadly|dangerous|unstable|collapsing|one chance|time is running out|guarded|watched|sentinels?|sentries|trapped|trap|locked|sealed|hidden|secret|concealed|contested|resist\w*|force open|break down|escape|steal|pickpocket\w*|unlock(?:ing|s)?|pick the lock|disarm|hide from|avoid detection|track|trail|forage|hunt|fish|persuad\w*|convinc\w*|negotia\w*|lie|deceiv\w*|bluff\w*|intimidat\w*|threaten\w*|bribe|interrogat\w*|repair|craft|treat wounds)\b/.test(text);
+  const explicit = /\b(?:under fire|while pursued|during a storm|blizzard|flood|raging river|deadly|dangerous|unstable|collapsing|one chance|time is running out|guarded|watched|sentinels?|sentries|trapped|trap|locked|sealed|contested|resist\w*|force open|break down|escape|steal|pickpocket\w*|unlock(?:ing|s)?|pick the lock|disarm|hide from|avoid detection|track|trail|forage|hunt|fish|persuad\w*|convinc\w*|negotia\w*|lie|deceiv\w*|bluff\w*|intimidat\w*|threaten\w*|bribe|interrogat\w*|repair|craft|treat wounds)\b/.test(text);
   const observerPresent = /\b(?:guards?|sentinels?|sentries|patrols?|watchers?|lookouts?|archers?|witnesses|enemies|hostiles?|bandits?|monsters?|creatures?|crowd|people|someone|anyone|on guard|keeping watch|watch(?:ing|es)?)\b/.test(text);
   const stealthAttempt = /\b(?:sneak\w*|hide\w*|move unseen|stay unseen|remain unseen|avoid being seen|avoid detection|stay hidden)\b/.test(text);
   const physicalTraversal = /\b(?:climb\w*|leap\w*|jump\w*|swim\w*|cross\w*)\b/.test(text);
