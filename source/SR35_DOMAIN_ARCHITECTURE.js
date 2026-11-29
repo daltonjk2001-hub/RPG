@@ -47,7 +47,7 @@ const SR35_NON_GAMEPLAY_MUTATORS=Object.freeze([
  'sr7MaxRageUses','sr7MaxSecondWind','sr12RateOK','sr12Token','sr4ValidHero',
  'sr4CampaignWorld','sr4EnsureCampaign','sr4RecordConsequence','sr4WorldTick','sr15ResourceMax',
  'sr15ClassLevel','sr14ClassLevel','sr134Levels','sr10IsHeroTurn','sr131Solid',
- 'sr9Dist','sr9Living','sr25DCSource','sr25DCReference','sr35PlanResourceSpend',
+ 'sr9Dist','sr9Living','sr35ResourceState','sr25DCSource','sr25DCReference','sr35PlanResourceSpend',
  'sr35PlanResourceReset','sr35PlanPurchase','sr35PlanInventorySell','sr35PlanInventoryEquip','sr35PlanInventoryConsume',
  'sr35PlanMaterialSpend','sr35ValidateContentPack','sr35SafeContentValue','sr18ActiveEffect','sr20RunTests',
  'sr29AttackDistance','sr29RepeatSaveTurnKey','sr29ActionEconomyGate','sr33ResourceAvailable','sr33ValidateCommand',
