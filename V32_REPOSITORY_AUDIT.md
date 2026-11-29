@@ -49,6 +49,8 @@ The following named findings are closed in merged PRs:
 | AS-08 — Semantic d20 inventory guard | Added in PR #46 and included in the generated build |
 | AS-09 — Hero-save options forwarding | Repaired in PR #47 |
 
+**PR #46 metadata note:** its current title and description still describe the initial test-first checkpoint. The merged diff, however, includes the implementation module `source/SR30_ATTACK_SAVE_REPAIR.js`, changes to active source owners and build wiring, as well as the P1 regression suite. This audit attributes the P1 repairs to the merged code diff and passing final-runtime tests, not to the stale PR title/body alone.
+
 These dispositions close the findings defined by the V30 audit. They do not close the wider attack, spell, class-feature, companion or monster behavior inventory.
 
 ### V31 — Help, Vex, cover and range interactions
