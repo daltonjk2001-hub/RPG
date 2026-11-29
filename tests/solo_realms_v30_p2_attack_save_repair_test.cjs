@@ -83,7 +83,7 @@ try{
  installState(monk,{enemies:[monkTarget]});
  withUniforms([.999999,.5,.5,.45,.5],()=>T30.usePower());
  assert('Live Monk Focus Flurry doubles only the 1d6 critical damage die and adds Dexterity once per strike',
-  monkTarget.hp===84&&monk.focus===1,`remaining HP=${monkTarget.hp}; focus=${monk.focus}; expected 84 HP and one focus spent`);
+  monkTarget.hp===84&&monk.focus===1&&monk.resourcesByClass?.Monk?.focus===1,`remaining HP=${monkTarget.hp}; focus mirror=${monk.focus}; canonical Focus=${monk.resourcesByClass?.Monk?.focus}; expected 84 HP and one Focus spent`);
 
  // Explicit DC, Advantage mode and auto-fail policy survive the full V25 -> V29 -> V30 chain.
  const saveHero=hero('Rogue',{stats:{STR:10,DEX:14,CON:10,INT:10,WIS:10,CHA:10}});
