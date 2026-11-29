@@ -663,6 +663,116 @@ function sr29ResetUiLegendaryResistance(snapshot,targetKey){
   if(typeof sr25ResetLegendaryResistance!=='function')return {reset:false,reason:'service-unavailable'};
   return sr25ResetLegendaryResistance(target);
 }
+const SR29_HIT_DIE_BY_CLASS=Object.freeze({barbarian:12,fighter:10,paladin:10,ranger:10,bard:8,cleric:8,druid:8,monk:8,rogue:8,warlock:8,sorcerer:6,wizard:6});
+function sr29HitDieClassName(value){
+ const raw=String(value||'').trim().toLowerCase();
+ return Object.keys(SR29_HIT_DIE_BY_CLASS).find(name=>raw.includes(name))||'';
+}
+function sr29HitDiceClassLevels(target){
+ const out={};
+ if(target?.classLevels&&typeof target.classLevels==='object'){
+  for(const [name,value] of Object.entries(target.classLevels)){
+   const key=sr29HitDieClassName(name),level=Math.max(0,Math.floor(Number(value)||0));
+   if(key&&level>0)out[key]=(out[key]||0)+level;
+  }
+ }
+ if(!Object.keys(out).length){
+  const key=sr29HitDieClassName(target?.classId||target?.class||target?.className);
+  const level=Math.max(0,Math.floor(Number(target?.level)||0));
+  if(key&&level>0)out[key]=level;
+ }
+ return out;
+}
+function sr29HitDiceLedger(target){
+ if(!target||typeof target!=='object')return null;
+ const levels=sr29HitDiceClassLevels(target);
+ let ledger=target._sr29HitDice;
+ if(!ledger||typeof ledger!=='object'||ledger.version!==1||!ledger.byClass||typeof ledger.byClass!=='object'){
+  ledger={version:1,byClass:{},createdAt:Date.now()};target._sr29HitDice=ledger;
+ }
+ for(const [name,total] of Object.entries(levels)){
+  const prior=ledger.byClass[name]&&typeof ledger.byClass[name]==='object'?ledger.byClass[name]:{};
+  const spent=Math.max(0,Math.min(total,Math.floor(Number(prior.spent)||0)));
+  ledger.byClass[name]={size:SR29_HIT_DIE_BY_CLASS[name],total,spent};
+ }
+ for(const [name,pool] of Object.entries(ledger.byClass)){
+  if(!levels[name]&&pool&&typeof pool==='object'){
+   ledger.byClass[name]={size:Number(pool.size)||SR29_HIT_DIE_BY_CLASS[name]||0,total:0,spent:0};
+  }
+ }
+ return ledger;
+}
+function sr29HitDiceStatus(target){
+ const ledger=sr29HitDiceLedger(target);
+ if(!ledger)return {available:false,pools:[],total:0,spent:0,remaining:0,unsupported:[]};
+ const pools=Object.entries(ledger.byClass).map(([className,pool])=>({
+  className,size:Number(pool.size)||0,total:Math.max(0,Number(pool.total)||0),
+  spent:Math.max(0,Number(pool.spent)||0),remaining:Math.max(0,(Number(pool.total)||0)-(Number(pool.spent)||0))
+ }));
+ const unsupported=[];
+ if(!Object.keys(sr29HitDiceClassLevels(target)).length)unsupported.push('A recognized class and recorded class level are required to determine Hit Dice.');
+ const total=pools.reduce((sum,p)=>sum+p.total,0),spent=pools.reduce((sum,p)=>sum+p.spent,0);
+ return {available:pools.some(p=>p.size>0&&p.remaining>0),pools,total,spent,remaining:total-spent,unsupported};
+}
+function sr29StartShortRest(target,clock=null){
+ if(!target||typeof target!=='object')return {started:false,reason:'missing-character'};
+ if(Number(target.hp)<=0||target.mpDead===true||target.dead===true)return {started:false,reason:'must-have-at-least-one-hit-point'};
+ const status=sr29HitDiceStatus(target);
+ target._sr29PendingShortRest={version:1,completed:true,startedAt:Date.now(),
+  day:Number(clock?.day)||Number(state?.campaign?.sr18?.clock?.day)||Number(state?.campaign?.day)||1,
+  minuteOfDay:Number(clock?.minuteOfDay)||Number(state?.campaign?.sr18?.clock?.minuteOfDay)||0,hitDiceSpent:0};
+ return {started:true,status,pending:{...target._sr29PendingShortRest}};
+}
+function sr29SpendHitDie(target,className){
+ const pending=target?._sr29PendingShortRest;
+ if(!pending||pending.completed!==true)return {spent:false,reason:'no-completed-short-rest'};
+ if(Number(target.hp)<=0||target.mpDead===true||target.dead===true)return {spent:false,reason:'must-have-at-least-one-hit-point'};
+ const maxHp=Math.max(0,Number(target.maxHp??target.maxHP)||0),hp=Math.max(0,Number(target.hp)||0);
+ if(!maxHp||hp>=maxHp)return {spent:false,reason:'already-at-maximum-hp'};
+ const key=sr29HitDieClassName(className),ledger=sr29HitDiceLedger(target),pool=key&&ledger?.byClass?.[key];
+ if(!pool||Number(pool.size)<=0)return {spent:false,reason:'unknown-hit-die-class'};
+ if(Number(pool.spent)>=Number(pool.total))return {spent:false,reason:'no-hit-dice-remaining'};
+ const roll=typeof die==='function'?Math.max(1,Math.floor(Number(die(Number(pool.size)))||1)):Math.floor(Math.random()*Number(pool.size))+1;
+ const conScore=Number(target?.stats?.CON??target?.stats?.con??target?.abilityScores?.CON??target?.abilityScores?.con??10);
+ const conMod=Math.floor((conScore-10)/2);
+ const healing=Math.min(maxHp-hp,Math.max(1,roll+conMod));
+ pool.spent=Math.min(Number(pool.total),Number(pool.spent)+1);
+ target.hp=Math.min(maxHp,hp+healing);
+ pending.hitDiceSpent=Math.max(0,Math.floor(Number(pending.hitDiceSpent)||0))+1;
+ pending.lastSpend={className:key,size:Number(pool.size),roll,conMod,healing,at:Date.now()};
+ if(typeof save==='function')save();
+ return {spent:true,className:key,size:Number(pool.size),roll,conMod,healing,hp:Number(target.hp),maxHp,status:sr29HitDiceStatus(target)};
+}
+function sr29FinishShortRest(target){
+ const pending=target?._sr29PendingShortRest;
+ if(!pending||pending.completed!==true)return {finished:false,reason:'no-completed-short-rest'};
+ const spent=Math.max(0,Math.floor(Number(pending.hitDiceSpent)||0));
+ target._sr29LastShortRest={completedAt:Date.now(),day:pending.day,minuteOfDay:pending.minuteOfDay,hitDiceSpent:spent};
+ delete target._sr29PendingShortRest;
+ if(typeof save==='function')save();
+ return {finished:true,hitDiceSpent:spent,status:sr29HitDiceStatus(target)};
+}
+function sr29ApplyLongRestRecovery(target){
+ if(!target||typeof target!=='object'||Number(target.hp)<=0||target.mpDead===true||target.dead===true)return {recovered:false,reason:'must-have-at-least-one-hit-point'};
+ const maxHp=Math.max(0,Number(target.maxHp??target.maxHP)||0),beforeHp=Math.max(0,Number(target.hp)||0);
+ if(maxHp>0)target.hp=maxHp;
+ const ledger=sr29HitDiceLedger(target);let recoveredHitDice=0;
+ if(ledger)for(const pool of Object.values(ledger.byClass)){recoveredHitDice+=Math.max(0,Number(pool.spent)||0);pool.spent=0;}
+ let exhaustionReduced=false;
+ if(typeof sr29Has==='function'&&sr29Has(target,'exhaustion')){
+  if(sr29ExhaustionLevel(target)>0){sr29Remove(target,'exhaustion',{levels:1});exhaustionReduced=true;}
+ }else if(Number(target.exhaustion)>0){target.exhaustion=Math.max(0,Number(target.exhaustion)-1);exhaustionReduced=true;}
+ delete target._sr29PendingShortRest;
+ return {recovered:true,hpBefore:beforeHp,hpAfter:Number(target.hp)||0,recoveredHitDice,exhaustionReduced,status:sr29HitDiceStatus(target)};
+}
+function sr29HitDiceRestPanel(target=state?.character){
+ if(!target)return '';
+ const status=sr29HitDiceStatus(target),pending=target._sr29PendingShortRest;
+ if(!pending||pending.completed!==true)return '<section class="shop-item" id="sr29-hit-dice-status"><strong>Hit Dice</strong><p class="smalltext muted">'+status.spent+' spent · '+status.remaining+' available of '+status.total+'</p></section>';
+ const rows=status.pools.filter(pool=>pool.remaining>0&&pool.size>0).map(pool=>'<div class="item-row"><div><strong>'+sr29Html(pool.className[0].toUpperCase()+pool.className.slice(1))+' · d'+pool.size+'</strong><div class="tagline">'+pool.remaining+' of '+pool.total+' remaining</div></div><button class="btn small" type="button" data-sr29-hit-die="'+sr29Html(pool.className)+'">Spend 1 Hit Die</button></div>').join('');
+ const issue=status.unsupported.length?'<p class="smalltext" role="alert">'+sr29Html(status.unsupported.join(' '))+'</p>':'';
+ return '<section class="card" id="sr29-hit-dice-rest"><div class="eyebrow">Short Rest complete</div><h3>Spend Hit Dice</h3><p class="smalltext muted">Roll one Hit Die at a time, add your Constitution modifier, and regain at least 1 HP. You may stop when you are satisfied, then finish the rest.</p>'+rows+(rows?'':'<p class="smalltext muted">No Hit Dice are available to spend.</p>')+issue+'<button class="btn" type="button" data-sr29-finish-short-rest>Finish Short Rest</button></section>';
+}
 function sr29ConditionPanel(snapshot=state) {
   if(!snapshot?.character)return '';
   const targets=sr29UiTargets(snapshot);
@@ -683,7 +793,7 @@ function sr29ConditionPanel(snapshot=state) {
     const legendaryResistance=lrStatus?.maxUses>0?'<div class="item-row"><div><strong>Legendary Resistance · '+lrStatus.remainingUses+' / '+lrStatus.maxUses+' uses remaining</strong><div class="tagline">Mark this creature’s Long Rest here only after its rest is completed.</div></div><button class="btn small" type="button" data-sr29-action="reset-legendary-resistance" data-sr29-target="'+sr29Html(key)+'">Mark Long Rest completed</button></div>':'';
     return '<div class="shop-item"><strong>'+sr29Html(label)+'</strong>'+(rows||'')+exhaustion+legendaryResistance+(!rows&&!exhaustion&&!legendaryResistance?'<p class="muted smalltext">No active conditions or tracked limited defenses.</p>':'')+'</div>';
   }).join('');
-  return '<section class="card" id="sr29-condition-panel"><div class="eyebrow">V29 · Condition management</div><h3>Conditions &amp; effects</h3><p class="muted smalltext">Manage conditions for your character, party, campaign companions and NPCs, and active enemies. Repeated conditions retain separate sources and durations; their effects do not stack. Limited defenses such as Legendary Resistance reset only after the specific creature completes a Long Rest.</p><div class="two-col"><div class="field"><label for="sr29-target">Target</label><select id="sr29-target">'+targetOptions+'</select></div><div class="field"><label for="sr29-condition">Condition</label><select id="sr29-condition">'+conditionOptions+'</select></div><div class="field"><label for="sr29-source">Source name</label><input id="sr29-source" maxlength="120" placeholder="Spell, creature, or effect"></div><div class="field"><label for="sr29-source-id">Source creature ID/name</label><input id="sr29-source-id" maxlength="120" placeholder="Needed for Charmed, Frightened, Grappled"></div><div class="field"><label for="sr29-rounds">Duration (rounds) / Exhaustion (levels)</label><input id="sr29-rounds" type="number" min="1" max="99" value="2"></div><div class="field"><label for="sr29-grapple-range">Grapple reach (feet; default 5)</label><input id="sr29-grapple-range" type="number" min="5" max="120" value="5"></div><div class="field"><label><input id="sr29-permanent" type="checkbox"> Permanent until removed</label><label><input id="sr29-source-visible" type="checkbox"> Frightened source is in line of sight</label></div></div><button class="btn" type="button" data-sr29-action="apply">Apply condition</button><div class="divider"></div>'+sections+'</section>';
+  return sr29HitDiceRestPanel(snapshot.character)+'<section class="card" id="sr29-condition-panel"><div class="eyebrow">V29 · Condition management</div><h3>Conditions &amp; effects</h3><p class="muted smalltext">Manage conditions for your character, party, campaign companions and NPCs, and active enemies. Repeated conditions retain separate sources and durations; their effects do not stack. Limited defenses such as Legendary Resistance reset only after the specific creature completes a Long Rest.</p><div class="two-col"><div class="field"><label for="sr29-target">Target</label><select id="sr29-target">'+targetOptions+'</select></div><div class="field"><label for="sr29-condition">Condition</label><select id="sr29-condition">'+conditionOptions+'</select></div><div class="field"><label for="sr29-source">Source name</label><input id="sr29-source" maxlength="120" placeholder="Spell, creature, or effect"></div><div class="field"><label for="sr29-source-id">Source creature ID/name</label><input id="sr29-source-id" maxlength="120" placeholder="Needed for Charmed, Frightened, Grappled"></div><div class="field"><label for="sr29-rounds">Duration (rounds) / Exhaustion (levels)</label><input id="sr29-rounds" type="number" min="1" max="99" value="2"></div><div class="field"><label for="sr29-grapple-range">Grapple reach (feet; default 5)</label><input id="sr29-grapple-range" type="number" min="5" max="120" value="5"></div><div class="field"><label><input id="sr29-permanent" type="checkbox"> Permanent until removed</label><label><input id="sr29-source-visible" type="checkbox"> Frightened source is in line of sight</label></div></div><button class="btn" type="button" data-sr29-action="apply">Apply condition</button><div class="divider"></div>'+sections+'</section>';
 }
 if(typeof adventurePage==='function') {
   const sr29AdventurePageBase=adventurePage;
@@ -691,6 +801,22 @@ if(typeof adventurePage==='function') {
 }
 if(typeof app!=='undefined'&&app?.addEventListener) {
   app.addEventListener('click',function(event) {
+    const hitDieButton=event.target?.closest?.('[data-sr29-hit-die]');
+    const finishShortRest=event.target?.closest?.('[data-sr29-finish-short-rest]');
+    if(hitDieButton){
+      event.preventDefault();event.stopImmediatePropagation();
+      const result=sr29SpendHitDie(state?.character,hitDieButton.dataset.sr29HitDie);
+      if(!result.spent){if(typeof toast==='function')toast('Hit Die could not be spent: '+result.reason);return;}
+      if(typeof render==='function')render();
+      if(typeof toast==='function')toast('Spent d'+result.size+': rolled '+result.roll+' plus Constitution ('+result.conMod+') for '+result.healing+' HP.');
+      return;
+    }
+    if(finishShortRest){
+      event.preventDefault();event.stopImmediatePropagation();
+      const result=sr29FinishShortRest(state?.character);
+      if(result.finished){if(typeof render==='function')render();if(typeof toast==='function')toast('Short Rest complete.');}
+      return;
+    }
     const button=event.target?.closest?.('[data-sr29-action]');
     if(!button)return;
     const action=button.dataset.sr29Action;
@@ -1117,7 +1243,7 @@ globalThis.__SR29_TEST={
   longRestExhaustion:sr29LongRestExhaustion,autoFailSave:sr29AutoFailSave,attackState:sr29AttackState,
   skillMode:sr29SkillMode,criticalOnHit:sr29CriticalOnHit,canAct:sr29CanAct,canMove:sr29CanMove,
   canMoveToward:sr29CanMoveToward,frightenedSourceVisible:sr29FrightSourceVisible,frightenedMovementBlocked:sr29FrightenedMovementBlocked,cannotHarm:sr29CannotHarm,socialCheckAdvantage:sr29SocialCheckAdvantage,
-  conditionPanel:sr29ConditionPanel,uiTargets:sr29UiTargets,resolveUiTarget:sr29UiTarget,resetUiLegendaryResistance:sr29ResetUiLegendaryResistance,
+  conditionPanel:sr29ConditionPanel,uiTargets:sr29UiTargets,resolveUiTarget:sr29UiTarget,resetUiLegendaryResistance:sr29ResetUiLegendaryResistance,hitDiceStatus:sr29HitDiceStatus,startShortRest:sr29StartShortRest,spendHitDie:sr29SpendHitDie,finishShortRest:sr29FinishShortRest,applyLongRestRecovery:sr29ApplyLongRestRecovery,hitDiceRestPanel:sr29HitDiceRestPanel,
   canonicalAbilityCheck:sr29CanonicalAbilityCheck,heroSave:typeof sr133HeroSave==='function'?sr133HeroSave:null,
   damageMultiplier:sr29DamageMultiplier,applyEnemyDamage:typeof sr12ApplyDamage==='function'?sr12ApplyDamage:null,
   applyMonsterDamage:typeof sr18MonsterApplyDamage==='function'?sr18MonsterApplyDamage:null,
