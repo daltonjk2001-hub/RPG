@@ -374,11 +374,6 @@ function sr33RunTransaction(requestInput,planInput,execute){
  let result;
  try{
   result=execute(plan,request);
-  if(result===false){
-   sr33Restore(snapshot);SR33_EFFECT_STATS.rollbacks++;
-   SR33_ACTIVE_TX=null;
-   return {status:'aborted',reason:'action-rejected',revision:previousRevision};
-  }
   if(result&&typeof result.then==='function'){
    sr33Restore(snapshot);SR33_EFFECT_STATS.rollbacks++;
    SR33_ACTIVE_TX=null;
@@ -535,8 +530,8 @@ function sr33Descriptor(entryPoint,args,kind){
 /* Defer persistence and external sync until the transaction has committed. */
 try{
  if(typeof save==='function'){
-  SR33_SIDE_EFFECTS.save=()=>SR33_SAVE_ORIGINAL();
   const SR33_SAVE_ORIGINAL=save;
+  SR33_SIDE_EFFECTS.save=()=>SR33_SAVE_ORIGINAL();
   save=function(...args){return sr33DeferEffect('save',SR33_SAVE_ORIGINAL,args);};
  }
 }catch(error){}
