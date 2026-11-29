@@ -1292,9 +1292,12 @@ function sr35InstallMultiplayerAuthorization(){
      sr4Broadcast();render();save();return;
     }
     const player=state.campaign?.multiplayer?.players?.find(item=>item.id===conn.peer&&item.connected);
-    if(!player)return;
-    const expected=SR12.sessions.get(conn.peer);
-    if(!expected||message.session!==expected||+message.protocol!==20)return;
+    if(+message.protocol!==20)return;
+    const authorization=sr35AuthorizationDecision(player,message,state.campaign);
+    if(!authorization.ok){
+     if(player)try{conn.send({type:'NOTICE',text:'Action rejected: '+authorization.reason});}catch(error){}
+     return;
+    }
     sr12HostApply(player,message);
    });
    conn.on('close',()=>{
