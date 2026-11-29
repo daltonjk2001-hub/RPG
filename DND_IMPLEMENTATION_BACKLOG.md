@@ -1000,3 +1000,20 @@ The Complete Master Reference is a research/subject map. For mechanics that affe
 ---
 
 **Current recommendation:** Execute S0.1–S0.7 as the first V30 cross-system integration sprint. Finish source inventories, action economy, and damage/effect transactions before broadening the rules catalog or adding autonomous world systems.
+
+
+## V35 — remaining P0 architecture work (current implementation branch)
+
+The V35 branch now implements the next architecture increment:
+
+- A persisted resource/inventory/turn-state domain-event ledger with bounded active/archive storage and fail-closed archive exhaustion.
+- V33 transaction compaction with archived idempotency keys/fingerprints retained as replay guards; new mutations stop rather than silently dropping old guards when archive capacity is exhausted.
+- A source mutation audit for direct currency, inventory, material, resource, Hit Dice, spell-slot, action-economy, movement and death-state writes. Every detected function owner must be classified and gameplay owners must have an installed adapter.
+- Pure planners for resource spend/reset, inventory and material operations, typed attack/spell/damage/healing/death-save/movement preconditions.
+- Ruleset/DC provenance on typed d20 results and V33 command records; strict SRD/Enhanced house-rule separation.
+- A data-only content import boundary with source/version/license/attribution metadata, rights attestation and SHA-256 checksums.
+- Host-issued bearer resume credentials and per-connection multiplayer session authorization.
+
+**Remaining P0/P1 work is explicitly not closed by V35:** pure deterministic effect handlers have not replaced every legacy effect owner; the mutation scanner is lexical rather than a semantic proof; not every ad-hoc DC/rules caller and house-rule consumer has been individually verified; there is no faithful 2014 profile; user rights attestation is not legal verification; account identity, host migration, production two-device reconnect/concurrency tests and human playtests remain open. Review [V35_DOMAIN_ARCHITECTURE.md](V35_DOMAIN_ARCHITECTURE.md), [V35_ACTIVE_MUTATION_INVENTORY.md](V35_ACTIVE_MUTATION_INVENTORY.md) and [V35_CONTENT_PROVENANCE.md](V35_CONTENT_PROVENANCE.md).
+
+The source audit and full regression are part of `tests/run_v18.sh`; do not call this milestone complete until Node 20 hardening, Node 22 full regression and release integrity have passed on the final branch head.
