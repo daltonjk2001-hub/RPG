@@ -119,7 +119,7 @@ def _skip_literal_or_comment(text: str, index: int) -> int:
         end = text.find("*/", index + 2)
         return len(text) if end < 0 else end + 2
     quote = text[index]
-    if quote in ("'", '"', "\`"):
+    if quote in ("'", chr(34), chr(96)):
         i = index + 1
         while i < len(text):
             if text[i] == "\\":
