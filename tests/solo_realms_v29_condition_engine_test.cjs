@@ -1027,7 +1027,7 @@ try{
  const legendaryReset=T.resetUiLegendaryResistance(uiWorld,'npc:npc-ui');
  const legendaryAfterReset=T25.legendaryResistanceStatus(uiNpc);
  assert('Marking a completed creature Long Rest restores exactly its Legendary Resistance allotment',legendaryReset.reset&&legendaryAfterReset.remainingUses===3&&legendaryAfterReset.usedUses===0,JSON.stringify({legendaryReset,legendaryAfterReset}));
- assert('Condition dashboard renders remote multiplayer participant status sections',T.gameplay.conditionPanel?true:T.conditionPanel(uiWorld).includes('Party · Mira'));
+ assert('Condition dashboard preserves the remote party status section in the expanded view',expandedConditionPanel.includes('Party · Mira'));
  const remoteCondition=T.applyUiCondition(uiWorld,'player:remote-player','poisoned',2,false,'Wyvern venom');
  assert('Condition dashboard applies a condition to a remote multiplayer participant',remoteCondition.applied&&T.has(uiAlly,'poisoned'));
  const remoteRemoved=T.removeUiCondition(uiWorld,'player:remote-player','poisoned',T.entries(uiAlly)[0]?.id);
