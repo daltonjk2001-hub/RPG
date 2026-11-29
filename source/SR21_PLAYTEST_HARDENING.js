@@ -168,12 +168,25 @@ function sr21AdvanceAdventure(text,mode,success){
  if(mode==='survival'&&/\b(rest|camp|sleep)\b/i.test(text))return;
  const objective=sr21FindObjective(text,options,g);if(!objective)return;
  if(options.noRoll===true&&!sr21CanAdvanceNoRollObjective(text,objective,mode))return;
- const day=Math.max(1,Number(c.day)||1),actionWords=new Set(sr21ObjectiveActionWords(text));
- const matched=sr21ObjectiveKeywords(objective).filter(word=>actionWords.has(word)).sort();
- const progressKey=String(day)+':'+String(mode||'campaign')+':'+matched.join('|');
+ const day=Math.max(1,Number(c.day)||1),actionWords=sr21ObjectiveActionWords(text).sort();
+ const progressKey=String(day)+':'+String(mode||'campaign')+':'+actionWords.join('|');
+ const fingerprint=String(text||'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim().slice(0,120);
+ const legacyProgressKey=String(day)+':'+fingerprint;
  objective.progressKeys=Array.isArray(objective.progressKeys)?objective.progressKeys:[];
- if(objective.progressKeys.includes(progressKey))return;
- objective.progressKeys.push(progressKey);objective.progressKeys=objective.progressKeys.slice(-500);
+ const duplicate=objective.progressKeys.some(existing=>{
+  if(existing===progressKey||existing===legacyProgressKey)return true;
+  const prefix=String(day)+':'+String(mode||'campaign')+':';
+  if(!String(existing).startsWith(prefix))return false;
+  const prior=String(existing).slice(prefix.length).split('|').filter(Boolean);
+  if(!prior.length||!actionWords.length)return false;
+  const priorSet=new Set(prior),currentSet=new Set(actionWords);
+  const overlap=[...priorSet].filter(word=>currentSet.has(word)).length;
+  const union=new Set([...priorSet,...currentSet]).size;
+  return overlap>=2&&overlap/Math.max(1,union)>=0.8;
+ });
+ if(duplicate)return;
+ objective.progressKeys.push(progressKey,legacyProgressKey);
+ objective.progressKeys=objective.progressKeys.slice(-500);
  objective.progress=Math.min(Math.max(1,Number(objective.goal)||1),(Number(objective.progress)||0)+1);
  if(objective.progress>=Math.max(1,Number(objective.goal)||1)){
   objective.status='completed';objective.completedDay=day;
