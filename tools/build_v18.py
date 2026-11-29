@@ -212,6 +212,25 @@ def build_runtime() -> str:
         "const roll=sr11RollAttack(base+(pack?2:0),enemy,c,true),cover=sr11Cover(target.pos,enemy.pos),ac=sr4WithCharRead(player,computeAC)+(c.buffRounds>0?2:0)+cover,hit=sr25AttackSuccess(roll,ac),critical=roll.r===20||(hit&&sr29CriticalOnHit(c,{hit,distance}));enemy._sr29LastAttackAdvantage=roll.adv===true;enemy._sr29LastAttackCritical=critical;",
     )
 
+    # Bring the active V11/V13.7 attack-mode wrapper into condition parity
+    # with V29. Keep its Dodge, invisibility, ranged-threat, outline and Bardic
+    # Inspiration integrations, while adding source-aware Frightened and the
+    # 2024 Petrified target Advantage.
+    frightened_attack_condition = "if(actorConditions.some(x=>['poisoned','restrained','blinded','prone'].includes(x)))dis=true;"
+    if base.count(frightened_attack_condition) != 1:
+        raise SystemExit("Expected one active V13.7 attacker condition modifier line.")
+    base = base.replace(
+        frightened_attack_condition,
+        frightened_attack_condition + "if(actorConditions.includes('frightened')&&sr29FrightSourceVisible(actor,{}))dis=true;",
+    )
+    petrified_target_condition = "if(targetConditions.some(x=>['restrained','stunned','paralyzed','unconscious'].includes(x)))adv=true;"
+    if base.count(petrified_target_condition) != 1:
+        raise SystemExit("Expected one active V13.7 target Advantage condition line.")
+    base = base.replace(
+        petrified_target_condition,
+        "if(targetConditions.some(x=>['restrained','stunned','paralyzed','petrified','unconscious'].includes(x)))adv=true;",
+    )
+
     attack_checks = [
         ("roll.r===20||(roll.r!==1&&roll.total>=ac)", "sr25AttackSuccess(roll,ac)", 3),
         ("roll.r===20||(roll.r!==1&&roll.total>=e.ac)", "sr25AttackSuccess(roll,e.ac)", 2),
