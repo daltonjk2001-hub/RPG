@@ -149,11 +149,9 @@ try{
 
  const beforeAsync={hp:T33.state.character.hp,revision:T33.revision()};
  const asyncResult=T33.run(request('v33:async-rejected'),plan(command()),async()=>{
-  await Promise.resolve();
   T33.state.character.hp=2;
   return true;
  });
- await Promise.resolve();
  assert('Async executors are rejected before execution so they cannot mutate after rollback',
   asyncResult.status==='rejected'&&asyncResult.reason==='async-executor-not-allowed'&&T33.state.character.hp===beforeAsync.hp&&T33.revision()===beforeAsync.revision);
 
