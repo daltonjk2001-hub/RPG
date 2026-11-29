@@ -222,7 +222,7 @@ if(typeof sr18ResolveMonsterAction==='function'){
 globalThis.__SR31_TEST={
   version:SR31_VERSION,distance:sr31CombatDistance,weaponProfile:sr31WeaponProfile,hasRangedThreat:sr31HasRangedThreatenedActor,
   consumeHelp:sr31ConsumeHelpAdvantage,clearHelp:sr31ClearHelp,applyMastery:sr31WeaponAttackMastery,
-  clearExpiredVex:sr31ClearExpiredVex,rollHit:sr31RollHit,rollAttack:(...args)=>sr11RollAttack(...args),
+  clearExpiredVex:sr31ClearExpiredVex,rollHit:sr31RollHit,rollAttack:sr11RollAttack,
   heroAttack:(...args)=>sr11HeroAttack(...args),mpHeroAttack:(...args)=>sr12HeroAttack(...args),
   enemyAttack:(...args)=>sr10EnemyAttack(...args),monsterAction:(...args)=>sr18ResolveMonsterAction(...args),
   beginHeroTurn:(...args)=>sr12BeginHeroTurn(...args),advanceIndex:(...args)=>sr12AdvanceIndex(...args),
