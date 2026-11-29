@@ -34,7 +34,7 @@ function hero(extra={}){
  return {id:'hero-35',name:'V35 Tester',classId:'Paladin',ancestry:'Human',level:9,classLevels:{Paladin:9},
   stats:{STR:14,DEX:12,CON:14,INT:10,WIS:14,CHA:16},hp:18,maxHp:36,xp:0,gold:30,
   proficiencies:['Athletics','Insight','Perception'],inventory:[
-   {id:'potion-35',name:'Healing Potion',type:'potion',count:2,healing:'1d4+1'},
+   {id:'potion-35',name:'Healing potion',type:'potion',count:2,healing:'1d4+1'},
    {id:'weapon-35',name:'Emberblade',type:'weapon',count:1},
    {id:'charm-35',name:'Traveler charm',type:'trinket',count:1}
   ],spells:[],preparedSpells:[],conditions:[],activeEffects:[],weapon:'Quarterstaff',armor:'Traveler’s clothes',
