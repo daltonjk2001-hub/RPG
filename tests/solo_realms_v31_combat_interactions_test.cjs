@@ -1,0 +1,170 @@
+#!/usr/bin/env node
+// V31: final-runtime integration tests for Help, Vex, range, threat, and cover.
+const fs=require('node:fs'),vm=require('node:vm'),path=require('node:path');
+const html=fs.readFileSync(path.join(__dirname,'..','Solo_Realms_V18_Main.html'),'utf8');
+const scripts=[...html.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/gi)].map(m=>m[1]);
+if(scripts.length!==1)throw new Error('Expected one self-contained game runtime.');
+function el(id=''){
+ return {id,innerHTML:'',textContent:'',value:'',checked:false,dataset:{},style:{},attrs:{},files:[],
+  classList:{add(){},remove(){},contains(){return false},toggle(){}},addEventListener(){},removeEventListener(){},
+  appendChild(){},setAttribute(k,v){this.attrs[k]=String(v);},getAttribute(k){return this.attrs[k]??null;},
+  click(){},querySelector(){return null},querySelectorAll(){return []},focus(){},closest(){return null;}};
+}
+const app=el('app'),body=el('body'),head=el('head'),toast=el('toast');
+const nodes=new Map([['app',app],['toast',toast]]);
+const document={title:'',body,head,getElementById(id){return nodes.get(id)||null;},querySelector(){return null;},querySelectorAll(){return [];},createElement(tag){return el(tag);},addEventListener(){}};
+const storage=new Map(),session=new Map(),math=Object.create(Math);math.random=()=>.5;
+const context={
+ console,document,window:{},location:{protocol:'https:',search:'',href:'https://example.invalid/'},
+ localStorage:{getItem(k){return storage.has(k)?storage.get(k):null;},setItem(k,v){storage.set(k,String(v));},removeItem(k){storage.delete(k);}},
+ sessionStorage:{getItem(k){return session.has(k)?session.get(k):null;},setItem(k,v){session.set(k,String(v));},removeItem(k){session.delete(k);}},
+ URLSearchParams,URL,Blob,FileReader:function(){},setTimeout,clearTimeout,Math:math,Date,JSON,Map,Set,Array,Object,String,Number,Boolean,RegExp,Error,Promise,Intl,
+ performance:{now:()=>0},navigator:{onLine:true},crypto:require('node:crypto').webcrypto,AbortController,
+ fetch:async()=>{throw Error('Unexpected network request in V31 tests.');}
+};
+context.globalThis=context;
+vm.runInNewContext(scripts[0],context,{timeout:60000,filename:'Solo_Realms_V31_Combat_Interactions'});
+const T31=context.__SR31_TEST,T25=context.__SR25_TEST;
+if(!T31||T31.version!=='31.0.0'||!T25)throw new Error('V31/V25 final-runtime test interfaces are missing.');
+const checks=[];
+function assert(name,value,detail=''){checks.push({name,pass:!!value,detail:String(detail||'')});}
+function withUniforms(values,fn){
+ const prior=math.random,queue=values.slice();let used=0;
+ math.random=()=>{
+  used++;
+  if(!queue.length)return prior();
+  const value=Number(queue.shift());
+  if(!Number.isFinite(value)||value<1||value>20)return value;
+  return (value-0.5)/20;
+ };
+ try{return {value:fn(),used,remaining:queue.length};}finally{math.random=prior;}
+}
+function hero(name='Hero',extra={}){
+ return {id:'hero-1',name,classId:'Ranger',level:5,classLevels:{Ranger:5},
+  stats:{STR:12,DEX:16,CON:12,INT:10,WIS:12,CHA:10},hp:25,maxHp:25,tempHP:0,
+  conditions:[],activeEffects:[],feats:[],proficiencies:[],equipment:{},weapon:'Shortsword',
+  actionSpent:false,bonusActionSpent:false,reactionAvailable:true,...extra};
+}
+function installMp({shooter,helper,target,players}){
+ const heroPositions={};
+ players.forEach((p,i)=>heroPositions[p.id]={x:i+1,y:1});
+ T31.state={character:shooter,campaign:{companions:[],multiplayer:{players}},
+  combat:{round:1,enemies:[target],target:0,map:{width:30,height:8,scale:5,terrain:[]},heroPos:heroPositions[players[0].id],
+    mp:{heroPositions,turnOrder:[{kind:'hero',id:shooter.id}],index:0},helpedTarget:'Training Target',
+    helpedBy:helper.name,helpedById:(players.find(p=>p.character===helper)?.id||'')},log:[]};
+ return T31.state;
+}
+try{
+ assert('V31 repair layer is loaded by the generated standalone runtime',
+  T31.version==='31.0.0'&&html.includes("const SR31_VERSION='31.0.0';"));
+ assert('Builder routes solo and multiplayer weapon attacks through V31 weapon profiles',
+  (html.match(/sr31WeaponProfile\(c,dist\)/g)||[]).length===2);
+
+ // Advantage + Disadvantage cancel before selecting a die. Help is consumed once by
+ // an ally, but the helper cannot consume their own Help action.
+ const shooter=hero('Ally',{conditions:['poisoned']}),helper=hero('Helper');
+ const target={name:'Training Target',hp:20,maxHp:20,ac:12,pos:{x:3,y:1},conditions:[]};
+ const players=[{id:'shooter',name:'Ally',character:shooter,connected:true},{id:'helper',name:'Helper',character:helper,connected:true}];
+ installMp({shooter,helper,target,players});
+ const helpRoll=withUniforms([8],()=>T31.rollAttack(4,shooter,target,true));
+ assert('Help Advantage cancels attacker Disadvantage and uses one normal d20',
+  helpRoll.value.r===8&&!helpRoll.value.adv&&!helpRoll.value.dis&&helpRoll.used===1&&!T31.state.combat.helpedTarget,
+  JSON.stringify({roll:helpRoll.value,randomCalls:helpRoll.used}));
+ T31.state.combat.helpedTarget='Training Target';T31.state.combat.helpedBy='Helper';T31.state.combat.helpedById='helper';
+ const ownUse=T31.consumeHelp(helper,target);
+ assert('The helper cannot consume their own Help benefit',ownUse===false&&T31.state.combat.helpedTarget==='Training Target');
+
+ // Help expires at the start of the helper's next turn.
+ T31.beginHeroTurn(players[1]);
+ assert('Help expires when its helper starts their next turn',!T31.state.combat.helpedTarget&&!T31.state.combat.helpedById);
+
+ // Vex is combined before dice and consumed by the next attack against its marked target.
+ const vexActor=hero('Vex Ranger',{conditions:['poisoned'],vexTarget:'Training Target',vexAdvantage:true});
+ T31.state={character:vexActor,campaign:{companions:[]},combat:{round:1,enemies:[target],heroPos:{x:1,y:1},map:{width:8,height:6,terrain:[]}},log:[]};
+ const vexRoll=withUniforms([11],()=>T31.rollAttack(4,vexActor,target,true));
+ assert('Vex Advantage cancels Disadvantage and is consumed by the matching attack',
+  vexRoll.value.r===11&&!vexRoll.value.adv&&!vexRoll.value.dis&&vexActor.vexAdvantage===false&&!vexActor.vexTarget&&vexRoll.used===1);
+
+ // Vex survives the turn that grants it and expires at the end of the user's next turn.
+ const vexOwner=hero('Turn Tracker',{sr31TurnCount:4,vexTarget:'Training Target',vexAdvantage:true,vexExpiresAtTurnCount:5});
+ const ownerPlayer={id:'turn-owner',name:'Turn Tracker',character:vexOwner,connected:true};
+ const vexState=installMp({shooter:vexOwner,helper:hero('Other'),target,players:[ownerPlayer]});
+ vexState.combat.mp.turnOrder=[{kind:'hero',id:ownerPlayer.id}];
+ T31.advanceIndex();
+ const survivesGrantingTurn=vexOwner.vexAdvantage===true;
+ T31.beginHeroTurn(ownerPlayer);
+ T31.advanceIndex();
+ assert('Vex remains through the granting turn and expires after the next own turn',survivesGrantingTurn&&vexOwner.vexAdvantage===false&&vexOwner.sr31TurnCount===5);
+
+ // Spell-granted Advantage is included in the same cancellation step.
+ const spellActor=hero('Blessed Ranger',{conditions:['poisoned'],activeEffects:[{name:'Advantage effect',rounds:2,attackAdvantage:true}]});
+ T31.state={character:spellActor,campaign:{companions:[]},combat:{round:1,enemies:[target],heroPos:{x:1,y:1},map:{width:8,height:6,terrain:[]}},log:[]};
+ const spellRoll=withUniforms([6],()=>T31.rollAttack(3,spellActor,target,true));
+ assert('Spell-granted Advantage cancels an existing attack Disadvantage in one roll',
+  spellRoll.value.r===6&&!spellRoll.value.adv&&!spellRoll.value.dis&&spellRoll.used===1);
+
+ // Ranged threat excludes incapacitated foes, but a merely blinded enemy still threatens.
+ const rangedActor=hero('Archer'),threat={name:'Guard',hp:10,pos:{x:2,y:1},conditions:[]};
+ T31.state={character:rangedActor,campaign:{companions:[]},combat:{enemies:[threat],heroPos:{x:1,y:1},map:{width:8,height:6,terrain:[]}},log:[]};
+ const ordinaryThreat=T31.hasRangedThreat(rangedActor);
+ threat.conditions=['stunned'];const stunnedThreat=T31.hasRangedThreat(rangedActor);
+ threat.conditions=['blinded'];const blindedThreat=T31.hasRangedThreat(rangedActor);
+ assert('Nearby incapacitated enemies do not threaten ranged attacks; blinded enemies still do',
+  ordinaryThreat===true&&stunnedThreat===false&&blindedThreat===true);
+
+ // Normal/long ranges, thrown weapons, and reach weapons use distinct profiles.
+ const longbow=T31.weaponProfile(hero('Bow',{weapon:'Longbow'}),300);
+ const longbowBeyond=T31.weaponProfile(hero('Bow',{weapon:'Longbow'}),650);
+ const daggerMelee=T31.weaponProfile(hero('Dagger',{weapon:'Dagger'}),5);
+ const daggerThrown=T31.weaponProfile(hero('Dagger',{weapon:'Dagger'}),30);
+ const glaive=T31.weaponProfile(hero('Glaive',{weapon:'Glaive'}),10);
+ assert('Longbow enforces 150/600-ft bands and their maximum ceiling',
+  longbow.ranged&&longbow.normalRange===150&&longbow.longRange===600&&longbow.inRange&&longbowBeyond.inRange===false);
+ assert('Thrown dagger switches from melee at 5 ft to a 20/60-ft ranged profile',
+  !daggerMelee.ranged&&daggerMelee.maximum===5&&daggerThrown.ranged&&daggerThrown.normalRange===20&&daggerThrown.longRange===60&&daggerThrown.inRange);
+ assert('Reach weapons use 10-ft melee reach',!glaive.ranged&&glaive.reach===10&&glaive.inRange);
+
+ const longRangeActor=hero('Long Range',{_sr31LongRangeAttack:true});
+ T31.state={character:longRangeActor,campaign:{companions:[]},combat:{enemies:[],heroPos:{x:1,y:1},map:{width:8,height:6,terrain:[]}},log:[]};
+ const longRangeRoll=withUniforms([17,4],()=>T31.rollAttack(0,longRangeActor,target,false));
+ assert('Long-range weapon attacks impose Disadvantage before rolling',
+  longRangeRoll.value.r===4&&longRangeRoll.value.dis===true&&longRangeRoll.used===2);
+
+ // Solo monster attacks add terrain cover to AC.
+ const coverHero=hero('Covered Hero',{weapon:'Longsword',hp:20,maxHp:20});
+ const coverEnemy={name:'Bandit',hp:20,maxHp:20,ac:12,attack:1,damage:'1d4',pos:{x:3,y:1},conditions:[]};
+ T31.state={character:coverHero,campaign:{companions:[]},combat:{round:1,enemies:[coverEnemy],heroPos:{x:1,y:1},map:{width:8,height:6,terrain:[{x:2,y:1,kind:'cover'}]},initiativeOrder:[],turnIndex:0},log:[]};
+ const coverAttack=withUniforms([9,2],()=>T31.enemyAttack(coverEnemy));
+ assert('Solo monster attacks respect +2 terrain cover AC',
+  coverHero.hp===20&&coverAttack.value===undefined,
+  'hero HP='+coverHero.hp+'; expected no damage from d20 9 + 1 against AC 12');
+
+ // Monster ranged actions enforce maximum range and impose long-range Disadvantage.
+ const monsterHero=hero('Monster Target',{hp:20,maxHp:20});
+ const archer={name:'Test Archer',hp:20,maxHp:20,attack:0,pos:{x:1,y:1},speed:30,conditions:[]};
+ const player={id:'solo',name:'Monster Target',character:monsterHero};
+ const action={name:'Longshot',description:'Ranged Weapon Attack: +0 to hit, range 30/120 ft.',damage:[{damage_dice:'1d4',type:'piercing'}]};
+ T31.state={character:monsterHero,campaign:{companions:[]},combat:{round:1,enemies:[archer],heroPos:{x:15,y:1},map:{width:30,height:6,terrain:[]}},log:[]};
+ const outOfRange=T31.monsterAction(archer,action,{player,pos:{x:27,y:1}});
+ const longShot=withUniforms([17,4,2],()=>T31.monsterAction(archer,action,{player,pos:{x:15,y:1}}));
+ assert('Monster stat-block ranged attacks cannot exceed their long-range maximum',outOfRange===false&&monsterHero.hp===20);
+ assert('Monster stat-block attacks beyond normal range roll with Disadvantage',
+  longShot.value===true&&archer.lastAttackRoll?.dis===true&&archer.lastAttackRoll?.r===4);
+
+ // Mastery activation is hit-based even when immunity prevents HP loss.
+ const masteryHero=hero('Ranger',{weapon:'Shortsword',weaponMastery:'Vex',weaponMasteries:['Shortsword']});
+ const immuneTarget={name:'Immune Target',hp:20,maxHp:20,ac:10,immunities:['all'],conditions:[]};
+ T31.state={character:masteryHero,campaign:{companions:[]},combat:{round:1,enemies:[immuneTarget],heroPos:{x:1,y:1},map:{width:8,height:6,terrain:[]}},log:[]};
+ const priorRoll={r:15,total:20,adv:false,dis:false};
+ masteryHero.lastAttackRoll=priorRoll;
+ const hit=T31.rollHit(masteryHero,immuneTarget,{x:1,y:1});
+ T31.applyMastery(immuneTarget,masteryHero,'Shortsword',priorRoll,hit,0);
+ assert('A successful weapon hit still applies Vex when the target is immune to damage',
+  hit===true&&masteryHero.vexTarget==='Immune Target'&&masteryHero.vexAdvantage===true);
+
+ assert('Grid movement retains the Manhattan-distance convention',
+  T31.distance({x:1,y:1},{x:2,y:2})===10);
+ for(const item of checks)console.log((item.pass?'PASS ':'FAIL ')+item.name+(item.detail?' — '+item.detail:''));
+ console.log('\nRESULT '+checks.filter(item=>item.pass).length+'/'+checks.length+' V31 combat interaction assertions passed');
+ if(checks.some(item=>!item.pass))process.exitCode=1;
+}catch(error){console.error(error);process.exitCode=1;}

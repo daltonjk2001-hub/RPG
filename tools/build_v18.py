@@ -30,6 +30,7 @@ CONDITION_ENGINE = ROOT / "source" / "SR29_CONDITION_ENGINE.js"
 GRAPPLE_GAMEPLAY = ROOT / "source" / "SR29_GRAPPLE_GAMEPLAY.js"
 DEATH_SAVES = ROOT / "source" / "SR29_DEATH_SAVES.js"
 ATTACK_SAVE_REPAIR = ROOT / "source" / "SR30_ATTACK_SAVE_REPAIR.js"
+COMBAT_INTERACTIONS = ROOT / "source" / "SR31_COMBAT_INTERACTIONS.js"
 D20_INVENTORY = ROOT / "tools" / "audit_d20_inventory.py"
 SAVE_GUARD = ROOT / "source" / "SR22_SAVE_GUARD.js"
 LEGACY_LEDGER = ROOT / "source" / "SR22_LEGACY_LEDGER.js"
@@ -135,6 +136,7 @@ def build_runtime() -> str:
     grapple_gameplay = GRAPPLE_GAMEPLAY.read_text(encoding="utf-8").rstrip()
     death_saves = DEATH_SAVES.read_text(encoding="utf-8").rstrip()
     attack_save_repair = ATTACK_SAVE_REPAIR.read_text(encoding="utf-8").rstrip()
+    combat_interactions = COMBAT_INTERACTIONS.read_text(encoding="utf-8").rstrip()
     save_guard = SAVE_GUARD.read_text(encoding="utf-8").rstrip()
     legacy_ledger = LEGACY_LEDGER.read_text(encoding="utf-8").rstrip()
 
@@ -144,6 +146,53 @@ def build_runtime() -> str:
     # Remove only the final wrapper close so the additive systems layer remains
     # inside the same application scope.
     base = base.rstrip()[:-5].rstrip() + "\n\n"
+    # V31 weapon range profile must exist before legacy startup self-tests invoke multiplayer attacks.
+    v31_weapon_profile_prelude = r"""const SR31_EARLY_RANGED_WEAPONS=Object.freeze({
+  Longbow:[150,600],Stormbow:[150,600],Shortbow:[80,320],
+  LightCrossbow:[80,320],CrossbowLight:[80,320],
+  HeavyCrossbow:[100,400],CrossbowHeavy:[100,400],
+  HandCrossbow:[30,120],CrossbowHand:[30,120],
+  Sling:[30,120],Dart:[20,60],Blowgun:[25,100],Net:[5,15],
+  Musket:[40,120],Pistol:[30,90]
+});
+const SR31_EARLY_THROWN_WEAPONS=Object.freeze({
+  Dagger:[20,60],Handaxe:[20,60],Javelin:[30,120],
+  Spear:[20,60],Trident:[20,60],LightHammer:[20,60]
+});
+const SR31_EARLY_REACH_WEAPONS=new Set(['Glaive','Halberd','Pike','Whip','Lance']);
+function sr31WeaponName(actor){
+  const value=actor?.weapon??actor?.equipment?.weapon??actor?.equipment?.mainHand??'';
+  if(value&&typeof value==='object')return String(value.name??value.item??value.id??'');
+  return String(value||'');
+}
+function sr31WeaponProfile(actor,distance=0){
+  const name=sr31WeaponName(actor),weapon=WEAPONS?.[name]||{},item=actor?.equipment?.mainHand&&typeof actor.equipment.mainHand==='object'?actor.equipment.mainHand:{};
+  const props=[weapon.properties,item.properties].flatMap(value=>Array.isArray(value)?value:(value?[value]:[])).map(value=>String(value).toLowerCase()).join(' ');
+  const rangeValue=weapon.range??weapon.normalRange??item.range??item.normalRange??'';
+  let normal=0,long=0;
+  if(typeof rangeValue==='number')normal=rangeValue;
+  else{
+    const match=String(rangeValue||'').match(/(\d+)\s*(?:\/\s*(\d+))?/);
+    if(match){normal=Number(match[1]);long=Number(match[2]||0);}
+  }
+  const staticRanged=SR31_EARLY_RANGED_WEAPONS[name];
+  const thrown=!!SR31_EARLY_THROWN_WEAPONS[name]||/\bthrown\b/.test(props);
+  const thrownRange=SR31_EARLY_THROWN_WEAPONS[name];
+  const isAlwaysRanged=!!staticRanged||/^(ranged|ammunition)$/.test(String(weapon.category||weapon.type||item.category||'').toLowerCase())&&!thrown;
+  if(staticRanged){normal=staticRanged[0];long=staticRanged[1];}
+  if(thrown&&distance>5&&!isAlwaysRanged){
+    const r=thrownRange||[normal||20,long||60];normal=r[0];long=r[1];
+  }
+  const reach=Number(weapon.reach??item.reach)||((SR31_EARLY_REACH_WEAPONS.has(name)||/\breach\b/.test(props))?10:5);
+  const ranged=isAlwaysRanged||(thrown&&distance>5);
+  if(ranged){normal=Math.max(1,normal||60);long=Math.max(normal,long||normal);}
+  const maximum=ranged?long:reach;
+  return {name,ranged,thrown,normalRange:ranged?normal:0,longRange:ranged?long:0,reach,maximum,inRange:Number(distance)<=maximum};
+}"""
+    if base.count("(()=>{\n'use strict';\n") != 1:
+        raise SystemExit("Expected one V17 application-scope opening for the V31 range-profile prelude.")
+    base = base.replace("(()=>{\n'use strict';\n", "(()=>{\n'use strict';\n" + v31_weapon_profile_prelude + "\n", 1)
+
 
     # V29: retain each condition application independently and expire it through
     # the canonical per-instance engine at the round boundary.
@@ -283,6 +332,86 @@ def build_runtime() -> str:
     if base.count(prone_target_attack_distance) != 1:
         raise SystemExit("Expected one active V13.7 Prone target distance rule.")
     base = base.replace(prone_target_attack_distance, prone_target_attack_replacement)
+
+    # V31 — make the active weapon paths use one modifier decision before rolling.
+    # Help is target-specific and consumed by the first ally (never its helper).
+    v31_modifier_block = """  // A nearby, capable hostile creature makes ranged weapon and ranged spell attacks harder.
+  if(!melee&&state.combat?.mp){
+    const owner=(state.campaign?.multiplayer?.players||[]).find(p=>p.character===actor);
+    if(owner){
+      const pos=sr12PlayerPos(owner.id),threat=state.combat.enemies?.some(e=>e.hp>0&&sr12Distance(e.pos,pos)<=5&&!sr13HasCondition(e,'incapacitated')&&!sr13HasCondition(e,'stunned')&&!sr13HasCondition(e,'paralyzed')&&!sr13HasCondition(e,'unconscious')&&!sr13HasCondition(e,'blinded')&&!e.invisible);
+      if(threat)dis=true;
+    }
+  }"""
+    if base.count(v31_modifier_block) != 1:
+        raise SystemExit("Expected the one active V13.7 ranged-threat modifier block.")
+    base = base.replace(v31_modifier_block, """  // V31 combines Advantage and Disadvantage sources before rolling.
+  if(actor?.vexTarget===target?.name&&actor?.vexAdvantage)adv=true;
+  if(globalThis.__SR31_FORCE_HELP_ADVANTAGE===true)adv=true;
+  if(typeof sr18ActiveEffect==='function'&&sr18ActiveEffect(actor).some(effect=>effect.attackAdvantage))adv=true;
+  if(actor?.sapRounds>0||actor?.attackMode==='disadvantage')dis=true;
+  if(!melee&&actor?._sr31ThreatenedRanged===true)dis=true;
+  if(!melee&&actor?._sr31LongRangeAttack===true)dis=true;""")
+    v31_vex_roll_tail = """  if(adv&&dis){adv=false;dis=false;}
+  const r1=die(20),r2=(adv||dis)?die(20):r1,r=adv?Math.max(r1,r2):dis?Math.min(r1,r2):r1;
+  return {r,r1,r2,adv,dis,total:r+base};"""
+    if base.count(v31_vex_roll_tail) != 1:
+        raise SystemExit("Expected the active V13.7 single d20 roll return.")
+    base = base.replace(v31_vex_roll_tail, """  if(adv&&dis){adv=false;dis=false;}
+  const r1=die(20),r2=(adv||dis)?die(20):r1,r=adv?Math.max(r1,r2):dis?Math.min(r1,r2):r1;
+  const vexConsumed=actor?.vexTarget===target?.name&&actor?.vexAdvantage;
+  if(vexConsumed){actor.vexAdvantage=false;delete actor.vexTarget;delete actor.vexExpiresRound;}
+  return {r,r1,r2,adv,dis,total:r+base};""")
+
+    # Solo weapon attacks: use normal/long range and weapon reach, not one collapsed range.
+    old_solo_weapon_gate = (
+        "const w=WEAPONS[c.weapon]||WEAPONS.Dagger,range=sr9WeaponRange(),dist=sr9Dist(b.heroPos,e.pos),ranged=range>5;"
+        "if(dist>range){toast(" + chr(96) + "Target is " + chr(36) + "{dist} ft away; your weapon reaches " + chr(36) + "{range} ft." + chr(96) + ");return;}"
+        "if(!ranged&&dist>5){toast('Move adjacent to make a melee attack.');return;}"
+    )
+    if base.count(old_solo_weapon_gate) != 1:
+        raise SystemExit("Expected one active solo V11 weapon range gate.")
+    base = base.replace(old_solo_weapon_gate,
+        "const w=WEAPONS[c.weapon]||WEAPONS.Dagger,dist=sr9Dist(b.heroPos,e.pos),profile=sr31WeaponProfile(c,dist),ranged=profile.ranged,range=profile.maximum;"
+        "if(!profile.inRange){toast('Target is '+dist+' ft away; your weapon reaches '+range+' ft.');return;}"
+    )
+    solo_roll_begin = "const ability=ranged?'DEX':(w.finesse&&mod(c.stats.DEX)>mod(c.stats.STR)?'DEX':'STR'),bonus=mod(c.stats[ability])+profBonus()+(w.bonus||0)+(c.attackBuff||0),threatened=ranged&&sr9Living().some(x=>sr9Dist(x.pos,b.heroPos)<=5),roll=sr11RollAttack(bonus,c,e,!ranged);"
+    solo_roll_end = "const cover=sr11Cover(e.pos,b.heroPos)"
+    if base.count(solo_roll_begin) != 1 or base.count(solo_roll_end) != 1:
+        raise SystemExit("Expected one active solo V11 attack roll and cover calculation.")
+    base = base.replace(solo_roll_begin + "if(threatened&&!roll.dis){if(roll.adv){roll.r=die(20);roll.r1=roll.r;roll.r2=roll.r;roll.total=roll.r+bonus;roll.adv=false;}else{const r2=die(20),r=Math.min(roll.r,r2);roll.r2=r2;roll.r=r;roll.total=r+bonus;roll.dis=true;}}"+solo_roll_end,
+        "const ability=ranged?'DEX':(w.finesse&&mod(c.stats.DEX)>mod(c.stats.STR)?'DEX':'STR'),bonus=mod(c.stats[ability])+profBonus()+(w.bonus||0)+(c.attackBuff||0);"
+        "c._sr31RangedWeaponAttack=ranged;c._sr31LongRangeAttack=ranged&&dist>profile.normalRange;let roll;"
+        "try{roll=sr11RollAttack(bonus,c,e,!ranged);}finally{delete c._sr31RangedWeaponAttack;delete c._sr31LongRangeAttack;}"
+        + solo_roll_end
+    )
+
+    # Multiplayer weapons use the same profile. Help and nearby-threat modifiers
+    # are no longer applied after the d20 has already been selected.
+    mp_weapon_gate = (
+        "const w=WEAPONS[c.weapon]||WEAPONS.Dagger,dist=sr12Distance(sr12PlayerPos(player.id),e.pos),longWeapons=['Longbow','Shortbow','LightCrossbow','HeavyCrossbow'];"
+        "const ranged=longWeapons.includes(c.weapon)||(dist>5&&sr9WeaponRange()>5),range=ranged?sr9WeaponRange():5;"
+        "\n  if(dist>range){toast(" + chr(96) + "Target is " + chr(36) + "{dist} ft away; this attack reaches " + chr(36) + "{range} ft." + chr(96) + ");return false;}"
+    )
+    if base.count(mp_weapon_gate) != 1:
+        raise SystemExit("Expected one active multiplayer weapon range gate.")
+    base = base.replace(mp_weapon_gate,
+        "const w=WEAPONS[c.weapon]||WEAPONS.Dagger,dist=sr12Distance(sr12PlayerPos(player.id),e.pos),profile=sr31WeaponProfile(c,dist),ranged=profile.ranged,range=profile.maximum;"
+        "if(!profile.inRange){toast('Target is '+dist+' ft away; this attack reaches '+range+' ft.');return false;}"
+    )
+    mp_roll_begin = "const ability=ranged?'DEX':(w.finesse&&mod(c.stats.DEX)>mod(c.stats.STR)?'DEX':'STR'),bonus=mod(c.stats[ability])+profBonus()+(w.bonus||0)+(c.attackBuff||0),threatened=ranged&&state.combat.enemies.some(x=>x.hp>0&&sr12Distance(x.pos,sr12PlayerPos(player.id))<=5),automaticCritical=sr29CriticalOnHit(e,{hit:true,distance:dist});"
+    mp_roll_end = "const cover=sr11Cover(e.pos,sr12PlayerPos(player.id))"
+    mp_old_postroll = """  let roll=sr11RollAttack(bonus,c,e,!ranged);
+  if(b.helpedTarget===e.name){const second=die(20);if(roll.dis){roll={...roll,r:roll.r,total:roll.total,adv:false,dis:true};}else{roll={...roll,r:Math.max(roll.r,second),r2:second,total:Math.max(roll.r,second)+bonus,adv:true,dis:false};}delete b.helpedTarget;delete b.helpedBy;}
+  if(threatened&&!roll.dis){const second=die(20),a=roll.r,r=Math.min(a,second);roll={...roll,r,r2:second,total:r+bonus,adv:false,dis:true};}
+  """
+    if base.count(mp_roll_begin) != 1 or base.count(mp_roll_end) != 1 or base.count(mp_old_postroll) != 1:
+        raise SystemExit("Expected one active multiplayer attack modifier block.")
+    base = base.replace(mp_roll_begin + "\n" + mp_old_postroll + mp_roll_end,
+        "const ability=ranged?'DEX':(w.finesse&&mod(c.stats.DEX)>mod(c.stats.STR)?'DEX':'STR'),bonus=mod(c.stats[ability])+profBonus()+(w.bonus||0)+(c.attackBuff||0),automaticCritical=sr29CriticalOnHit(e,{hit:true,distance:dist});\n"
+        "  c._sr31RangedWeaponAttack=ranged;c._sr31LongRangeAttack=ranged&&dist>profile.normalRange;let roll;try{roll=sr11RollAttack(bonus,c,e,!ranged);}finally{delete c._sr31RangedWeaponAttack;delete c._sr31LongRangeAttack;}\n  "
+        + mp_roll_end
+    )
 
     attack_checks = [
         ("roll.r===20||(roll.r!==1&&roll.total>=ac)", "sr25AttackSuccess(roll,ac)", 3),
@@ -609,7 +738,7 @@ def build_runtime() -> str:
     )
 
     # V29 long casts use the same V7 regular/Pact slot pools as ordinary casts.
-    combined = base + save_guard + "\n\n" + legacy_ledger + "\n\n" + layer + "\n\n" + studio + "\n\n" + behavior + "\n\n" + gameplay + "\n\n" + screen_layout + "\n\n" + playtest_hardening + "\n\n" + director + "\n\n" + custom_ai_dm + "\n\n" + rules_contract + "\n\n" + condition_engine + "\n\n" + grapple_gameplay + "\n\n" + death_saves + "\n\n" + attack_save_repair + "\n})();\n"
+    combined = base + save_guard + "\n\n" + legacy_ledger + "\n\n" + layer + "\n\n" + studio + "\n\n" + behavior + "\n\n" + gameplay + "\n\n" + screen_layout + "\n\n" + playtest_hardening + "\n\n" + director + "\n\n" + custom_ai_dm + "\n\n" + rules_contract + "\n\n" + condition_engine + "\n\n" + grapple_gameplay + "\n\n" + death_saves + "\n\n" + attack_save_repair + "\n\n" + combat_interactions + "\n})();\n"
     required_contracts = {
         "six four-hour watches per calendar day": "const SR18_WATCHES_PER_DAY=6;",
         "V21 four-hour watch integration": "const SR21_WORLD_CLOCK_CONTRACT='four-hour-watches-v1';",
@@ -622,6 +751,7 @@ def build_runtime() -> str:
         "V29.1 live grapple gameplay adapter": "const SR29_GRAPPLE_GAMEPLAY_VERSION='29.1.0';",
         "V29.73 player-friendly long-cast completion": "const SR29_DEATH_SAVES_VERSION='29.73.0';",
         "V30 final attack/save repair layer": "const SR30_VERSION='30.0.0';",
+        "V31 unified combat interactions": "const SR31_VERSION='31.0.0';",
         "2024 Dragonborn species is supported by the ancestry schema": "ANCESTRIES.Dragonborn={",
     }
     subprocess.run([sys.executable, str(D20_INVENTORY), "--check"], input=combined, text=True, cwd=ROOT, check=True)
@@ -632,7 +762,7 @@ def build_runtime() -> str:
 
 
 def main() -> None:
-    for path in (SRC, SAVE_GUARD, LEGACY_LEDGER, LAYER, STUDIO, BEHAVIOR, GAMEPLAY, SCREEN_LAYOUT, PLAYTEST_HARDENING, DIRECTOR, CUSTOM_AI_DM, RULES_CONTRACT, CONDITION_ENGINE, GRAPPLE_GAMEPLAY, DEATH_SAVES, ATTACK_SAVE_REPAIR, D20_INVENTORY, THEME_CSS, BASE_HTML, MANIFEST, SERVICE_WORKER):
+    for path in (SRC, SAVE_GUARD, LEGACY_LEDGER, LAYER, STUDIO, BEHAVIOR, GAMEPLAY, SCREEN_LAYOUT, PLAYTEST_HARDENING, DIRECTOR, CUSTOM_AI_DM, RULES_CONTRACT, CONDITION_ENGINE, GRAPPLE_GAMEPLAY, DEATH_SAVES, ATTACK_SAVE_REPAIR, COMBAT_INTERACTIONS, D20_INVENTORY, THEME_CSS, BASE_HTML, MANIFEST, SERVICE_WORKER):
         require_file(path)
 
     combined = build_runtime()

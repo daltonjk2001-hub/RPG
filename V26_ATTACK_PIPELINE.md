@@ -113,3 +113,14 @@ The older `enemyTurn`, `sr3EnemyStrike`, `sr4EnemyPhase`, `sr5TacticalAction`, `
 The builder continues to enforce exact expected counts for all ten source expressions. V25 generated-runtime tests now require the ten typed-result call sites and assert that only the Boolean helper declaration remains. The V30 P2 final-runtime suite seeds natural-20 companion, legacy downed-companion, and Monk Focus attacks to verify extra dice and undoubled flat modifiers.
 
 This closes the direct-total critical-result information-loss finding for the reviewed live paths. It does not close the wider Help/Vex/cover/range matrix or replace solo and two-device multiplayer playtests.
+
+
+---
+
+## V31 follow-up — Help, Vex, cover and range interactions repaired
+
+The V31 integration repair consolidates active attack Advantage/Disadvantage sources before rolling, including Help, Vex, spell-granted Advantage, threatened ranged attacks and long-range penalties. Multiplayer Help is target-specific, ally-only, single-use and expires at the helper's next turn. Active solo and multiplayer weapon attacks now dispatch supported weapon masteries; hit-triggered effects use the resolved attack result even when immunity prevents HP loss.
+
+Solo and stat-block monster attacks now respect mapped cover. Player weapon range distinguishes normal range, long range, maximum range, thrown attacks and reach. Monster stat-block ranged actions enforce normal/long range and reject attacks beyond the long-range maximum. The existing Manhattan grid metric remains unchanged: a one-square diagonal distance is 10 feet.
+
+Seeded final-runtime regressions are in `tests/solo_realms_v31_combat_interactions_test.cjs`, included in `tests/run_v18.sh`. V31 findings are considered closed only after both full regression and V18 hardening workflows pass. Automated checks do not replace manual solo/two-device co-op playtesting.
