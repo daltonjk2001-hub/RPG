@@ -172,6 +172,26 @@ try{
   nested.status==='committed'&&nested.revision===beforeNestedRevision+1&&T33.events.length===beforeNestedEvents+1&&
   nestedTx.commandTypes.includes('damage.apply')&&nested.result.nestedResult?.applied===2);
 
+ const worldRequest=T33.buildRequest('time_advance',{actor:T33.state.character,
+  expectedRevision:T33.revision(),idempotencyKey:'v33:world-state-result'});
+ const worldPlan=plan(command('time.advance',{payload:{minutes:1}}),'Advance campaign world');
+ const worldAdvance=T33.run(worldRequest,worldPlan,()=>{
+  T33.state.campaign.sr18={clock:{day:2,watch:1,actionTicks:1},factions:[],events:[],rumors:[],actionLedger:[]};
+  return T33.state.campaign.sr18;
+ });
+ const worldTx=T33.transactions[T33.transactions.length-1];
+ const worldReplay=T33.run(worldRequest,worldPlan,()=>{throw Error('World replay must not run the executor.');});
+ assert('Large world-ledger return values are journaled by revision-bound state reference',
+  worldAdvance.status==='committed'&&worldTx.result?.kind==='state-reference'&&worldReplay.status==='replayed'&&
+  worldReplay.result===T33.state.campaign.sr18&&worldReplay.resultAvailable===true);
+ const worldRevision=T33.revision();
+ T33.run(request('v33:mutate-after-world',worldRevision),plan(command()),()=>{
+  T33.state.character.gold-=1;return true;
+ });
+ const oldWorldReplay=T33.run(worldRequest,worldPlan,()=>{throw Error('Stale world replay must not execute.');});
+ assert('A prior state-reference replay does not expose a newer world state as the old result',
+  oldWorldReplay.status==='replayed'&&oldWorldReplay.resultAvailable===false&&oldWorldReplay.result===undefined);
+
  const invalidPayload=T33.validatePlan({commands:[{type:'legacy.invoke',actorId:'hero-33',payload:{bad:'x'.repeat(2000)}}]});
  assert('Oversized command payloads fail schema validation',!invalidPayload.ok&&invalidPayload.errors.some(x=>x.includes('payload-string-too-long')));
 
