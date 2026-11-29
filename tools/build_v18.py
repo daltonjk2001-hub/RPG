@@ -301,6 +301,7 @@ def build_runtime() -> str:
     base = base.replace(v31_modifier_block, """  // V31 combines Advantage and Disadvantage sources before rolling.
   if(actor?.vexTarget===target?.name&&actor?.vexAdvantage)adv=true;
   if(typeof sr31ConsumeHelpAdvantage==='function'&&sr31ConsumeHelpAdvantage(actor,target))adv=true;
+  if(typeof sr18ActiveEffect==='function'&&sr18ActiveEffect(actor).some(effect=>effect.attackAdvantage))adv=true;
   if(actor?.sapRounds>0||actor?.attackMode==='disadvantage')dis=true;
   if(!melee&&typeof sr31HasRangedThreatenedActor==='function'&&sr31HasRangedThreatenedActor(actor))dis=true;
   if(!melee&&actor?._sr31LongRangeAttack===true)dis=true;""")
