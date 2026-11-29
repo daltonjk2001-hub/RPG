@@ -544,7 +544,21 @@ sr16RecordPlayerAction=function(text,options={}){const out=sr18RecordActionBase(
 const sr18TravelBase=travelRegion;
 travelRegion=function(index){const beforeDay=Number(state.campaign?.day)||1,beforeLocation=state.campaign?.location,beforeRegion=state.campaign?.region;const out=sr18TravelBase(index);if(state.campaign&&out!==false&&(Number(state.campaign.day)!==beforeDay||state.campaign.location!==beforeLocation||state.campaign.region!==beforeRegion)){const delta=Math.max(0,(Number(state.campaign.day)||beforeDay)-beforeDay);sr18AdvanceWorld('travel',delta||1);}return out;};
 const sr18LongRestBase=longRest;
-longRest=function(){const before=Number(state.campaign?.day)||1;const out=sr18LongRestBase();if(state.campaign&&Number(state.campaign.day)>before)sr18AdvanceWorld('long rest',Number(state.campaign.day)-before);return out;};
+longRest=function(){
+ const before=Number(state.campaign?.day)||1;
+ const out=sr18LongRestBase();
+ if(state.campaign&&Number(state.campaign.day)>before){
+  // The resource-aware V15 Long Rest already advances campaign.day. Synchronize
+  // the world clock and record one action tick; do not advance the same days twice.
+  const world=sr18EnsureWorld();
+  if(world){
+   world.clock.day=Math.max(Number(world.clock.day)||before,Number(state.campaign.day)||before);
+   world.clock.watch=1;
+  }
+  sr18AdvanceWorld('action',0);
+ }
+ return out;
+};
 const sr18JournalBase=journalPage;
 journalPage=function(){let html=sr18JournalBase();const w=sr18EnsureWorld();if(!w)return html;const faction=w.factions.map(f=>`<div class="item-row"><div><strong>${esc(f.name)}</strong><p class="tagline">${esc(f.goal)}</p></div><span class="pill">Pressure ${f.pressure}/6</span></div>`).join('');const events=w.events.slice(0,8).map(e=>`<div class="feed-entry"><strong>Day ${e.day} · ${esc(e.kind)}</strong><p>${esc(e.text)}</p></div>`).join('')||'<p class="muted smalltext">No major world developments yet.</p>';const rumors=w.rumors.slice(0,4).map(r=>`<div class="item-row"><span>${esc(r.text)}</span><span class="tagline">Day ${r.day}</span></div>`).join('');const panel=`<section class="card"><div class="eyebrow">V18 · Living world ledger</div><h3>Time, factions & world pressure</h3><p class="smalltext muted">Day ${w.clock.day} · Watch ${w.clock.watch} · ${w.clock.actionTicks} tracked actions. Groups pursue goals while the party rests, travels and makes decisions; clocks create optional developments rather than forcing encounters.</p>${faction}<h3 style="margin-top:12px">Recent developments</h3>${events}<h3 style="margin-top:12px">Rumors in circulation</h3>${rumors||'<p class="muted smalltext">No current rumors.</p>'}</section>`;return html.replace('<section class="card"><h3>Chronicle history</h3>',panel+'<section class="card"><h3>Chronicle history</h3>');};
 const sr18AIContextBase=srAIContext;
