@@ -402,3 +402,17 @@ These are implemented foundations with explicitly bounded scopes. They do not pr
 - Production-grade co-op authority, real two-device reconnect/concurrency validation, and human multi-session playtests.
 
 The V32 audit snapshot is recorded in [V32_REPOSITORY_AUDIT.md](V32_REPOSITORY_AUDIT.md). The V33 transaction design is recorded in [V33_ACTION_TRANSACTION_ARCHITECTURE.md](V33_ACTION_TRANSACTION_ARCHITECTURE.md), and V34 typed-command scope is recorded in [V34_TYPED_COMMAND_MIGRATION.md](V34_TYPED_COMMAND_MIGRATION.md) and [V34_ACTIVE_COMMAND_INVENTORY.md](V34_ACTIVE_COMMAND_INVENTORY.md). The next code work should advance Phase 1 and the P0/P1 workstreams in DND_IMPLEMENTATION_BACKLOG.md, not add another isolated feature. The design is the destination; the roadmap is the controlled path to reach it.
+
+
+## V35 — domain ledger and remaining architecture boundary
+
+V35 advances Phase 1 with a persisted domain-event ledger, direct-write source inventory, pure precondition planners, transaction replay protection during compaction, rules/DC provenance, a non-executable content import contract, and stronger host-authoritative co-op session authorization.
+
+This does **not** complete all architecture work. Legacy effects still execute inside the V33 transaction boundary; the V35 planners are pure precondition/planning functions, not replacements for every deterministic feature/spell/combat handler. The DC and house-rule provenance layer still needs a per-resolver caller audit. The source audit is lexical and requires manual semantic review. A faithful 2014 profile, full account identity and live two-device validation remain outstanding.
+
+V35 source inventory, import/license/checksum boundaries and test requirements are documented in:
+- [V35 domain architecture](V35_DOMAIN_ARCHITECTURE.md)
+- [V35 active mutation inventory](V35_ACTIVE_MUTATION_INVENTORY.md)
+- [V35 content provenance](V35_CONTENT_PROVENANCE.md)
+
+Merge V33, V34 and V35 only in dependency order after each head has its required Node 20/Node 22 checks and release-integrity validation. A prior green run on a parent branch is not evidence for a later child head.
