@@ -22,7 +22,7 @@ WRITE_PATTERNS = {
     "inventory": re.compile(r"\.inventory(?:\?\.)?(?:\.push|\.splice|\.filter)\s*\(|\.inventory\s*="),
     "inventory_alias": re.compile(r"\b(?:inventory|inv)\s*\.\s*(?:push|splice|pop|shift|unshift)\s*\("),
     "gold": re.compile(r"\.(?:gold|gp)\s*(?:\+\+|--|[+\-*/]?=)"),
-    "materials": re.compile(r"\.(?:materials|crafting\.materials)(?:\[[^\]]+\])?\s*(?:\+\+|--|[+\-*/]?=)"),
+    "materials": re.compile(r"\.(?:materials|crafting\.materials)(?:\.[A-Za-z_$][\w$]*|\[[^\]]+\])?\s*(?:\+\+|--|[+\-*/]?=)"),
     "resource_or_turn": re.compile(
         r"\.(?:hp|maxHp|tempHP|tempHp|gold|gp|xp|exhaustion|"
         r"resourcesByClass|spellSlotsByLevel|spellSlots|maxSpellSlots|pactSlotsByLevel|"
