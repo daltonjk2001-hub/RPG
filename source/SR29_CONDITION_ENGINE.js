@@ -1078,22 +1078,14 @@ if(typeof sr133HeroSave==='function') {
 }
 if(typeof sr12ApplyDamage==='function') {
   const sr29PriorEnemyDamage=sr12ApplyDamage;
-  sr12ApplyDamage=function(enemy,amount,type='physical') {
-    if(!enemy||!sr29Has(enemy,'petrified'))return sr29PriorEnemyDamage(enemy,amount,type);
-    const key=String(type||'physical').toLowerCase();
-    const immunities=(enemy.immunities||[]).map(x=>String(x).toLowerCase());
-    const resistances=(enemy.resistances||[]).map(x=>String(x).toLowerCase());
-    const vulnerabilities=(enemy.vulnerabilities||[]).map(x=>String(x).toLowerCase());
-    const immune=immunities.includes(key)||immunities.includes('all');
-    const resistant=true; // Petrified always grants resistance to every damage type.
-    const vulnerable=vulnerabilities.includes(key);
-    let dealt=Math.max(0,Number(amount)||0);
-    if(immune)dealt=0;
-    else if(resistant!==vulnerable)dealt=resistant?Math.floor(dealt/2):dealt*2;
-    enemy.hp=Math.max(0,Number(enemy.hp||0)-dealt);
-    enemy.lastDamageType=key;
-    if((key==='fire'||key==='acid')&&enemy.role==='regenerator')enemy.regenerationStopped=true;
-    return dealt;
+  sr12ApplyDamage=function(enemy,amount,type='physical',...args) {
+    if(!enemy||!sr29Has(enemy,'petrified'))return sr29PriorEnemyDamage.call(this,enemy,amount,type,...args);
+    const original=Array.isArray(enemy.resistances)?enemy.resistances:null;
+    const resistances=original?original.slice():[];
+    if(!resistances.some(x=>String(x).toLowerCase()==='all'))resistances.push('all');
+    enemy.resistances=resistances;
+    try{return sr29PriorEnemyDamage.call(this,enemy,amount,type,...args);}
+    finally{if(original)enemy.resistances=original;else delete enemy.resistances;}
   };
   if(globalThis.__SR29_TEST)globalThis.__SR29_TEST.applyEnemyDamage=sr12ApplyDamage;
 }
