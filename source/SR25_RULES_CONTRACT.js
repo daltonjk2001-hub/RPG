@@ -7,7 +7,7 @@ const SR25_REQUEST_SCHEMA = 'solo-realms-mechanic-request-v1';
 const SR25_RESULT_SCHEMA = 'solo-realms-mechanic-result-v1';
 const SR25_D20_MECHANICS = Object.freeze(['ability-check', 'saving-throw', 'attack']);
 const SR25_MECHANICS = Object.freeze([
-  'none', 'ability-check', 'saving-throw', 'attack', 'contest',
+  'none', 'ability-check', 'group-ability-check', 'opposed-ability-check', 'saving-throw', 'attack', 'contest',
   'spell', 'resource-time', 'clarification', 'unsupported'
 ]);
 const SR25_ABILITIES = Object.freeze(['STR', 'DEX', 'CON', 'INT', 'WIS', 'CHA']);
@@ -187,6 +187,33 @@ function sr25ValidateMechanicRequest(value) {
     if (!sr25IsRecord(context)) throw new Error('Mechanic context must be a plain object.');
     const contextText = JSON.stringify(context);
     if (contextText.length > 20000) throw new Error('Mechanic context exceeds 20,000 characters.');
+    if(mechanic==='group-ability-check'||mechanic==='opposed-ability-check'){
+      const participants=context.participants;
+      const expected=mechanic==='opposed-ability-check'?2:null;
+      if(!Array.isArray(participants)||participants.length<1||participants.length>20||
+         (expected!==null&&participants.length!==expected)){
+        throw new Error(mechanic==='opposed-ability-check'
+          ?'An opposed ability check requires exactly two participants.'
+          :'A group ability check requires 1 to 20 participants.');
+      }
+      const participantIds=new Set();
+      for(const participant of participants){
+        if(!sr25IsRecord(participant))throw new Error('Every check participant must be a record.');
+        const participantId=sr25ClampString(participant.actorId||participant.id,120,'Participant actor ID',true);
+        if(participantIds.has(participantId))throw new Error('Check participant IDs must be unique.');
+        participantIds.add(participantId);
+        const participantAbility=participant.ability==null||participant.ability===''?ability:String(participant.ability).toUpperCase();
+        const participantSkill=participant.skill==null||participant.skill===''?skill:participant.skill;
+        const hasModifier=participant.modifier!==undefined&&Number.isFinite(Number(participant.modifier));
+        if(!hasModifier&&!participantSkill&&(!participantAbility||!SR25_ABILITIES.includes(participantAbility))){
+          throw new Error('Every check participant needs a skill, ability, or explicit numeric modifier.');
+        }
+      }
+      if(mechanic==='group-ability-check'){
+        const groupDc=Number(context.dc);
+        if(!Number.isFinite(groupDc)||groupDc<0||groupDc>1000)throw new Error('A group ability check needs a valid context DC.');
+      }
+    }
     return {
       ok: true,
       request: {
