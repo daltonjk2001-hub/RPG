@@ -76,9 +76,9 @@ try{
  const far={id:'foe-far',name:'Far Guard',hp:20,maxHp:20,stats:{STR:10,DEX:10,CON:10,INT:10,WIS:10,CHA:10},saves:{WIS:10},conditions:[],pos:{x:12,y:1}};
  const beyond={id:'foe-beyond',name:'Distant Guard',hp:20,maxHp:20,stats:{STR:10,DEX:10,CON:10,INT:10,WIS:10,CHA:10},saves:{WIS:0},conditions:[],pos:{x:14,y:1}};
  T14.applyDerived(paladin);
- const channelBefore=Number(paladin.resourcesByClass?.Paladin?.channel)||0;
  const paladinPlayer=stateFor(paladin,[near,middle,far,beyond],{heroPositions:{'abjure-paladin':{x:1,y:1}}});
  paladin.resourcesByClass.Paladin.channel=1;
+ const channelBefore=Number(paladin.resourcesByClass.Paladin.channel)||0;
  let abjureResult=false;
  if(typeof T14.runFeature==='function')abjureResult=withUniforms([0.4,0,0.9],()=>T14.runFeature(paladinPlayer,'abjureFoes','foe-near,foe-mid,foe-far'));
  assert('AS-02 Abjure Foes uses typed Wisdom saves and a CHA-limited 60-foot target set',
