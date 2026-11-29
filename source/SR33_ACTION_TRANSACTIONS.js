@@ -308,20 +308,31 @@ function sr33Restore(snapshot){
 }
 function sr33FlushEffects(){
  const stats={persisted:false,rendered:false,broadcast:false,synced:false,narrated:false};
+ const queued=kind=>Array.isArray(SR33_ACTIVE_TX?.effects?.[kind])?SR33_ACTIVE_TX.effects[kind]:[];
+ const invoke=call=>call?.fn?.apply(call.receiver,call.args||[]);
  SR33_FLUSHING=true;
  try{
   if(typeof SR33_SIDE_EFFECTS.save==='function'){
-   try{SR33_SIDE_EFFECTS.save();stats.persisted=true;SR33_EFFECT_STATS.savesFlushed++;}
-   catch(error){stats.saveError=String(error?.message||error);throw new Error('transaction-persistence-failed: '+stats.saveError);}
+   try{
+    const calls=queued('save');
+    invoke(calls[calls.length-1]||{fn:SR33_SIDE_EFFECTS.save,args:[],receiver:null});
+    stats.persisted=true;SR33_EFFECT_STATS.savesFlushed++;
+   }catch(error){stats.saveError=String(error?.message||error);throw new Error('transaction-persistence-failed: '+stats.saveError);}
   }
-  if(typeof SR33_SIDE_EFFECTS.sync==='function'&&SR33_ACTIVE_TX?.effects?.sync){
-   try{SR33_SIDE_EFFECTS.sync();stats.synced=true;SR33_EFFECT_STATS.syncsFlushed++;}catch(error){stats.syncError=String(error?.message||error);}
+  const syncCalls=queued('sync');
+  if(syncCalls.length){
+   try{for(const call of syncCalls)invoke(call);stats.synced=true;SR33_EFFECT_STATS.syncsFlushed+=syncCalls.length;}
+   catch(error){stats.syncError=String(error?.message||error);}
   }
-  if(typeof SR33_SIDE_EFFECTS.broadcast==='function'&&SR33_ACTIVE_TX?.effects?.broadcast){
-   try{SR33_SIDE_EFFECTS.broadcast();stats.broadcast=true;SR33_EFFECT_STATS.broadcastsFlushed++;}catch(error){stats.broadcastError=String(error?.message||error);}
+  const broadcastCalls=queued('broadcast');
+  if(broadcastCalls.length){
+   try{for(const call of broadcastCalls)invoke(call);stats.broadcast=true;SR33_EFFECT_STATS.broadcastsFlushed+=broadcastCalls.length;}
+   catch(error){stats.broadcastError=String(error?.message||error);}
   }
-  if(typeof SR33_SIDE_EFFECTS.render==='function'&&SR33_ACTIVE_TX?.effects?.render){
-   try{SR33_SIDE_EFFECTS.render();stats.rendered=true;SR33_EFFECT_STATS.rendersFlushed++;}catch(error){stats.renderError=String(error?.message||error);}
+  const renderCalls=queued('render');
+  if(renderCalls.length){
+   try{invoke(renderCalls[renderCalls.length-1]);stats.rendered=true;SR33_EFFECT_STATS.rendersFlushed++;}
+   catch(error){stats.renderError=String(error?.message||error);}
   }
   if(SR33_ACTIVE_TX?.effects?.narration){
    try{
@@ -333,13 +344,14 @@ function sr33FlushEffects(){
  }finally{SR33_FLUSHING=false;}
  return stats;
 }
-function sr33DeferEffect(kind,prior,args){
+function sr33DeferEffect(kind,prior,args,receiver){
  if(typeof prior!=='function')return undefined;
  if(SR33_ACTIVE_TX&&!SR33_FLUSHING){
-  SR33_ACTIVE_TX.effects[kind]=true;
+  if(!Array.isArray(SR33_ACTIVE_TX.effects[kind]))SR33_ACTIVE_TX.effects[kind]=[];
+  SR33_ACTIVE_TX.effects[kind].push({fn:prior,args:Array.isArray(args)?args:[],receiver});
   return true;
  }
- return prior.apply(this,args);
+ return prior.apply(receiver,args);
 }
 function sr33RunTransaction(requestInput,planInput,execute){
  if(typeof execute!=='function')return {status:'rejected',reason:'executor-required'};
@@ -379,7 +391,7 @@ function sr33RunTransaction(requestInput,planInput,execute){
  const previousRevision=ledger.revision;
  const tx={
   id:sr33Id('transaction'),request,commands:plan.commands.map(sr33Clone),
-  nestedCalls:0,effects:{save:false,render:false,broadcast:false,sync:false,narration:null}
+  nestedCalls:0,effects:{save:[],render:[],broadcast:[],sync:[],narration:null}
  };
  SR33_ACTIVE_TX=tx;
  let result;
@@ -553,25 +565,25 @@ try{
  if(typeof save==='function'){
   const SR33_SAVE_ORIGINAL=save;
   SR33_SIDE_EFFECTS.save=()=>SR33_SAVE_ORIGINAL();
-  save=function(...args){return sr33DeferEffect('save',SR33_SAVE_ORIGINAL,args);};
+  save=function(...args){return sr33DeferEffect('save',SR33_SAVE_ORIGINAL,args,this);};
  }
 }catch(error){}
 try{
  if(typeof render==='function'){
   const SR33_RENDER_ORIGINAL=render;SR33_SIDE_EFFECTS.render=()=>SR33_RENDER_ORIGINAL();
-  render=function(...args){return sr33DeferEffect('render',SR33_RENDER_ORIGINAL,args);};
+  render=function(...args){return sr33DeferEffect('render',SR33_RENDER_ORIGINAL,args,this);};
  }
 }catch(error){}
 try{
  if(typeof sr4Broadcast==='function'){
   const SR33_BROADCAST_ORIGINAL=sr4Broadcast;SR33_SIDE_EFFECTS.broadcast=()=>SR33_BROADCAST_ORIGINAL();
-  sr4Broadcast=function(...args){return sr33DeferEffect('broadcast',SR33_BROADCAST_ORIGINAL,args);};
+  sr4Broadcast=function(...args){return sr33DeferEffect('broadcast',SR33_BROADCAST_ORIGINAL,args,this);};
  }
 }catch(error){}
 try{
  if(typeof sr4QueueSync==='function'){
   const SR33_SYNC_ORIGINAL=sr4QueueSync;SR33_SIDE_EFFECTS.sync=()=>SR33_SYNC_ORIGINAL();
-  sr4QueueSync=function(...args){return sr33DeferEffect('sync',SR33_SYNC_ORIGINAL,args);};
+  sr4QueueSync=function(...args){return sr33DeferEffect('sync',SR33_SYNC_ORIGINAL,args,this);};
  }
 }catch(error){}
 
