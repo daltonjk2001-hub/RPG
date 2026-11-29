@@ -1081,5 +1081,7 @@ globalThis.__SR29_TEST={
   grappleEligibility:sr29GrappleEligibility,
   startGrapple:sr29StartGrapple,grappleEscapeDC:sr29GrappleEscapeDC,escapeGrapple:sr29EscapeGrapple,grappleMovementCost:sr29GrappleMovementCost,
   releaseGrapple:sr29ReleaseGrapple,reconcileGrapples:sr29ReconcileGrapples,
-  combatParticipants:sr29CombatParticipants,reconcileCombatGrapples:sr29ReconcileCombatGrapples
+  combatParticipants:sr29CombatParticipants,reconcileCombatGrapples:sr29ReconcileCombatGrapples,
+  legacyAttackMode:typeof sr7AttackMode==='function'?sr7AttackMode:null,
+  legacyPlayerAttack:()=>{const priorAfter=afterPlayerAction,priorRender=render,priorSave=save;afterPlayerAction=()=>{};render=()=>{};save=()=>{};try{return playerAttack();}finally{afterPlayerAction=priorAfter;render=priorRender;save=priorSave;}}
 };
