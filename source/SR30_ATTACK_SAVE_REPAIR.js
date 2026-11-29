@@ -204,7 +204,7 @@ function sr30AbjureEligibleTargets(player){
 function sr30ResolveAbjureFoes(player,selection){
  const character=player?.character||state?.character,combat=state?.combat;
  if(!character||!combat||!(combat.enemies||[]).length)return false;
- const klass=character.classId||'Paladin',level=sr30ClassLevel(character,'Paladin');
+ const klass='Paladin',level=sr30ClassLevel(character,'Paladin');
  if(level<9){toast('Abjure Foes requires Paladin level 9.');return false;}
  if(character.actionSpent||typeof sr29CanAct==='function'&&!sr29CanAct(character,'action')){
   toast('Your Action is already spent or unavailable.');return false;
@@ -231,15 +231,18 @@ function sr30ResolveAbjureFoes(player,selection){
  if(!selected.length){toast('Choose at least one visible creature within 60 feet.');return false;}
  if(selected.length>limit){toast('Abjure Foes can target no more than '+limit+' creature(s).');return false;}
  let spent=false;
- if(typeof sr15WithClass==='function'&&sr30ClassLevel(character,klass)>0){
-  spent=sr15WithClass(character,klass,()=>{
-   const current=Math.max(0,Number(character.channelDivinityUses??character.resourcesByClass?.[klass]?.channel)||0);
-   if(current<1)return false;
-   character.channelDivinityUses=current-1;
-   return true;
-  })===true;
+ if(typeof sr15EnsureCharacter==='function')sr15EnsureCharacter(character);
+ const paladinResources=character.resourcesByClass?.Paladin;
+ if(paladinResources&&Number(paladinResources.channel)>0){
+  const remaining=Number(paladinResources.channel)-1;
+  paladinResources.channel=remaining;
+  if(character.classId==='Paladin'){
+   character.channelDivinityUses=remaining;
+   if(character.sr15ResourceMeta?.aliasSnapshot)character.sr15ResourceMeta.aliasSnapshot.channelDivinityUses=remaining;
+  }
+  spent=true;
  }else if(typeof sr14Spend==='function'){
-  spent=sr14Spend(character,klass,'channel',1)===true;
+  spent=sr14Spend(character,'Paladin','channel',1)===true;
  }
  if(!spent){toast('No Channel Divinity use remains.');return false;}
  const dc=8+sr30ProficiencyBonus(character)+sr14AbilityMod(character.stats?.CHA);
