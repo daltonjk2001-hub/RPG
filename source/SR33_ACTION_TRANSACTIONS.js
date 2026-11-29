@@ -307,11 +307,12 @@ function sr33Restore(snapshot){
  return true;
 }
 function sr33FlushEffects(){
- const stats={persisted:false,rendered:false,broadcast:false,synced:false};
+ const stats={persisted:false,rendered:false,broadcast:false,synced:false,narrated:false};
  SR33_FLUSHING=true;
  try{
   if(typeof SR33_SIDE_EFFECTS.save==='function'){
-   try{SR33_SIDE_EFFECTS.save();stats.persisted=true;SR33_EFFECT_STATS.savesFlushed++;}catch(error){stats.saveError=String(error?.message||error);}
+   try{SR33_SIDE_EFFECTS.save();stats.persisted=true;SR33_EFFECT_STATS.savesFlushed++;}
+   catch(error){stats.saveError=String(error?.message||error);throw new Error('transaction-persistence-failed: '+stats.saveError);}
   }
   if(typeof SR33_SIDE_EFFECTS.sync==='function'&&SR33_ACTIVE_TX?.effects?.sync){
    try{SR33_SIDE_EFFECTS.sync();stats.synced=true;SR33_EFFECT_STATS.syncsFlushed++;}catch(error){stats.syncError=String(error?.message||error);}
@@ -321,6 +322,13 @@ function sr33FlushEffects(){
   }
   if(typeof SR33_SIDE_EFFECTS.render==='function'&&SR33_ACTIVE_TX?.effects?.render){
    try{SR33_SIDE_EFFECTS.render();stats.rendered=true;SR33_EFFECT_STATS.rendersFlushed++;}catch(error){stats.renderError=String(error?.message||error);}
+  }
+  if(SR33_ACTIVE_TX?.effects?.narration){
+   try{
+    const deferred=SR33_ACTIVE_TX.effects.narration;
+    deferred.original.apply(null,deferred.args);
+    stats.narrated=true;
+   }catch(error){stats.narrationError=String(error?.message||error);}
   }
  }finally{SR33_FLUSHING=false;}
  return stats;
@@ -371,7 +379,7 @@ function sr33RunTransaction(requestInput,planInput,execute){
  const previousRevision=ledger.revision;
  const tx={
   id:sr33Id('transaction'),request,commands:plan.commands.map(sr33Clone),
-  nestedCalls:0,effects:{save:false,render:false,broadcast:false,sync:false}
+  nestedCalls:0,effects:{save:false,render:false,broadcast:false,sync:false,narration:null}
  };
  SR33_ACTIVE_TX=tx;
  let result;
@@ -414,8 +422,8 @@ function sr33RunTransaction(requestInput,planInput,execute){
   currentLedger.transactions.push(transaction);
   currentLedger.revision=nextRevision;
   state.campaign.sr33=currentLedger;
-  SR33_EFFECT_STATS.commits++;
   const effects=sr33FlushEffectsWith(tx);
+  SR33_EFFECT_STATS.commits++;
   SR33_ACTIVE_TX=null;
   return {status:'committed',transactionId:tx.id,actionId:request.id,revision:nextRevision,eventId:event.id,result,effects};
  }catch(error){
@@ -564,6 +572,21 @@ if(typeof sr21ResolvePlayerAction==='function'){
  const prior=sr21ResolvePlayerAction;
  sr21ResolvePlayerAction=sr33WrapFunction(prior,'player_action',args=>sr33Descriptor('sr21ResolvePlayerAction',args,'player_action'));
  if(globalThis.__SR21_TEST)globalThis.__SR21_TEST.resolve=sr21ResolvePlayerAction;
+}
+if(typeof sr23ResolvePlayerAction==='function'){
+ const prior=sr23ResolvePlayerAction;
+ sr23ResolvePlayerAction=sr33WrapFunction(prior,'player_action',args=>sr33Descriptor('sr23ResolvePlayerAction',args,'player_action'));
+ if(globalThis.__SR23_TEST)globalThis.__SR23_TEST.resolve=sr23ResolvePlayerAction;
+}
+if(typeof sr23NarrateWithModel==='function'){
+ const prior=sr23NarrateWithModel;
+ sr23NarrateWithModel=function(...args){
+  if(SR33_ACTIVE_TX&&!SR33_FLUSHING){
+   SR33_ACTIVE_TX.effects.narration={original:prior,args};
+   return undefined;
+  }
+  return prior.apply(this,args);
+ };
 }
 if(typeof sr11HeroAttack==='function'){
  const prior=sr11HeroAttack;sr11HeroAttack=sr33WrapFunction(prior,'player_attack',args=>sr33Descriptor('sr11HeroAttack',args,'player_attack'));
