@@ -239,3 +239,9 @@ The following targeted changes have been made on `feature/full-system-gap-closur
 - Added explicit structured mechanics `group-ability-check` and `opposed-ability-check` to the V25 mechanic-request contract. Validation enforces a DC for group checks, 1–20 unique participants for groups, exactly two for an opposed check, and per-participant skill/ability identifiers.
 - Director/client request context cannot inject rolls, numeric modifiers, Advantage, or Disadvantage. Added `sr25ResolveStructuredAbilityCheckRequest`, which resolves participant IDs against a trusted actor resolver, derives bonuses from actual character records, and generates dice locally.
 - Added unexecuted V25 tests for trusted actor resolution, group result, opposed comparison, missing actors, and injection rejection. The helper is now available for integration, but every live gameplay call site (social contests, party stealth, grapple/chase, and Director) still needs migration.
+
+
+### Registry-generated quick reference increment
+
+- Added an expandable Adventure Quick Rules Reference generated from the V25 typical DC ladder and the V29 condition registry when available. It covers check/attack natural-roll distinctions, group/opposed check outcomes, concentration saves, fictional rest durations, and the current registered condition names.
+- The panel explicitly says that it is not a complete rules glossary and that class-specific rest recovery still has additional eligibility/resource rules. Added unexecuted tests for DC-ladder values, mechanics summary text, and the visible scope warning. Spell, class, feat, and item rules remain to be covered comprehensively.
