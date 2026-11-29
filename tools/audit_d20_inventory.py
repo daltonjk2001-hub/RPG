@@ -99,6 +99,7 @@ ALLOWLIST = {
     "sr29MpMonsterAttack": "monster grapple action attack/save",
     "sr29MpEscapeGrapple": "multiplayer Athletics / Acrobatics check",
     "sr30DamageAfterReduction": "damage calculation, not a new attack/save adjudicator",
+    "sr30InventorySelfTestAllowed": "inventory self-test fixture for an allowlisted source",
 }
 
 @dataclass(frozen=True)
