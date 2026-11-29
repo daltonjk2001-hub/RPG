@@ -384,6 +384,7 @@ function sr20RunTests(){
   const currentControls=panel.includes('sr21-skill')&&panel.includes('sr21-difficulty')&&panel.includes('sr21-roll-mode');
   const legacyControls=panel.includes('sr20-challenge')&&panel.includes('sr20-skill')&&panel.includes('sr20-roll-state');
   ok('Adventure panel exposes challenge, skill, roll-state and legacy progression controls',(currentControls||legacyControls)&&panel.includes('Legacy renown'));
+  g.onboarding={step:0,complete:false,hidden:false};
   const beginnerGuide=typeof sr21TutorialPanel==='function'?sr21TutorialPanel():'';
   ok('The single V21 first-session guide explains the first action loop without duplicating the V20 card',beginnerGuide.includes('First-session guide')&&panel.includes('Session direction')&&!panel.includes('Your first adventure'));
   ok('Adventure view exposes the integrated action composer and gameplay panels',panel.includes('sr20-action-form')&&panel.includes('Current objectives')&&panel.includes('Combat tactics'));
