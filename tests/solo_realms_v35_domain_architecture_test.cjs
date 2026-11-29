@@ -46,7 +46,7 @@ function fresh(extra={}){
  return {character:hero(),campaign:{id:'v35-campaign',day:1,chapter:1,region:'Test Reach',location:'Stonebridge',
   title:'V35 Test Campaign',companions:[],npcs:[],sideQuests:[],discoveries:[],flags:{},
   mainQuest:{title:'Test objective',goal:'Find the marker',progress:0,target:1},
-  story:{villain:'Test villain',threat:'Test threat',relic:'Test relic',complication:'Test complication'},
+  story:{villain:'Test villain',threat:'Test threat',relic:'Test relic',complication:'Test complication',region:{name:'Test Reach'}},
   crafting:{materials:{herbs:5,ore:5,crystal:5}},multiplayer:{active:false,players:[],chat:[],maxPlayers:4}},
   log:[],combat:null,view:'adventure',...extra};
 }
