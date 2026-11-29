@@ -230,10 +230,17 @@ function sr30ResolveAbjureFoes(player,selection){
  }
  if(!selected.length){toast('Choose at least one visible creature within 60 feet.');return false;}
  if(selected.length>limit){toast('Abjure Foes can target no more than '+limit+' creature(s).');return false;}
- const use=()=>typeof sr14Spend==='function'&&sr14Spend(character,klass,'channel',1);
  let spent=false;
- if(typeof sr15WithClass==='function'&&sr30ClassLevel(character,klass)>0)spent=sr15WithClass(character,klass,use)===true;
- else spent=use();
+ if(typeof sr15WithClass==='function'&&sr30ClassLevel(character,klass)>0){
+  spent=sr15WithClass(character,klass,()=>{
+   const current=Math.max(0,Number(character.channelDivinityUses??character.resourcesByClass?.[klass]?.channel)||0);
+   if(current<1)return false;
+   character.channelDivinityUses=current-1;
+   return true;
+  })===true;
+ }else if(typeof sr14Spend==='function'){
+  spent=sr14Spend(character,klass,'channel',1)===true;
+ }
  if(!spent){toast('No Channel Divinity use remains.');return false;}
  const dc=8+sr30ProficiencyBonus(character)+sr14AbilityMod(character.stats?.CHA);
  let frightened=0;
@@ -244,14 +251,24 @@ function sr30ResolveAbjureFoes(player,selection){
    (save.total??'—')+' vs DC '+dc+' — '+(save.success?'SUCCESS':'FAILURE')+'.',save.success?'rolllog':'badlog');
   if(save.legendaryResistanceUsed)log((enemy.name||'Creature')+' uses Legendary Resistance to resist Abjure Foes.','rolllog');
   if(!save.success){
+   const sourceId=String(player?.id||character.id||character.name||'paladin');
+   const sourceName=String(player?.name||character.name||'Abjure Foes');
    let condition;
-   if(typeof sr29Apply==='function')condition=sr29Apply(enemy,'frightened',10,player?.name||character.name||'Abjure Foes',
-    {sourceId:player?.id||character.id||character.name||'paladin',sourceVisible:true});
-   else{sr11Add(enemy,'frightened',10,player?.name||character.name);condition={applied:true,instance:enemy.conditions?.[enemy.conditions.length-1]};}
+   if(typeof sr29Apply==='function')condition=sr29Apply(enemy,'frightened',10,sourceName,{sourceId,sourceVisible:true});
+   else{sr11Add(enemy,'frightened',10,sourceName);condition={applied:true};}
    if(condition?.applied){
-    const instance=condition.instance||enemy.conditions?.findLast?.(item=>(typeof item==='string'?item:item?.name)==='frightened');
-    if(instance&&typeof instance==='object'){instance.abjureFoes=true;instance.abjureSourceId=String(player?.id||character.id||'paladin');}
-    frightened++;
+    const entries=typeof sr29Entries==='function'?sr29Entries(enemy):(Array.isArray(enemy.conditions)?enemy.conditions:[]);
+    const instanceId=condition.instance?.id||condition.id;
+    let instance=instanceId?entries.find(item=>item?.id===instanceId):null;
+    if(!instance)instance=entries.slice().reverse().find(item=>
+     (typeof item==='string'?item:item?.name)==='frightened'&&
+     (typeof item!=='object'||(String(item.sourceId||'')===sourceId&&String(item.source||'')===sourceName)));
+    if(instance&&typeof instance==='object'){
+     instance.abjureFoes=true;
+     instance.abjureSourceId=sourceId;
+     enemy.conditions=entries;
+     frightened++;
+    }
    }
   }
  }
