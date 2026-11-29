@@ -191,6 +191,14 @@ try{
  T25.setProfile(T21.state.campaign,'solo-realms-v24-enhanced');
  assert('Enhanced Adventure UI visibly labels custom DC presets as Solo Realms options',T25.difficultyOptions().includes('Solo Realms custom'));
  assert('Adventure campaign controls expose the current profile and explicit house-rule toggles',T25.rulesetPanel().includes('id="sr25-profile"')&&T25.rulesetPanel().includes('data-sr25-house-rule="flankingACBonus"'));
+ const saveChoiceHero=hero();T21.state.character=saveChoiceHero;
+ T25.setNextSavingThrowChoice(saveChoiceHero,'fail');
+ const voluntarySavePanel=T25.rulesetPanel();
+ assert('Adventure UI exposes an explicit one-shot choice to fail the next saving throw',voluntarySavePanel.includes('id="sr25-saving-throw-choice"')&&voluntarySavePanel.includes('data-sr25-save-choice="fail"')&&voluntarySavePanel.includes('data-sr25-save-choice="roll"')&&voluntarySavePanel.includes('set to fail voluntarily'));
+ const voluntarySave=T25.resolveCreatureSavingThrow(saveChoiceHero,'WIS',[20],3,15,{});
+ const followingSave=T25.resolveCreatureSavingThrow(saveChoiceHero,'WIS',[15],3,15,{});
+ assert('Voluntary failure consumes the next-save choice even when a natural 20 was rolled',voluntarySave.chosenToFail===true&&voluntarySave.success===false&&voluntarySave.total===null&&!saveChoiceHero._sr25NextSaveChoice,JSON.stringify(voluntarySave));
+ assert('The voluntary-failure choice does not leak into the following saving throw',followingSave.success===true&&followingSave.chosenToFail!==true&&followingSave.total===18,JSON.stringify(followingSave));
  const directorContext=T25.directorContext();
  assert('Director context receives the active ruleset and persisted house-rule flags',directorContext.campaign.ruleset?.id==='solo-realms-v24-enhanced'&&directorContext.campaign.ruleset.houseRules.coverACBonus===true);
 }catch(error){
