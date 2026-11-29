@@ -90,3 +90,7 @@ V25 is a rules-contract and compatibility foundation. It does **not** complete t
 5. Death saves must remain specialized: natural 20 recovery and natural 1 two-failure behavior are not the ordinary save contract. V27 deliberately leaves `sr12DeathSave` as its own procedure.
 
 V26 migrated 23 inventoried attack-vs-AC checks. V27 migrated six manual ordinary save paths, the V18 active-save-bonus wrapper, and player saves against monster effects; the typed creature-save helper enforces missing-ability auto-failure and the Paralyzed/Unconscious Strength/Dexterity exception. See `V27_SAVING_THROW_PIPELINE.md`. Legendary Resistance, voluntary failure UI, exhaustive direct-save inventory, and a complete condition/damage/resource transaction remain future work.
+
+## Voluntary failure choice
+
+The V28 save contract supports an explicit one-shot player choice to fail the next saving throw. The full-system gap-closure branch adds a player-facing Adventure-page control to arm that choice or clear it; the canonical save adapter consumes the flag on the next save and does not let it leak into later saves. The control does not replace automatic failure imposed by a condition, and it is not a choice for ability checks or attacks. A contextual prompt at the instant a combat save is requested and final automated/device acceptance remain part of the open work.
