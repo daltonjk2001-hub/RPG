@@ -243,7 +243,7 @@ function sr18MonsterTarget(enemy,ability=''){
 function sr18MonsterApplyDamage(target,amount,type,enemy){
  const p=target.player,c=p.character;let n=Math.max(0,Number(amount)||0),mult=sr14DamageMultiplier(c,type);n=Math.floor(n*mult);
  if(state.combat?.mp)return sr12DamageHero(p,n,type,enemy);
- const pre=Math.max(0,n),actual=damagePlayer(pre);if(actual>0&&c.concentration){const dc=Math.max(10,Math.floor(actual/2)),sv=sr14SavingThrow(c,'CON',dc);if(!sv.success){log(`${p.name} loses concentration on ${c.concentration.spell} (${sv.total} vs DC ${dc}).`,'badlog');c.concentration=null;}else log(`${p.name} maintains concentration (${sv.total} vs DC ${dc}).`,'rolllog');}return actual;
+ const pre=Math.max(0,n);return damagePlayer(pre);
 }
 function sr18MonsterTargetsForAction(enemy,action,target,save){
  const area=sr18Area({},action?.description||'');if(!area.active||!state.combat?.mp)return [target];
