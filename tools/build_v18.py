@@ -352,7 +352,7 @@ def build_runtime() -> str:
         "const w=WEAPONS[c.weapon]||WEAPONS.Dagger,dist=sr12Distance(sr12PlayerPos(player.id),e.pos),profile=sr31WeaponProfile(c,dist),ranged=profile.ranged,range=profile.maximum;"
         "if(!profile.inRange){toast('Target is '+dist+' ft away; this attack reaches '+range+' ft.');return false;}"
     )
-    mp_roll_begin = "const ability=ranged?'DEX':(w.finesse&&mod(c.stats.DEX)>mod(c.stats.STR)?'DEX':'STR'),bonus=mod(c.stats[ability])+profBonus()+(w.bonus||0)+(c.attackBuff||0),threatened=ranged&&state.combat.enemies.some(x=>x.hp>0&&sr12Distance(x.pos,sr12PlayerPos(player.id))<=5),automaticCritical=!ranged&&dist<=5&&sr11Has(e,'unconscious');"
+    mp_roll_begin = "const ability=ranged?'DEX':(w.finesse&&mod(c.stats.DEX)>mod(c.stats.STR)?'DEX':'STR'),bonus=mod(c.stats[ability])+profBonus()+(w.bonus||0)+(c.attackBuff||0),threatened=ranged&&state.combat.enemies.some(x=>x.hp>0&&sr12Distance(x.pos,sr12PlayerPos(player.id))<=5),automaticCritical=sr29CriticalOnHit(e,{hit:true,distance:dist});"
     mp_roll_end = "const cover=sr11Cover(e.pos,sr12PlayerPos(player.id))"
     mp_old_postroll = """  let roll=sr11RollAttack(bonus,c,e,!ranged);
   if(b.helpedTarget===e.name){const second=die(20);if(roll.dis){roll={...roll,r:roll.r,total:roll.total,adv:false,dis:true};}else{roll={...roll,r:Math.max(roll.r,second),r2:second,total:Math.max(roll.r,second)+bonus,adv:true,dis:false};}delete b.helpedTarget;delete b.helpedBy;}
@@ -361,7 +361,7 @@ def build_runtime() -> str:
     if base.count(mp_roll_begin) != 1 or base.count(mp_roll_end) != 1 or base.count(mp_old_postroll) != 1:
         raise SystemExit("Expected one active multiplayer attack modifier block.")
     base = base.replace(mp_roll_begin + "\n" + mp_old_postroll + mp_roll_end,
-        "const ability=ranged?'DEX':(w.finesse&&mod(c.stats.DEX)>mod(c.stats.STR)?'DEX':'STR'),bonus=mod(c.stats[ability])+profBonus()+(w.bonus||0)+(c.attackBuff||0),automaticCritical=!ranged&&dist<=5&&sr11Has(e,'unconscious');\n"
+        "const ability=ranged?'DEX':(w.finesse&&mod(c.stats.DEX)>mod(c.stats.STR)?'DEX':'STR'),bonus=mod(c.stats[ability])+profBonus()+(w.bonus||0)+(c.attackBuff||0),automaticCritical=sr29CriticalOnHit(e,{hit:true,distance:dist});\n"
         "  c._sr31RangedWeaponAttack=ranged;c._sr31LongRangeAttack=ranged&&dist>profile.normalRange;let roll;try{roll=sr11RollAttack(bonus,c,e,!ranged);}finally{delete c._sr31RangedWeaponAttack;delete c._sr31LongRangeAttack;}\n  "
         + mp_roll_end
     )
