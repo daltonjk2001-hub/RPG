@@ -56,6 +56,7 @@ The compatibility bridge sets strict actor existence checks when it can resolve 
 sr33RunTransaction is the only V33 commit path.
 
 - A matching idempotency key and request fingerprint returns the previously stored result without running the executor again.
+- The connected Director submit path captures a stable action ID/idempotency key before its asynchronous plan request. Other legacy entry points accept explicit action IDs, idempotency keys and expected revisions when supplied; without them, the fallback key is derived from the observed revision and request fingerprint. This only deduplicates retries that reuse the same expected revision and payload, so durable retry identity still needs to be added to each remaining UI/action caller.
 - Reusing a key for a different request is rejected.
 - A request whose expectedRevision differs from the current campaign revision is rejected as stale.
 - The complete JSON-serializable application state is snapshotted before execution. State snapshots above 9 MB or unsupported/circular values are rejected before execution.
@@ -65,7 +66,7 @@ sr33RunTransaction is the only V33 commit path.
 - A successful commit appends one campaign.action.committed event, one transaction journal record, and increments the campaign revision once.
 - Save is flushed after the journal is committed. A thrown persistence error rolls back the in-memory state. Render, broadcast, multiplayer sync, and narration are deferred until after commitment; optional post-commit effect failures do not undo an already persisted game action.
 
-The campaign ledger is stored at campaign.sr33 and is included in the V22 save guard. The event and transaction arrays are bounded at 5,000 each. The transaction runner fails closed at capacity; it does not silently discard idempotency history. A future archival/compaction scheme is required before a campaign can safely exceed that bound.
+The campaign ledger is stored at campaign.sr33 and is included in the V22 save guard. Import validation checks unique event IDs, sequence numbers, transaction IDs and idempotency keys, and verifies each transaction's event ID and revision provenance. The event and transaction arrays are bounded at 5,000 each. The transaction runner fails closed at capacity; it does not silently discard idempotency history. A future archival/compaction scheme is required before a campaign can safely exceed that bound.
 
 ## Covered compatibility entry points
 
@@ -80,7 +81,7 @@ The final V33 overlay wraps the current bindings when present:
 - Campaign progression: sr21AwardLegacyXP, sr21SetObjective.
 - Optional inventory entry points: useItem, useInventoryItem, sr14UseItem, consumeItem, when those globals exist.
 
-The V33 module is appended after V31 in the reproducible build so it wraps the final composed function bindings rather than an earlier implementation.
+The V33 module is appended after V31 in the reproducible build so it wraps the final composed function bindings rather than an earlier implementation. Ordinary and specialized saving-throw helpers remain mechanics-level calls: when triggered by a spell, monster action, damage/concentration event, or feature, they execute inside that owning outer transaction rather than opening separate transactions for individual dice rolls.
 
 ## Current boundaries and remaining migration work
 
