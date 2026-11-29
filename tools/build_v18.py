@@ -934,7 +934,7 @@ def write_content_provenance(combined: str) -> dict[str, object]:
                 "distribution_class": "original",
                 "source_name": "Solo Realms project",
                 "source_version": "repository history; per-file Git revision is authoritative",
-                "license": "Repository terms apply; no separate content license is asserted by this manifest",
+                "license": "Repository terms apply; no separate content license is asserted by this registry",
                 "attribution": "Original Solo Realms software, campaign material and authored additions",
                 "scope": "Original game systems, UI, narrative and campaign additions",
                 "source_url": "https://github.com/daltonjk2001-hub/RPG",
