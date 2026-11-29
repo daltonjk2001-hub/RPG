@@ -655,7 +655,9 @@ function sr35Wrap(name,operation,validator,details,actorResolver){
  if(name==='longRest'||name==='shortRest'){
   validator=()=>sr35PlanResourceReset({rest:name==='longRest'?'long':'short',inCombat:!!state?.combat});
  }else if(name==='sr134RefreshResources'||name==='sr15RefreshOne'){
-  validator=args=>sr35PlanResourceReset({rest:String(args?.[name==='sr15RefreshOne'?2:1]||''),inCombat:!!state?.combat});
+  // Resource reset helpers are domain services. Combat/rest eligibility belongs
+  // to the user-facing shortRest/longRest command, not this lower-level API.
+  validator=null;
  }
  if(name==='buy'&&typeof buy==='function')buy=sr35WrapMutation(buy,operation,()=>state?.character,(args,actor)=>sr35PlanPurchase({name:args[0],price:args[1],gold:actor?.gold}),details);
  else if(name==='equip'&&typeof equip==='function')equip=sr35WrapMutation(equip,operation,()=>state?.character,(args,actor)=>sr35PlanInventoryEquip({inventory:actor?.inventory,index:args[0]}),details);
@@ -986,23 +988,9 @@ function sr35InstallRulesBoundary(){
  }
 }
 function sr35InstallMultiplayerAuthorization(){
- if(typeof sr12ValidPlayerAction==='function'){
-  const prior=sr12ValidPlayerAction;
-  sr12ValidPlayerAction=function(message,player){
-   if(!prior(message,player))return false;
-   const decision=sr35AuthorizationDecision(player,{...message,type:'PLAYER_ACTION'});
-   if(!decision.ok)return false;
-   return true;
-  };
- }
- if(typeof sr12HostApply==='function'){
-  const prior=sr12HostApply;
-  sr12HostApply=function(player,message){
-   const decision=sr35AuthorizationDecision(player,message);
-   if(!decision.ok){sr35NotifyAuthorizationFailure(player,decision.reason);return false;}
-   return prior(player,message);
-  };
- }
+ /* Shape/value validation remains reusable by local controls and regression fixtures.
+  * Authorization is enforced once, at the transport boundary in the installed
+  * sr4AttachHostConnection handler, before any message reaches sr12HostApply. */
  /* A client-generated persistent playerKey is not an identity credential.
   * Only a host-issued, per-player resume capability may reclaim a character. */
  if(typeof sr4AttachHostConnection==='function'){
