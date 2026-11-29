@@ -36,7 +36,7 @@ function sr31HasRangedThreatenedActor(actor){
       return sr31ThreateningCreature(player.character,heroPos);
     });
   }
-  return sr31ThreateningCreature(state.character,state.combat.heroPos);
+  return sr31ThreateningCreature(state.character,pos);
 }
 function sr31ClearHelp(b=state?.combat){
   if(!b)return false;
@@ -124,7 +124,7 @@ function sr31ApplyWeaponMastery(target,actor,weapon,roll,hit,damage){
 function sr31ClearExpiredVex(actor){
   if(!actor||!actor.vexAdvantage)return false;
   const expiry=Number(actor.vexExpiresAtTurnCount);
-  if(Number.isFinite(expiry)&&Number(actor.sr31TurnCount||0)<expiry)return false;
+  if(!Number.isFinite(expiry)||Number(actor.sr31TurnCount||0)<expiry)return false;
   actor.vexAdvantage=false;delete actor.vexTarget;delete actor.vexExpiresRound;delete actor.vexExpiresAtTurnCount;
   return true;
 }
@@ -265,7 +265,7 @@ if(typeof sr18ResolveMonsterAction==='function'){
 }
 
 globalThis.__SR31_TEST={
-  version:SR31_VERSION,weaponProfile:sr31WeaponProfile,hasRangedThreat:sr31HasRangedThreatenedActor,
+  version:SR31_VERSION,distance:sr31CombatDistance,weaponProfile:sr31WeaponProfile,hasRangedThreat:sr31HasRangedThreatenedActor,
   consumeHelp:sr31ConsumeHelpAdvantage,clearHelp:sr31ClearHelp,applyMastery:sr31WeaponAttackMastery,
   clearExpiredVex:sr31ClearExpiredVex,rollHit:sr31RollHit,rollAttack:(...args)=>sr11RollAttack(...args),
   heroAttack:(...args)=>sr11HeroAttack(...args),mpHeroAttack:(...args)=>sr12HeroAttack(...args),
