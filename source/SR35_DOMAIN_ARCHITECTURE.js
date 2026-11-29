@@ -97,13 +97,14 @@ function sr35Stable(value){
  catch(error){try{return JSON.stringify(value);}catch(ignore){return String(value);}}
 }
 function sr35EntityId(actor,index=0,kind='actor'){
- return String(actor?.id??actor?.characterId??actor?.name??(kind+'-'+index)).slice(0,180);
+ const raw=String(actor?.id??actor?.characterId??actor?.name??(kind+'-'+index)).slice(0,160);
+ return String(kind)+':'+raw;
 }
 function sr35ResourceState(actor){
  const result={};
  if(!actor||typeof actor!=='object')return result;
  const keys=Object.keys(actor).filter(key=>
-  /(?:^hp$|^maxHp$|^tempHp$|^guard$|gold|xp|spellSlot|pactSlot|hitDice|resource|Uses$|Used$|Spent$|Available$|movement|rage|focus|kiPoints|sorcery|inspiration|divinity|wildShape|layOnHands|superiority|deathSuccess|deathFailure|mpDowned|mpDead|stable|exhaustion)/i.test(key)
+  /(?:^hp$|^maxHp$|^tempHp$|^guard$|gold|xp|spellSlot|pactSlot|hitDice|resource|Uses$|Used$|Spent$|Available$|Remaining$|movement|rage|focus|kiPoints|sorcery|inspiration|divinity|wildShape|layOnHands|superiority|deathSuccess|deathFailure|mpDowned|mpDead|stable|exhaustion|downed|dead|indomitable|legendary|breath|memorizeSpell|featUses|sceneTrait)/i.test(key)
  );
  for(const key of keys)result[key]=sr35Copy(actor[key]);
  if(actor.weapon!==undefined)result.weapon=sr35Copy(actor.weapon);
@@ -114,6 +115,11 @@ function sr35ResourceState(actor){
  if(actor.pactSlotsByLevel)result.pactSlotsByLevel=sr35Copy(actor.pactSlotsByLevel);
  if(actor.hitDiceRemainingByClass)result.hitDiceRemainingByClass=sr35Copy(actor.hitDiceRemainingByClass);
  if(actor.materials)result.materials=sr35Copy(actor.materials);
+ if(actor.conditions!==undefined)result.conditions=sr35Copy(actor.conditions);
+ if(actor.activeEffects!==undefined)result.activeEffects=sr35Copy(actor.activeEffects);
+ if(actor.concentration!==undefined)result.concentration=sr35Copy(actor.concentration);
+ if(actor.spellSlotSpentThisTurn!==undefined)result.spellSlotSpentThisTurn=sr35Copy(actor.spellSlotSpentThisTurn);
+ if(actor.movementAllowance!==undefined)result.movementAllowance=sr35Copy(actor.movementAllowance);
  return result;
 }
 function sr35InventoryState(actor){
@@ -125,7 +131,8 @@ function sr35InventoryState(actor){
   value:Number(item?.value??0),
   charges:item?.charges===undefined?null:Number(item.charges),
   equipped:item?.equipped===true,
-  attuned:item?.attuned===true
+  attuned:item?.attuned===true,
+  data:sr35Copy(item)
  }));
 }
 function sr35WorldSnapshot(){
