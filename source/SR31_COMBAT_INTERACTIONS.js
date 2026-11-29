@@ -219,6 +219,18 @@ if(typeof sr18ResolveMonsterAction==='function'){
   };
 }
 
+// Final roll boundary: attach table-only modifiers before legacy d20 selection.
+const sr31PriorFinalAttackRoll=sr11RollAttack;
+sr11RollAttack=function(base,actor,target,melee=false){
+  const helpAdvantage=sr31ConsumeHelpAdvantage(actor,target);
+  const threatened=!melee&&actor?._sr31RangedWeaponAttack===true&&sr31HasRangedThreatenedActor(actor);
+  if(helpAdvantage)actor._sr31HelpAdvantage=true;
+  if(threatened)actor._sr31ThreatenedRanged=true;
+  try{return sr31PriorFinalAttackRoll.call(this,base,actor,target,melee);}
+  finally{
+    if(actor){delete actor._sr31HelpAdvantage;delete actor._sr31ThreatenedRanged;}
+  }
+};
 globalThis.__SR31_TEST={
   version:SR31_VERSION,distance:sr31CombatDistance,weaponProfile:sr31WeaponProfile,hasRangedThreat:sr31HasRangedThreatenedActor,
   consumeHelp:sr31ConsumeHelpAdvantage,clearHelp:sr31ClearHelp,applyMastery:sr31WeaponAttackMastery,
