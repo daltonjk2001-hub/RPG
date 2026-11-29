@@ -755,63 +755,32 @@ function sr31WeaponProfile(actor,distance=0){
     if network_start < 0 or network_end < 0:
         raise SystemExit("Expected the V12 simulated network test boundary.")
     network_test = base[network_start:network_end]
-    network_test = network_test.replace(
-        "c1.fire('close');",
-        "c1.fire('close');console.log('V35 JOIN close diagnostic',JSON.stringify({player:{id:player.id,connected:player.connected,name:player.character?.name,resume:!!player.resumeToken},players:state.campaign.multiplayer.players.map(x=>({id:x.id,connected:x.connected,name:x.character?.name,resume:!!x.resumeToken})),sessions:[...SR12.sessions.keys()]}));",
-        1,
-    )
-    network_test = network_test.replace(
-        "const welcome2=c2.sent.find(x=>x.type==='WELCOME');",
-        "const welcome2=c2.sent.find(x=>x.type==='WELCOME');console.log('V35 JOIN resume diagnostic',JSON.stringify({welcome:welcome2?.type,id:player.id,connected:player.connected,resume:!!player.resumeToken,players:state.campaign.multiplayer.players.map(x=>({id:x.id,connected:x.connected,name:x.character?.name,resume:!!x.resumeToken}))}));",
-        1,
-    )
-    network_test = network_test.replace(
-        "const out=[],ok=(name,pass)=>out.push({name,pass:!!pass});",
-        "const out=[],ok=(name,pass,detail='')=>out.push({name,pass:!!pass,detail});",
-        1,
-    )
+    # Resolve players by the host-issued resume capability after every transaction.
+    # V33/V35 may restore a serialized campaign snapshot on a rejected/no-op path,
+    # so a previously captured object reference is not a durable player identity.
     network_replacements = [
         ("c1.fire('data',{type:'JOIN',protocol:20,version:'18.0.0',playerKey:'guest-key-012345678901234567890',character:guestHero});",
          "c1.fire('data',{type:'JOIN',protocol:20,version:'18.0.0',character:guestHero});"),
         ("const welcome1=c1.sent.find(x=>x.type==='WELCOME'),player=state.campaign.multiplayer.players.find(x=>x.playerKey==='guest-key-012345678901234567890');",
-         "const welcome1=c1.sent.find(x=>x.type==='WELCOME'),player=state.campaign.multiplayer.players.find(x=>x.id==='guest-peer-one');"),
-        ("state.campaign.multiplayer.players.some(x=>x.playerKey===player.playerKey&&x.character.name==='Network Guest')",
-         "state.campaign.multiplayer.players.some(x=>x.id===player.id&&x.character.name==='Network Guest')"),
+         "const welcome1=c1.sent.find(x=>x.type==='WELCOME'),resumeToken=welcome1?.resumeToken,player=state.campaign.multiplayer.players.find(x=>x.id==='guest-peer-one'),livePlayer=()=>state.campaign.multiplayer.players.find(x=>x.resumeToken===resumeToken);"),
+        ("const goldBefore=player.character.gold;",
+         "const goldBefore=livePlayer()?.character.gold;"),
+        ("ok('Host rejects tampered action payloads and leaves the player wallet unchanged',player.character.gold===goldBefore&&c1.sent.some(x=>x.type==='NOTICE'&&/not accepted/.test(x.text||'')));",
+         "ok('Host rejects tampered action payloads and leaves the player wallet unchanged',livePlayer()?.character.gold===goldBefore&&c1.sent.some(x=>x.type==='NOTICE'&&/not accepted/.test(x.text||'')));"),
+        ("ok('Disconnect marks the hero offline without deleting the character',!player.connected&&state.campaign.multiplayer.players.some(x=>x.playerKey===player.playerKey&&x.character.name==='Network Guest'));",
+         "const disconnected=livePlayer();ok('Disconnect marks the hero offline without deleting the character',!!disconnected&&!disconnected.connected&&disconnected.character?.name==='Network Guest'&&state.campaign.multiplayer.players.filter(x=>x.resumeToken===resumeToken).length===1);"),
         ("c2.fire('data',{type:'JOIN',protocol:20,version:'18.0.0',playerKey:'guest-key-012345678901234567890',character:guestHero});",
-         "c2.fire('data',{type:'JOIN',protocol:20,version:'18.0.0',resumeToken:player.resumeToken,character:guestHero});"),
-        ("state.campaign.multiplayer.players.filter(x=>x.playerKey===player.playerKey).length===1",
-         "state.campaign.multiplayer.players.filter(x=>x.character?.name==='Network Guest').length===1"),
-        ("ok('Disconnect marks the hero offline without deleting the character',!player.connected&&state.campaign.multiplayer.players.some(x=>x.id===player.id&&x.character.name==='Network Guest'));",
-         "ok('Disconnect marks the hero offline without deleting the character',!player.connected&&state.campaign.multiplayer.players.some(x=>x.id===player.id&&x.character.name==='Network Guest'),JSON.stringify({connected:player.connected,id:player.id,players:state.campaign.multiplayer.players.map(x=>({id:x.id,connected:x.connected,name:x.character?.name,hasResume:!!x.resumeToken}))}));"),
-        ("ok('Reconnect restores the same saved hero under the new peer identity',!!welcome2?.session&&player.id==='guest-peer-two'&&player.connected&&state.campaign.multiplayer.players.filter(x=>x.character?.name==='Network Guest').length===1);",
-         "ok('Reconnect restores the same saved hero under the new peer identity',!!welcome2?.session&&player.id==='guest-peer-two'&&player.connected&&state.campaign.multiplayer.players.filter(x=>x.character?.name==='Network Guest').length===1,JSON.stringify({welcome:!!welcome2?.session,id:player.id,connected:player.connected,resume:!!player.resumeToken,players:state.campaign.multiplayer.players.map(x=>({id:x.id,connected:x.connected,name:x.character?.name,hasResume:!!x.resumeToken}))}));"),
+         "const replacementHero=sr4Clone(guestHero);replacementHero.name='Client replacement';c2.fire('data',{type:'JOIN',protocol:20,version:'18.0.0',resumeToken,character:replacementHero});"),
+        ("ok('Reconnect restores the same saved hero under the new peer identity',!!welcome2?.session&&player.id==='guest-peer-two'&&player.connected&&state.campaign.multiplayer.players.filter(x=>x.playerKey===player.playerKey).length===1);",
+         "const reconnected=livePlayer();ok('Reconnect restores the same saved hero under the new peer identity',!!welcome2?.session&&reconnected?.id==='guest-peer-two'&&reconnected.connected===true&&reconnected.character?.name==='Network Guest'&&state.campaign.multiplayer.players.filter(x=>x.resumeToken===resumeToken).length===1);"),
         ("ok('Leaving the session preserves the disconnected hero in the shared party record',!player.connected&&player.character.name==='Network Guest');",
-         "ok('Leaving the session preserves the disconnected hero in the shared party record',!player.connected&&player.character.name==='Network Guest',JSON.stringify({connected:player.connected,id:player.id,name:player.character?.name,players:state.campaign.multiplayer.players.map(x=>({id:x.id,connected:x.connected,name:x.character?.name}))}));"),
+         "const left=livePlayer();ok('Leaving the session preserves the disconnected hero in the shared party record',!!left&&!left.connected&&left.id==='guest-peer-two'&&left.character?.name==='Network Guest'&&state.campaign.multiplayer.players.filter(x=>x.resumeToken===resumeToken).length===1);"),
     ]
     for old_value, new_value in network_replacements:
         if network_test.count(old_value) != 1:
             raise SystemExit("Expected one V35 V12 network-test migration anchor: " + old_value[:100])
         network_test = network_test.replace(old_value, new_value, 1)
     base = base[:network_start] + network_test + base[network_end:]
-
-    # Keep the legacy V13 diagnostics actionable when a resource or save adapter
-    # changes a result; these additions affect test output only.
-    diagnostic_replacements = [
-        ("ok('V13.7 Dodge grants Advantage on Dexterity saves and class save proficiency',sv.advantage&&sv.bonus===profBonus()+2&&sv.success);",
-         "ok('V13.7 Dodge grants Advantage on Dexterity saves and class save proficiency',sv.advantage&&sv.bonus===profBonus()+2&&sv.success,JSON.stringify({sv,last:globalThis.__SR35_LAST_REJECTION||null}));"),
-        ("ok('V13.7 cover adds its bonus to Dexterity saves',sv.cover===5&&sv.total===20+profBonus()+2+5);",
-         "ok('V13.7 cover adds its bonus to Dexterity saves',sv.cover===5&&sv.total===20+profBonus()+2+5,JSON.stringify({sv,last:globalThis.__SR35_LAST_REJECTION||null}));"),
-        ("ok('Short Rest restores one Rage, Action Surge, Channel Divinity and Wild Shape use',samples.Barbarian.rageUses===1&&samples.Fighter.actionSurgeUses===1&&samples.Cleric.channelDivinityUses===1&&samples.Druid.wildShapeUses===1);",
-         "ok('Short Rest restores one Rage, Action Surge, Channel Divinity and Wild Shape use',samples.Barbarian.rageUses===1&&samples.Fighter.actionSurgeUses===1&&samples.Cleric.channelDivinityUses===1&&samples.Druid.wildShapeUses===1,JSON.stringify(Object.fromEntries(['Barbarian','Fighter','Cleric','Druid'].map(k=>[k,{uses:samples[k].rageUses??samples[k].actionSurgeUses??samples[k].channelDivinityUses??samples[k].wildShapeUses}]))));"),
-        ("rogue.character.bonusActionSpent=false;state.combat.mp.index=0;const msgResult=sr12HandleCombat(rogue,{action:'cunning-dash'});",
-         "rogue.character.speed=30;rogue.character.movement=30;rogue.character.bonusActionSpent=false;state.combat.mp.index=0;const msgResult=sr12HandleCombat(rogue,{action:'cunning-dash'});"),
-        ("ok('Host combat packet handler routes authenticated Rogue Cunning Action choices',msgResult!==false&&rogue.character.movement===60);",
-         "ok('Host combat packet handler routes authenticated Rogue Cunning Action choices',msgResult!==false&&rogue.character.movement===60,JSON.stringify({msgResult,movement:rogue.character.movement,bonus:rogue.character.bonusActionSpent,action:rogue.character.actionSpent,turn:state.combat?.mp?.turnOrder?.[state.combat?.mp?.index],role:SR4.role,connection:SR4.conns.has(rogue.id),cunningLogs:state.log?.filter(x=>/Cunning Action/.test(x.msg||x.message||''))}));"),
-    ]
-    for old_value, new_value in diagnostic_replacements:
-        if base.count(old_value) != 1:
-            raise SystemExit("Expected one regression diagnostic anchor: " + old_value[:90])
-        base = base.replace(old_value, new_value, 1)
 
     # V29 long casts use the same V7 regular/Pact slot pools as ordinary casts.
     combined = base + save_guard + "\n\n" + legacy_ledger + "\n\n" + layer + "\n\n" + studio + "\n\n" + behavior + "\n\n" + gameplay + "\n\n" + screen_layout + "\n\n" + playtest_hardening + "\n\n" + director + "\n\n" + custom_ai_dm + "\n\n" + rules_contract + "\n\n" + condition_engine + "\n\n" + grapple_gameplay + "\n\n" + death_saves + "\n\n" + attack_save_repair + "\n\n" + combat_interactions + "\n\n" + action_transactions + "\n\n" + typed_commands + "\n\n" + domain_architecture + "\n})();\n"
