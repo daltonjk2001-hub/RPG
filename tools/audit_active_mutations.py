@@ -74,6 +74,8 @@ def adapter_names(source: str) -> set[str]:
         if entry_end >= 0:
             names.update(re.findall(r"\['([^']+)'\s*,", source[entry_start:entry_end]))
     names.update(re.findall(r"sr35Wrap\('([^']+)'", source))
+    # The compact direct-owner installer funnels audited helpers through wrap().
+    names.update(re.findall(r"\bwrap\('([^']+)'", source))
     names.update(re.findall(
         r"if\(typeof\s+([A-Za-z_$][\w$]*)\s*===\s*'function'\)\s*\1\s*=\s*sr35WrapMutation",
         source,
