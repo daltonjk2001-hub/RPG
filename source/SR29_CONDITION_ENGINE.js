@@ -758,6 +758,11 @@ function sr29ApplyLongRestRecovery(target){
  if(maxHp>0)target.hp=maxHp;
  const ledger=sr29HitDiceLedger(target);let recoveredHitDice=0;
  if(ledger)for(const pool of Object.values(ledger.byClass)){recoveredHitDice+=Math.max(0,Number(pool.spent)||0);pool.spent=0;}
+ target._sr29RestLedger=target._sr29RestLedger&&typeof target._sr29RestLedger==='object'?target._sr29RestLedger:{version:1};
+ const restClock=state?.campaign?.sr18?.clock||{};
+ const restDay=Math.max(1,Number(restClock.day)||Number(state?.campaign?.day)||1);
+ const restMinute=Number.isFinite(Number(restClock.minuteOfDay))?Math.max(0,Math.min(1439,Number(restClock.minuteOfDay))):((Math.max(1,Number(restClock.watch)||1)-1)*240);
+ target._sr29RestLedger.lastLongRestWorldMinute=(restDay-1)*1440+restMinute;
  let exhaustionReduced=false;
  if(typeof sr29Has==='function'&&sr29Has(target,'exhaustion')){
   if(sr29ExhaustionLevel(target)>0){sr29Remove(target,'exhaustion',{levels:1});exhaustionReduced=true;}
