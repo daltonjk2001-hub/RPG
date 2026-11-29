@@ -177,3 +177,9 @@ The following targeted changes have been made on `feature/full-system-gap-closur
 
 - Added a host-authoritative Alert Initiative Swap flow to the existing combat UI and COMBAT message handler. The Alert user selects an ally, a remote ally must consent from their own client, and a solo campaign companion requires an explicit local confirmation. The implementation swaps the two rolled initiative scores, reorders the active initiative list without rerolling, tracks once-per-Alert-character use, and closes the window when the first combat turn begins.
 - Authored regression scenarios for Alert eligibility, invalid consent source, score exchange/order, independent swaps by multiple Alert users, duplicate use, and the first-turn cutoff. These are not executed until final testing.
+
+
+### Director intent sequencing increment
+
+- Extended the deterministic compound-action guard to recognize comma-only and conjunction-only action sequences when the next clause begins with a recognized independent action verb or explicit first-person intent. Risk filtering still decides whether each clause is consequential; the action detector does not split description lists, ordinary dialogue, quoted NPC speech, or a reported NPC action.
+- Added unexecuted regression cases for three comma-separated risky actions, two conjunction-separated exploration actions, descriptive commas, NPC continuations, and quoted NPC dialogue. Nested clauses and ambiguous/coreferential sequences remain open.
