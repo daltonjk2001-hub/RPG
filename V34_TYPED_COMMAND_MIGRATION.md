@@ -25,7 +25,7 @@ This is a progressive typed-command migration, not a wholesale rewrite of all ru
 | Healing | healing.apply | Positive bounded amount, target identity and prohibition on healing a dead target |
 | Damage | damage.apply | Bounded non-negative amount, recognized damage type and target identity |
 | Solo/multiplayer death saves | death_save.resolve | Downed state, not dead/stable, and an active combat context |
-| Short/Long Rest | rest.complete | No combat, valid rest type, living actor, and Long Rest gold requirement |
+| Short/Long Rest | rest.complete | No combat, valid rest type, and living actor; active V15 resource-aware Long Rest has no gold charge |
 | World time | time.advance | Bounded elapsed time metadata |
 | Monster actions | saving_throw.resolve / attack.resolve plus nested damage/condition commands | Target identity, typed save ability/DC or attack range, and nested damage command data |
 | Companion autonomous action | attack.resolve | Companion actor identity and living target |
@@ -56,7 +56,7 @@ This is a progressive typed-command migration, not a wholesale rewrite of all ru
 - Damage calls carry the actual target, amount and damage type. The existing damage owner still applies immunity, resistance, vulnerability, Guard, Temporary HP, concentration and downed/death rules.
 - Healing calls carry the target and amount. Healing cannot target a record already marked dead.
 - Death saves are admitted only for a downed, non-stable, non-dead actor in combat.
-- Rest completion is rejected during combat; Long Rest checks the required gold before the existing rest lifecycle runs.
+- Rest completion is rejected during combat. The active V15 resource-aware Long Rest has no inn/gold charge. V34 also fixes the inherited V18 clock adapter so the single day increment performed by the Long Rest is not applied a second time.
 
 ## Active compatibility entry points covered
 
@@ -98,7 +98,7 @@ tests/solo_realms_v34_typed_commands_test.cjs exercises the final generated runt
 - unknown spell rejection;
 - Action economy precondition rejection;
 - class resource and item ownership validator boundaries;
-- Long Rest combat/gold preconditions;
+- Long Rest combat and living-actor preconditions plus one-day advancement/no-gold behavior;
 - live out-of-range solo attack rejection before HP/turn mutation;
 - solo death-save admission and typed transaction commit;
 - Long Rest completion and nested world-time work under one revision.
