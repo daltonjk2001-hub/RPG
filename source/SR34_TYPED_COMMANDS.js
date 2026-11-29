@@ -280,10 +280,8 @@ function sr34ValidateSpecific(command,actor,errors){
   if(state?.combat)add('cannot-rest-during-combat');
   const restType=String(payload.restType||'');
   if(!['short','long'].includes(restType))add('invalid-rest-type');
-  if(restType==='long'){
-   const cost=Math.max(0,Number(payload.goldCost)||0);
-   if(actor&&Number(actor.gold)<cost)add('insufficient-gold-for-long-rest');
-  }
+  // The active V15 resource-aware Long Rest does not charge gold. Do not
+  // inherit the superseded V17 inn-cost rule into this live path.
   if(actor&&(Number(actor.hp)<=0||actor.mpDead===true||actor.dead===true))add('rest-actor-unavailable');
  }
  if(command.type==='movement.apply'){
@@ -490,7 +488,7 @@ function sr34Descriptor(entryPoint,args,kind){
  }else if(entryPoint==='shortRest'||entryPoint==='longRest'){
   const restType=entryPoint==='longRest'?'long':'short';
   detail.actor=state?.character;detail.summary=restType+' rest';
-  detail.payload={entryPoint,restType,goldCost:restType==='long'?5:0};
+  detail.payload={entryPoint,restType};
  }else if(entryPoint==='sr18AdvanceWorld'){
   const reason=String(first||'action'),days=Math.max(0,Number(second)||0);
   const travel=/travel|rest|downtime|sleep|research|craft/i.test(reason);
