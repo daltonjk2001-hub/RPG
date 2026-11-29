@@ -221,7 +221,7 @@ def inventory(text: str) -> list[Candidate]:
     ranges = _function_ranges(text)
     for match in ROLL.finditer(text):
         declaration_prefix = text[max(0, match.start() - 40):match.start()]
-        if re.search(r"\\bfunction\\s*$", declaration_prefix):
+        if re.search(r"\bfunction\s*$", declaration_prefix):
             continue
         owners = [item for item in ranges if item[1] <= match.start() < item[2]]
         if not owners:
