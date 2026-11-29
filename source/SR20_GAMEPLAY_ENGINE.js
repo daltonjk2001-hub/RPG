@@ -384,7 +384,7 @@ function sr20RunTests(){
   const currentControls=panel.includes('sr21-skill')&&panel.includes('sr21-difficulty')&&panel.includes('sr21-roll-mode');
   const legacyControls=panel.includes('sr20-challenge')&&panel.includes('sr20-skill')&&panel.includes('sr20-roll-state');
   ok('Adventure panel exposes challenge, skill, roll-state and legacy progression controls',(currentControls||legacyControls)&&panel.includes('Legacy renown'));
-  g.onboarding={step:0,complete:false,hidden:false};
+  if(typeof sr21EnsureCampaign==='function'){const playerGuideState=sr21EnsureCampaign();playerGuideState.onboarding={step:0,complete:false,hidden:false,playerExperience:'auto'};}
   const beginnerGuide=typeof sr21TutorialPanel==='function'?sr21TutorialPanel():'';
   ok('The V21 first-session guide is available to the player',beginnerGuide.includes('First-session guide'),beginnerGuide.slice(0,240));
   ok('The Director Adventure panel shows the current session direction',panel.includes('Session direction'),panel.slice(0,500));
