@@ -859,7 +859,7 @@ try{
  };
  const outOfRangeAttack=makeGridAttackFixture('Longsword',{x:3,y:1});
  T.gameplay.gridAttack();
- assert('An out-of-range V11 melee attack does not consume the Action or advance the turn',outOfRangeAttack.hero.actionSpent!==true&&T18.state.combat.turnIndex===0&&toast.textContent.includes('Move adjacent'),JSON.stringify({actionSpent:outOfRangeAttack.hero.actionSpent,turnIndex:T18.state.combat.turnIndex,toast:toast.textContent}));
+ assert('An out-of-range V11 melee attack does not consume the Action or advance the turn',outOfRangeAttack.hero.actionSpent!==true&&T18.state.combat.turnIndex===0&&toast.textContent.includes('reaches 5 ft'),JSON.stringify({actionSpent:outOfRangeAttack.hero.actionSpent,turnIndex:T18.state.combat.turnIndex,toast:toast.textContent}));
  const blockedLineOfSightAttack=makeGridAttackFixture('Longbow',{x:3,y:1},[{x:2,y:1,kind:'wall'}]);
  T.gameplay.gridAttack();
  assert('A V11 ranged attack blocked by terrain does not consume the Action or advance the turn',blockedLineOfSightAttack.hero.actionSpent!==true&&T18.state.combat.turnIndex===0&&toast.textContent.includes('blocks line of sight'),JSON.stringify({actionSpent:blockedLineOfSightAttack.hero.actionSpent,turnIndex:T18.state.combat.turnIndex,toast:toast.textContent}));
