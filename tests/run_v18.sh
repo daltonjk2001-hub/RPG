@@ -25,6 +25,8 @@ node "tests/solo_realms_v30_p2_attack_save_repair_test.cjs"
 node "tests/solo_realms_v31_combat_interactions_test.cjs"
 node "tests/solo_realms_v33_action_transactions_test.cjs"
 node "tests/solo_realms_v34_typed_commands_test.cjs"
+node "tests/solo_realms_v35_domain_architecture_test.cjs"
+python3 tools/audit_active_mutations.py --self-test --check
 python3 tools/audit_d20_inventory.py --self-test
 node "tests/solo_realms_v20_layout_test.cjs"
 node "tests/solo_realms_v20_screen_layout_test.cjs"
