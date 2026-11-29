@@ -36,4 +36,4 @@ Run the complete regression suite with \`bash tests/run_v18.sh\`.
 
 ## Remaining acceptance criteria
 
-V28 does not claim complete saving-throw parity. The player-facing voluntary-failure control, creature Long Rest lifecycle integration, tactical Legendary Resistance selection, and remaining saving-throw call-site/feature audit are still open.
+V28 does not claim complete saving-throw parity. The one-shot Adventure-page voluntary-failure control has been added on the gap-closure branch but still needs final automated and live UI acceptance; contextual save-time prompting, creature Long Rest lifecycle integration, tactical Legendary Resistance selection, and the remaining saving-throw call-site/feature audit are still open.
