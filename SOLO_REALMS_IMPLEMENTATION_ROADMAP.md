@@ -1,10 +1,12 @@
 # Solo Realms — Full End-State Implementation Roadmap
 
 **Purpose:** Deliver the complete target described in SOLO_REALMS_COMPLETE_END_DESIGN.md.  
-**Starting point:** V23 is merged to main. It is a foundation, not completion.  
+**Starting point:** V29.78 is merged to main (baseline commit a47660ea9555165b2d70fd10230188b94a9fe7a1). The current game is the cumulative V19–V29.78 system; it is a substantial foundation, not completion.  
 **Policy:** Work in independently testable increments. Merge only after the phase gate is satisfied.
 
 The roadmap is dependency-ordered. The order matters: campaign state, rules authority, and memory must be reliable before autonomous NPCs, dynamic campaign generation, or expanded AI control are layered on top.
+
+For the current code-level audit, six-pillar D&D reference mapping, P0 discrepancies, cross-system workstreams, and concrete acceptance criteria, see [DND_IMPLEMENTATION_BACKLOG.md](DND_IMPLEMENTATION_BACKLOG.md). The roadmap remains the release-phase and dependency authority; the backlog translates it into evidence-linked implementation work.
 
 ---
 
@@ -26,7 +28,7 @@ A “phase complete” means its acceptance criteria are met. A demo or isolated
 
 ## Phase 0 — End-state design baseline
 
-**Status:** Design drafted on this branch.
+**Status:** The end-state design, target architecture, roadmap, and acceptance boundaries are present on main. This is the established design baseline, not a claim that later implementation phases are complete.
 
 Deliverables:
 - complete end-state game design;
@@ -43,15 +45,15 @@ Exit criteria:
 
 ---
 
-## Phase 1 — Stabilize the V23 foundation and extract the domain boundary
+## Phase 1 — Stabilize the V29 foundation and extract the domain boundary
 
 **Goal:** Stop new gameplay logic from depending on global function replacement and DOM state.
 
 Work:
-- inventory all V18–V23 global functions, wrappers, events, and initialization order;
+- inventory V18–V29 global functions, wrappers, events, build transformations, and initialization order;
 - document current state owners and compatibility adapters;
 - introduce versioned action, plan, command, result, and event contracts;
-- isolate the V23 local planner and connected-plan validator as pure services;
+- isolate the V23/V24 local planner, connected-plan validator, and later V25–V29 rules services behind explicit contracts;
 - move action resolution behind a single explicit orchestration API;
 - move save calls and UI rendering out of core resolver modules;
 - keep legacy globals as adapters while call sites migrate;
@@ -362,27 +364,26 @@ Some work can run in parallel after the required contracts exist. No later phase
 
 ## What is already done versus what remains
 
-### V23 foundations already merged
-- Natural-language-first Adventure input.
-- Basic local no-roll/check planning.
-- Initial connected model ruling proposal and schema validation.
-- Deterministic mechanics remain authoritative for dice and state.
-- Basic action-event memory with bounded retrieval.
-- Older save compatibility and V23 PWA cache migration.
-- Regression coverage for those foundations.
+### V23–V29.78 foundations already merged
+- Natural-language-first Adventure input, local no-roll/check planning, feasibility guards, and connected plan validation.
+- The Chronicler client and provider-neutral Worker gateway code, with bounded tasks/requests, server-side secrets, Turnstile verification, and rate limiting; production deployment and user identity are not assumed.
+- Persisted campaign rules profiles, the 2024 SRD 5.2.1 baseline, explicit Solo Realms house-rule switches, DC provenance, and typed d20 services.
+- Typed attack resolution for inventoried call sites, ordinary saving-throw adapters, voluntary-failure service support, and persisted Legendary Resistance counters.
+- The V29 condition registry, duration/expiry model, Exhaustion, grapple/shove/push/pull, source-aware condition effects, tactical teleport integrations, death/revival foundations, and long-casting workflows.
+- Player-stage guidance, campaign objectives, save validation, reward deduplication, and the connected five-beat player-journey regression.
+- Reproducible standalone/PWA/Pages builds, Node 20 hardening, Node 22 full regression, and main-branch Pages publication after regression.
+
+These are implemented foundations with explicitly bounded scopes. They do not prove complete rules, world simulation, production AI deployment, full multiplayer reliability, balance, or human playability.
 
 ### Not yet complete
-- Full semantic intent understanding across all game mechanics.
-- Complete rule engine coverage and rules matrix.
-- Fully extracted transaction/domain architecture.
-- Event-sourced campaign/fact/knowledge model.
-- Rich NPC autonomy, companion arcs, and rival parties.
-- Faction/economy/settlement simulation.
-- Situation graph, robust clue graph, and full campaign generation.
-- Full exploration/travel/downtime/stronghold systems.
-- Finished conversation-first UI across all screens.
-- Hosted secure model gateway.
-- Production-grade co-op authority and synchronization.
-- Real human/device playtest evidence.
+- Exhaustive active and legacy attack/save/feature call-site inventory and one transaction boundary for consequential mechanics.
+- Complete action economy, damage/mitigation, spell, class/subclass, feat, multiclass, rest, and resource parity across supported paths.
+- Fully extracted domain/transaction architecture and idempotent campaign event pipeline.
+- Canonical campaign facts, provenance, entity knowledge boundaries, and long-horizon memory.
+- Rich NPC autonomy, companion arcs, rival parties, and deterministic faction/settlement simulation.
+- Validated situation/clue graphs, dynamic campaign generation, and robust dungeon/environment systems.
+- Complete exploration/travel/downtime/stronghold procedures and a coherent conversation-first UI across all screens.
+- Verified production Worker deployment, campaign-scoped identity/authorization where required, usage/cost monitoring, and model evaluation.
+- Production-grade co-op authority, real two-device reconnect/concurrency validation, and human multi-session playtests.
 
-The next code phase should be **Phase 1**, not another isolated gameplay feature. The design is the destination; the roadmap is the controlled path to reach it.
+The next code work should advance Phase 1 and the P0/P1 workstreams in DND_IMPLEMENTATION_BACKLOG.md, not add another isolated feature. The design is the destination; the roadmap is the controlled path to reach it.
