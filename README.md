@@ -23,7 +23,7 @@ To install the free rules reference library, open **More → Rules & Settings �
 - **V26–V28:** shared attack and saving-throw resolution, voluntary save failure, and tracked Legendary Resistance.
 - **V29:** canonical condition instances, duration/expiry handling, condition-driven combat effects, and Exhaustion rules.
 
-The rules-coverage dashboard is intentionally honest about incomplete integrations: see [`DND_RULES_COVERAGE.md`](DND_RULES_COVERAGE.md) and [`V29_CONDITION_ENGINE.md`](V29_CONDITION_ENGINE.md).
+The six-pillar D&D implementation backlog maps the current V29.78 codebase to unfinished systems, cross-system workstreams, dependency gates, and acceptance criteria: see [DND_IMPLEMENTATION_BACKLOG.md](DND_IMPLEMENTATION_BACKLOG.md). The rules-coverage dashboard remains the detailed ledger for core mechanics: see [`DND_RULES_COVERAGE.md`](DND_RULES_COVERAGE.md) and [`V29_CONDITION_ENGINE.md`](V29_CONDITION_ENGINE.md).
 
 ## Repository map
 
@@ -58,6 +58,7 @@ GitHub Actions runs the complete suite on Node.js 20 and Node.js 22. The Pages p
 - [Complete end-state design](SOLO_REALMS_COMPLETE_END_DESIGN.md)
 - [Target technical architecture](SOLO_REALMS_TARGET_TECHNICAL_ARCHITECTURE.md)
 - [Implementation roadmap](SOLO_REALMS_IMPLEMENTATION_ROADMAP.md)
+- [D&D reference-to-implementation backlog](DND_IMPLEMENTATION_BACKLOG.md) — current V29.78 audit, six-pillar mapping, implementation workstreams, and acceptance gates.
 - [V22 save architecture](ARCHITECTURE_V22.md)
 - [The Chronicler AI DM design](CUSTOM_AI_DUNGEON_MASTER.md)
 - [V23 Director-first design](V23_DM_DESIGN.md)
