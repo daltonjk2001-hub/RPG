@@ -473,11 +473,11 @@ async function run(){
  combatActor.character.level=2;combatActor.character.hp=18;combatActor.character.mpDowned=false;
  combatActor.character.speed=30;combatActor.character.movement=30;
  combatActor.character.bonusActionSpent=false;combatActor.character.actionSpent=false;
- state.combat={round:1,enemies:[{id:'training-dummy',name:'Training Dummy',hp:20,maxHp:20,ac:12,
+ T34.state.combat={round:1,enemies:[{id:'training-dummy',name:'Training Dummy',hp:20,maxHp:20,ac:12,
   pos:{x:4,y:1},speed:0,conditions:[]}],map:{width:8,height:6,terrain:[]},
   mp:{turnOrder:[{kind:'hero',id:combatActor.id,name:combatActor.name,initiative:15}],index:0,
    heroPositions:{[combatActor.id]:{x:1,y:1}}}};
- SR4.role='host';SR4.myPlayerId='host-peer';
+ T35.setHostIdentity('host-peer');
  fire(conn3,'data',{type:'COMBAT',protocol:20,session:'stale-combat-session',action:'cunning-dash'});
  const afterRejectedCombat=T34.state.campaign.multiplayer.players.find(player=>player.resumeToken===resumeToken);
  assert('Host COMBAT route rejects a stale per-connection session before dispatching the action',
