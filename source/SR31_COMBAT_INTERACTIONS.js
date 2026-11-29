@@ -224,11 +224,13 @@ const sr31PriorFinalAttackRoll=sr11RollAttack;
 sr11RollAttack=function(base,actor,target,melee=false){
   const helpAdvantage=sr31ConsumeHelpAdvantage(actor,target);
   const threatened=!melee&&actor?._sr31RangedWeaponAttack===true&&sr31HasRangedThreatenedActor(actor);
-  if(helpAdvantage)actor._sr31HelpAdvantage=true;
+  const priorHelpFlag=globalThis.__SR31_FORCE_HELP_ADVANTAGE;
+  if(helpAdvantage)globalThis.__SR31_FORCE_HELP_ADVANTAGE=true;
   if(threatened)actor._sr31ThreatenedRanged=true;
   try{return sr31PriorFinalAttackRoll.call(this,base,actor,target,melee);}
   finally{
-    if(actor){delete actor._sr31HelpAdvantage;delete actor._sr31ThreatenedRanged;}
+    if(priorHelpFlag===undefined)delete globalThis.__SR31_FORCE_HELP_ADVANTAGE;else globalThis.__SR31_FORCE_HELP_ADVANTAGE=priorHelpFlag;
+    if(actor)delete actor._sr31ThreatenedRanged;
   }
 };
 globalThis.__SR31_TEST={
