@@ -1467,8 +1467,9 @@ function sr29WithDamageResolution(action){
 }
 function sr29ConcentrationAfterDamage(target,amount){
   const damage=Math.max(0,Number(amount)||0);
-  if(!target||damage<=0||!target.concentration?.spell)return {checked:false,reason:'no-active-concentration'};
-  const spellName=String(target.concentration.spell);
+  const activeRecord=(target?.activeEffects||[]).find(effect=>effect&&(effect.concentration===true||effect.kind==='concentration'));
+  const spellName=String(target?.concentration?.spell||activeRecord?.name||target?.concentrationSpell||'');
+  if(!target||damage<=0||!spellName)return {checked:false,reason:'no-active-concentration'};
   if(target.mpDead===true||target.dead===true||target.unconscious===true||Number(target.hp)<=0||
       (typeof sr29Has==='function'&&sr29Has(target,'incapacitated'))){
     if(typeof sr29BreakConcentration==='function')sr29BreakConcentration(target);
@@ -1549,9 +1550,9 @@ if(typeof sr12ApplyDamage==='function'){
   const sr29PriorCreatureDamage=sr12ApplyDamage;
   sr12ApplyDamage=function(target,amount,...args){
     return sr29WithDamageResolution(context=>{
-      const hpBefore=Number(target?.hp)||0;
+      const hpBefore=Number(target?.hp)||0,tempBefore=Number(target?.tempHP)||0;
       const result=sr29PriorCreatureDamage.call(this,target,amount,...args);
-      const damageTaken=Math.max(0,hpBefore-(Number(target?.hp)||0));
+      const damageTaken=Math.max(0,hpBefore-(Number(target?.hp)||0))+Math.max(0,tempBefore-(Number(target?.tempHP)||0));
       if(target&&hpBefore>0&&damageTaken>0){
         if(SR29_DAMAGE_TRACK)SR29_DAMAGE_TRACK.processed.add(target);
         if(!context.concentrationTargets.has(target)){
