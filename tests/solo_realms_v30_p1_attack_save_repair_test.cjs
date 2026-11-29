@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // V30 P1: test-first regression coverage for the seven attack/save audit findings.
-const fs=require('node:fs'),vm=require('node:vm'),path=require('node:path');
+const fs=require('node:fs'),vm=require('node:vm'),path=require('node:path'),cp=require('node:child_process');
 const html=fs.readFileSync(path.join(__dirname,'..','Solo_Realms_V18_Main.html'),'utf8');
 const scripts=[...html.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/gi)].map(m=>m[1]);
 if(scripts.length!==1)throw new Error('Expected one self-contained game runtime.');
@@ -24,8 +24,8 @@ const context={
 };
 context.globalThis=context;
 vm.runInNewContext(scripts[0],context,{timeout:60000,filename:'Solo_Realms_V30_P1_Attack_Save_Repair'});
-const T25=context.__SR25_TEST,T14=context.__SR14_TEST,T18=context.__SR18_TEST,D=context.__SR29_DEATH_TEST;
-if(!T25||!T14||!T18||!D)throw new Error('V25/V29 test interfaces are missing.');
+const T25=context.__SR25_TEST,T14=context.__SR14_TEST,T18=context.__SR18_TEST,D=context.__SR29_DEATH_TEST,T30=context.__SR30_TEST;
+if(!T25||!T14||!T18||!D||!T30)throw new Error('V25/V29 test interfaces are missing.');
 const checks=[],initialState=T18.state;
 function assert(name,value,detail=''){checks.push({name,pass:!!value,detail:String(detail||'')});}
 function actor(extra={}){
@@ -87,7 +87,26 @@ try{
    paladin.actionSpent===true&&Number(paladin.resourcesByClass?.Paladin?.channel)===channelBefore-1,
   JSON.stringify({featureHook:typeof T14.runFeature,result:abjureResult,conditions:[near,middle,far,beyond].map(x=>[x.id,x.conditions]),actionSpent:paladin.actionSpent,channelBefore,channel:paladin.resourcesByClass.Paladin.channel}));
 
- // AS-03a: One damage event must produce one normal concentration save.
+ const missingWisdom=actor({id:'missing-wisdom-monster',stats:{STR:10,DEX:10,CON:10,INT:10,CHA:10}});
+  const missingWisdomSave=T25.resolveCreatureSavingThrow(missingWisdom,'WIS',[20],0,15);
+  const legendaryFoe=actor({id:'abjure-legendary',stats:{STR:10,DEX:10,CON:10,INT:10,WIS:10,CHA:10},
+   statBlock:{special_abilities:[{name:'Legendary Resistance (3/Day)',desc:'If the creature fails a saving throw, it can choose to succeed instead.'}]}});
+  const legendaryAbjureSave=T25.withD20Rolls([1],()=>T25.resolveCreatureSavingThrow(legendaryFoe,'WIS',[1],0,15,{useLegendaryResistance:true}));
+  assert('AS-02 typed creature saves retain missing-score automatic failure and explicit Legendary Resistance',
+   missingWisdomSave.autoFail&&!missingWisdomSave.success&&legendaryAbjureSave.success&&legendaryAbjureSave.legendaryResistanceUsed,
+   JSON.stringify({missingWisdomSave,legendaryAbjureSave}));
+  T30.abjureBeginEnemyTurn(middle);
+  const movementClaim=T30.abjureClaimChoice(middle,'move');
+  const movementBlocksAction=!T30.abjureCanUse(middle,'action')&&!T30.abjureCanUse(middle,'bonus-action');
+  T30.abjureBeginEnemyTurn(middle);
+  const actionClaim=T30.abjureClaimChoice(middle,'action');
+  const actionBlocksMove=!T30.abjureCanUse(middle,'move')&&!T30.abjureCanUse(middle,'bonus-action');
+  const damageEndedFear=T30.endAbjureFearOnDamage(middle,1);
+  assert('AS-02 Abjure Foes permits only one of movement, action, or bonus action and damage ends its Frightened effect',
+   movementClaim&&movementBlocksAction&&actionClaim&&actionBlocksMove&&damageEndedFear===1&&!hasCondition(middle,'frightened'),
+   JSON.stringify({movementClaim,movementBlocksAction,actionClaim,actionBlocksMove,damageEndedFear,conditions:middle.conditions}));
+
+  // AS-03a: One damage event must produce one normal concentration save.
  const duplicateHero=actor({id:'duplicate-concentration',classId:'Wizard',classLevels:{Wizard:5},level:5,
   concentration:{spell:'Focused Ward',rounds:10}});
  const duplicatePlayer=stateFor(duplicateHero);
@@ -125,7 +144,19 @@ try{
   !!mpWarCaster.concentration&&concentrationLogs(mpWarCasterState).length===1,
   JSON.stringify({concentration:mpWarCaster.concentration,checks:concentrationLogs(mpWarCasterState)}));
 
- // AS-04: Indomitable arms a use and spends it only after a failed-save reroll.
+ const resistantConcentration=actor({id:'resistant-concentration',resistances:['fire'],concentration:{spell:'Ward',rounds:10}});
+  stateFor(resistantConcentration);
+  const resistantState=T18.state;
+  withUniforms([0.999999,0.999999],()=>{
+   D.damagePlayer(100,'fire');
+   D.damagePlayer(100,'fire');
+  });
+  assert('AS-03 separate damage events each cause one check and damage resistance is included before the DC is capped at 30',
+   concentrationLogs(resistantState).length===2&&!!resistantConcentration.concentration&&
+    concentrationLogs(resistantState).every(x=>/vs DC 30/.test(x.msg||'')),
+   JSON.stringify({checks:concentrationLogs(resistantState),concentration:resistantConcentration.concentration}));
+
+  // AS-04: Indomitable arms a use and spends it only after a failed-save reroll.
  const indomitableHero=actor({id:'indomitable-fighter',classId:'Fighter',classLevels:{Fighter:9},level:9,
   indomitableUses:1,indomitableReady:false,stats:{STR:14,DEX:10,CON:14,INT:10,WIS:10,CHA:10}});
  const indomitablePlayer=stateFor(indomitableHero);
@@ -150,7 +181,15 @@ try{
   unusedArmed&&unusedSave?.success===true&&indomitableUnused.indomitableUses===1&&indomitableUnused.indomitableReady===true,
   JSON.stringify({armed:unusedArmed,result:unusedSave,uses:indomitableUnused.indomitableUses,ready:indomitableUnused.indomitableReady}));
 
- // AS-05: Resilient proficiency applies to both hero save adapters exactly once.
+ const readySnapshot=T18.snapshot('V30 Indomitable prepared save persistence');
+  const readyValidated=T18.validateSave(readySnapshot.state);
+  assert('AS-04 prepared Indomitable state and remaining uses survive the save-validation round trip',
+   readyValidated?.ok===true&&readyValidated.state.character.indomitableReady===true&&
+    readyValidated.state.character.indomitableUses===1,
+   JSON.stringify({snapshot:readySnapshot.state?.character&&{ready:readySnapshot.state.character.indomitableReady,uses:readySnapshot.state.character.indomitableUses},
+    validated:readyValidated?.state?.character&&{ready:readyValidated.state.character.indomitableReady,uses:readyValidated.state.character.indomitableUses},reason:readyValidated?.reason}));
+
+  // AS-05: Resilient proficiency applies to both hero save adapters exactly once.
  const resilientHero=actor({id:'resilient-hero',classId:'Rogue',classLevels:{Rogue:5},level:5,
   resilientSave:'WIS',stats:{STR:10,DEX:14,CON:10,INT:10,WIS:12,CHA:10}});
  stateFor(resilientHero);
@@ -166,7 +205,19 @@ try{
  assert('AS-05 Resilient does not double proficiency when the class already grants that save',
   Number(noDoubleResult?.bonus)===4&&noDoubleResult?.success===true,JSON.stringify(noDoubleResult));
 
- // AS-06: The action's parsed DC, not a different monster-wide saveDC, adjudicates its save.
+ const allSixResilient=['STR','DEX','CON','INT','WIS','CHA'].map((ability)=>{
+   const character=actor({id:'resilient-'+ability,resilientSave:ability,stats:{STR:12,DEX:12,CON:12,INT:12,WIS:12,CHA:12}});
+   const result=T25.withD20Rolls([8],()=>T25.heroSave(character,ability,null,{saveDC:12}));
+   return {ability,bonus:result?.bonus,success:result?.success};
+  });
+  const multiclassResilient=actor({id:'multiclass-save-proficiency',classId:'Rogue',level:5,
+   classLevels:{Rogue:3,Cleric:2},stats:{STR:10,DEX:10,CON:10,INT:10,WIS:12,CHA:10}});
+  const multiclassSave=T25.withD20Rolls([8],()=>T25.heroSave(multiclassResilient,'WIS',null,{saveDC:12}));
+  assert('AS-05 Resilient covers all six selected abilities and multiclass save proficiency is counted once',
+   allSixResilient.every(x=>x.bonus===4&&x.success===true)&&multiclassSave.bonus===4&&multiclassSave.success===true,
+   JSON.stringify({allSixResilient,multiclassSave}));
+
+  // AS-06: The action's parsed DC, not a different monster-wide saveDC, adjudicates its save.
  const dcHero=actor({id:'action-dc-hero',classId:'Rogue',classLevels:{Rogue:5},level:5,
   stats:{STR:10,DEX:14,CON:10,INT:10,WIS:10,CHA:10}});
  const dcPlayer=stateFor(dcHero);
@@ -177,10 +228,24 @@ try{
   dcHero.hp===28&&T18.state.log.some(x=>/STR save \(11 vs DC 10\)/.test(x.msg||'')),
   JSON.stringify({hp:dcHero.hp,log:T18.state.log}));
 
+const reverseDcHero=actor({id:'action-dc-reverse-hero',classId:'Rogue',classLevels:{Rogue:5},level:5,
+   stats:{STR:10,DEX:14,CON:10,INT:10,WIS:10,CHA:10}});
+  const reverseDcPlayer=stateFor(reverseDcHero);
+  const reverseDcMonster={id:'reverse-dc-monster',name:'Reverse DC Monster',hp:20,maxHp:20,ac:12,attack:0,saveDC:5,conditions:[]};
+  const reverseDcAction={name:'Rending Gust',description:'The target makes a DC 20 Strength saving throw, taking 1d6 fire damage on a failed save (half damage on a success).',damage:[{dice:'1d6',type:'fire'}]};
+  let reverseDcError=null;
+  try{withUniforms([0.5,0.5],()=>T18.resolveMonsterAction(reverseDcMonster,reverseDcAction,{player:reverseDcPlayer,pos:null}));}
+  catch(e){reverseDcError=String(e?.stack||e);}
+  assert('AS-06 the hero-save adapter also respects an action DC higher than the monster-wide saveDC',
+   reverseDcError===null&&reverseDcHero.hp===26&&T18.state.log.some(x=>/STR save \(11 vs DC 20\)/.test(x.msg||'')),
+   JSON.stringify({error:reverseDcError,hp:reverseDcHero.hp,log:T18.state.log}));
+
  // AS-08: Fail until a semantic source inventory exists and checks synthetic variants.
  const inventoryScript=path.join(__dirname,'..','tools','audit_d20_inventory.py');
- assert('AS-08 repository includes a semantic d20 caller inventory and build guard',
-  fs.existsSync(inventoryScript),'missing '+inventoryScript);
+ let inventorySelfTest={status:1,stdout:'',stderr:''};
+ if(fs.existsSync(inventoryScript))inventorySelfTest=cp.spawnSync('python3',[inventoryScript,'--self-test'],{encoding:'utf8'});
+ assert('AS-08 semantic source inventory detects alternate d20/AC comparisons and keeps reviewed exceptions',
+  fs.existsSync(inventoryScript)&&inventorySelfTest.status===0,JSON.stringify(inventorySelfTest));
 
 }catch(error){
  assert('V30 P1 repair suite completes without uncaught runtime errors',false,error?.stack||String(error));
