@@ -31,6 +31,7 @@ GRAPPLE_GAMEPLAY = ROOT / "source" / "SR29_GRAPPLE_GAMEPLAY.js"
 DEATH_SAVES = ROOT / "source" / "SR29_DEATH_SAVES.js"
 ATTACK_SAVE_REPAIR = ROOT / "source" / "SR30_ATTACK_SAVE_REPAIR.js"
 COMBAT_INTERACTIONS = ROOT / "source" / "SR31_COMBAT_INTERACTIONS.js"
+ACTION_TRANSACTIONS = ROOT / "source" / "SR33_ACTION_TRANSACTIONS.js"
 D20_INVENTORY = ROOT / "tools" / "audit_d20_inventory.py"
 SAVE_GUARD = ROOT / "source" / "SR22_SAVE_GUARD.js"
 LEGACY_LEDGER = ROOT / "source" / "SR22_LEGACY_LEDGER.js"
@@ -137,6 +138,7 @@ def build_runtime() -> str:
     death_saves = DEATH_SAVES.read_text(encoding="utf-8").rstrip()
     attack_save_repair = ATTACK_SAVE_REPAIR.read_text(encoding="utf-8").rstrip()
     combat_interactions = COMBAT_INTERACTIONS.read_text(encoding="utf-8").rstrip()
+    action_transactions = ACTION_TRANSACTIONS.read_text(encoding="utf-8").rstrip()
     save_guard = SAVE_GUARD.read_text(encoding="utf-8").rstrip()
     legacy_ledger = LEGACY_LEDGER.read_text(encoding="utf-8").rstrip()
 
@@ -738,7 +740,7 @@ function sr31WeaponProfile(actor,distance=0){
     )
 
     # V29 long casts use the same V7 regular/Pact slot pools as ordinary casts.
-    combined = base + save_guard + "\n\n" + legacy_ledger + "\n\n" + layer + "\n\n" + studio + "\n\n" + behavior + "\n\n" + gameplay + "\n\n" + screen_layout + "\n\n" + playtest_hardening + "\n\n" + director + "\n\n" + custom_ai_dm + "\n\n" + rules_contract + "\n\n" + condition_engine + "\n\n" + grapple_gameplay + "\n\n" + death_saves + "\n\n" + attack_save_repair + "\n\n" + combat_interactions + "\n})();\n"
+    combined = base + save_guard + "\n\n" + legacy_ledger + "\n\n" + layer + "\n\n" + studio + "\n\n" + behavior + "\n\n" + gameplay + "\n\n" + screen_layout + "\n\n" + playtest_hardening + "\n\n" + director + "\n\n" + custom_ai_dm + "\n\n" + rules_contract + "\n\n" + condition_engine + "\n\n" + grapple_gameplay + "\n\n" + death_saves + "\n\n" + attack_save_repair + "\n\n" + combat_interactions + "\n\n" + action_transactions + "\n})();\n"
     required_contracts = {
         "six four-hour watches per calendar day": "const SR18_WATCHES_PER_DAY=6;",
         "V21 four-hour watch integration": "const SR21_WORLD_CLOCK_CONTRACT='four-hour-watches-v1';",
@@ -752,6 +754,7 @@ function sr31WeaponProfile(actor,distance=0){
         "V29.73 player-friendly long-cast completion": "const SR29_DEATH_SAVES_VERSION='29.73.0';",
         "V30 final attack/save repair layer": "const SR30_VERSION='30.0.0';",
         "V31 unified combat interactions": "const SR31_VERSION='31.0.0';",
+        "V33 revisioned action transaction architecture": "const SR33_VERSION='33.0.0';",
         "2024 Dragonborn species is supported by the ancestry schema": "ANCESTRIES.Dragonborn={",
     }
     subprocess.run([sys.executable, str(D20_INVENTORY), "--check"], input=combined, text=True, cwd=ROOT, check=True)
@@ -762,7 +765,7 @@ function sr31WeaponProfile(actor,distance=0){
 
 
 def main() -> None:
-    for path in (SRC, SAVE_GUARD, LEGACY_LEDGER, LAYER, STUDIO, BEHAVIOR, GAMEPLAY, SCREEN_LAYOUT, PLAYTEST_HARDENING, DIRECTOR, CUSTOM_AI_DM, RULES_CONTRACT, CONDITION_ENGINE, GRAPPLE_GAMEPLAY, DEATH_SAVES, ATTACK_SAVE_REPAIR, COMBAT_INTERACTIONS, D20_INVENTORY, THEME_CSS, BASE_HTML, MANIFEST, SERVICE_WORKER):
+    for path in (SRC, SAVE_GUARD, LEGACY_LEDGER, LAYER, STUDIO, BEHAVIOR, GAMEPLAY, SCREEN_LAYOUT, PLAYTEST_HARDENING, DIRECTOR, CUSTOM_AI_DM, RULES_CONTRACT, CONDITION_ENGINE, GRAPPLE_GAMEPLAY, DEATH_SAVES, ATTACK_SAVE_REPAIR, COMBAT_INTERACTIONS, ACTION_TRANSACTIONS, D20_INVENTORY, THEME_CSS, BASE_HTML, MANIFEST, SERVICE_WORKER):
         require_file(path)
 
     combined = build_runtime()
