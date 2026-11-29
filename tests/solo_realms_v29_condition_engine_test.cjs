@@ -719,6 +719,18 @@ try{
  const concentrationGuardActual=T.gameplay.damagePlayer(5);
  math.random=priorConcentrationRandom;
  assert('Damage fully absorbed by Guard does not cause a concentration saving throw',concentrationGuardActual===0&&guardRandomCalls===0&&concentrationGuard.concentration?.spell==='Bless',JSON.stringify({concentrationGuardActual,guardRandomCalls,concentration:concentrationGuard.concentration}));
+ const legacyConcentrationOnly=actor({id:'legacy-concentration-only',name:'Legacy Concentration Only',concentration:null,activeEffects:[{name:'Legacy Ward',concentration:true}]});
+ T18.state={character:legacyConcentrationOnly,combat:{round:1},campaign:{},log:[]};
+ math.random=()=>0;
+ const legacyConcentrationResult=T.gameplay.concentrationAfterDamage(legacyConcentrationOnly,20);
+ math.random=priorConcentrationRandom;
+ assert('Concentration resolver recognizes older saves that store concentration only on the active effect',legacyConcentrationResult.checked&&legacyConcentrationResult.success===false&&legacyConcentrationOnly.concentration===null&&legacyConcentrationOnly.activeEffects.length===0);
+ const creatureTempConcentration=actor({id:'creature-temp-concentration',name:'Creature Temp Concentration',hp:20,maxHp:20,tempHP:4,concentration:{spell:'Blur'},activeEffects:[{name:'Blur',concentration:true}],stats:{STR:10,DEX:10,CON:10,INT:10,WIS:10,CHA:10}});
+ T18.state={character:actor({id:'creature-temp-source',name:'Creature Temp Source'}),combat:{round:1},campaign:{},log:[]};
+ math.random=()=>0;
+ const creatureTempResult=T.gameplay.withDamageAdapterOverrides({creature:(target,amount)=>{const absorbed=Math.min(Number(target.tempHP)||0,Math.max(0,Number(amount)||0));target.tempHP-=absorbed;const applied=Math.max(0,Number(amount)||0)-absorbed;target.hp=Math.max(0,target.hp-applied);return applied;}},()=>T.gameplay.damageEnemy(creatureTempConcentration,4,'force'));
+ math.random=priorConcentrationRandom;
+ assert('Creature damage absorbed by temporary HP still triggers concentration through the typed damage wrapper',creatureTempResult===0&&creatureTempConcentration.tempHP===0&&creatureTempConcentration.hp===20&&creatureTempConcentration.concentration===null);
  const mpConcentrationTarget=actor({id:'mp-concentration-target',name:'MP Concentration Target',stats:{STR:10,DEX:10,CON:10,INT:10,WIS:10,CHA:10},concentration:{spell:'Haste'},activeEffects:[{name:'Haste',concentration:true}]});
  const mpConcentrationPlayer={id:'mp-concentration-target',name:'MP Concentration Target',connected:true,character:mpConcentrationTarget};
  T18.state={character:mpConcentrationTarget,campaign:{multiplayer:{players:[mpConcentrationPlayer]}},combat:{round:1,mp:{}},log:[]};
