@@ -298,7 +298,7 @@ def build_runtime() -> str:
         raise SystemExit("Expected one active V11 marked-target damage and HP application sequence.")
     base = base.replace(
         solo_hero_mark,
-        "if(c.markRounds>0){const markDamage=rollDice('1d6');dmg+=critical?markDamage*2:markDamage;}e.hp=Math.max(0,e.hp-dmg);e.lastDamageType=w.damageType||'physical';log(`You deal ${dmg} damage to ${e.name}.`,'goodlog');if(e.hp<=0)log(`${e.name} falls.`,'goodlog');",
+        "if(c.markRounds>0){const markDamage=rollDice('1d6');dmg+=critical?markDamage*2:markDamage;}const appliedDamage=sr12ApplyDamage(e,dmg,w.damageType||'physical');log(`You deal ${appliedDamage} damage to ${e.name}.`,'goodlog');if(e.hp<=0)log(`${e.name} falls.`,'goodlog');",
     )
 
     # Multiplayer weapon attacks use the same condition critical rule, and

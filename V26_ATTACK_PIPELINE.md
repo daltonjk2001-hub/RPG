@@ -82,3 +82,7 @@ The V29.45–V29.47 passes extend the original V26 hit-resolution migration into
 3. Complete the seeded matrix for Help, Vex, invisibility, Dodge, threatened ranged attacks, range, reach, cover, and condition interactions across solo and multiplayer.
 4. Damage-type mitigation ordering (resistance, immunity, vulnerability, guard, temporary HP), rounding, and every spell/feature/companion source still need a unified end-to-end audit.
 5. Automated tests do not replace human solo and two-device co-op playtests; these paths remain Partial until those are completed.
+
+## V29 follow-up — Solo V11 weapon damage uses typed mitigation
+
+The active solo V11 grid weapon-attack path now sends its resolved post-critical, post-feature damage total through `sr12ApplyDamage` instead of directly subtracting enemy HP. This preserves one damage-resolution entry point for resistance, immunity, vulnerability, repeat-save hooks and post-damage processing. A seeded live solo regression compares otherwise identical hits against an unresistant target and a target resistant to all damage.
