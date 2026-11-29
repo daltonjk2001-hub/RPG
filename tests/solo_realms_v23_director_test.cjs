@@ -346,10 +346,15 @@ try {
   mainObjective.goal=2;
   const firstObjectiveStep=T.resolve('I ask the keeper about the cistern.');
   assert('A meaningful routine step can advance the main story without forcing an artificial roll',firstObjectiveStep.noRoll===true&&mainObjective.progress===1&&mainObjective.status==='active');
+  const objectiveSnapshot=T18.snapshot('V23 objective continuity');
+  const objectiveRestored=T18.validateSave(JSON.parse(JSON.stringify(objectiveSnapshot)).state);
+  assert('Objective progress and same-day action history survive Save Center validation',objectiveRestored.ok===true&&objectiveRestored.state.campaign.sr20.objectives.find(x=>x.id===mainObjective.id)?.progress===1&&Array.isArray(objectiveRestored.state.campaign.sr20.objectives.find(x=>x.id===mainObjective.id)?.progressKeys));
+  if(objectiveRestored.ok)T.state=objectiveRestored.state;
+  const resumedObjective=T.state.campaign.sr20.objectives.find(x=>x.type==='main');
   const paraphrasedRepeat=T.resolve('I question the keeper about the cistern.');
-  assert('A paraphrase of the same same-day step cannot farm additional objective progress',paraphrasedRepeat.noRoll===true&&mainObjective.progress===1);
+  assert('A paraphrase of the same step remains deduplicated after a save and reload',paraphrasedRepeat.noRoll===true&&resumedObjective.progress===1);
   const secondObjectiveStep=T.resolve('I turn the wheel at the cistern.');
-  assert('A distinct no-roll objective step completes the story goal and updates the main quest',secondObjectiveStep.noRoll===true&&mainObjective.progress===2&&mainObjective.status==='completed'&&T.state.campaign.mainQuest.progress===2&&T.state.campaign.flags?.sr20MainObjectiveCompleted===true);
+  assert('A distinct no-roll objective step completes the story goal after reload',secondObjectiveStep.noRoll===true&&resumedObjective.progress===2&&resumedObjective.status==='completed'&&T.state.campaign.mainQuest.progress===2&&T.state.campaign.flags?.sr20MainObjectiveCompleted===true);
   const completedSessionPanel=T.panel();
   assert('Completing the main goal presents a clear next-session direction',completedSessionPanel.includes('The current story goal is complete')&&completedSessionPanel.includes('Outstanding complications'));
 
@@ -385,6 +390,7 @@ try {
   assert('The free-form action description is the primary visible interaction', actionIndex > detailsEnd && panel.includes('Tell the Director what your character is trying to do.'));
   assert('Legacy manual controls are not duplicated in the primary action form', (panel.match(/id="sr21-skill"/g) || []).length === 1 && (panel.match(/id="sr20-action-mode"/g) || []).length === 1);
   assert('The primary Adventure panel tells the player what campaign goal is currently active',panel.includes('Session direction')&&panel.includes('Find the hidden cistern'));
+  assert('V23 uses one authoritative first-session guide instead of duplicating the V20 onboarding card',T21.tutorial().includes('First-session guide')&&!panel.includes('Your first adventure'));
 
 } catch (error) {
   console.error(error);

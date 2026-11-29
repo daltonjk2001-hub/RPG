@@ -592,6 +592,13 @@ function sr23TakeField(html, id) {
 function sr23DirectorPanel() {
   let html = typeof sr21GameplayPanel === 'function' ? sr21GameplayPanel() : '';
   if (!html) return html;
+  // V21 owns the first-session guide. Remove the older V20 card here so a new
+  // player sees one consistent onboarding flow instead of duplicate guides.
+  const legacyGuideStart = html.indexOf('<div class="card"><strong>Your first adventure</strong>');
+  if (legacyGuideStart >= 0) {
+    const legacyGuideEnd = html.indexOf('</div>', legacyGuideStart);
+    if (legacyGuideEnd > legacyGuideStart) html = html.slice(0, legacyGuideStart) + html.slice(legacyGuideEnd + 6);
+  }
   html = html.replace(
     'Describe an action in your own words. The Director classifies the approach, your character’s training shapes the check, and the world remembers the result.',
     'Tell the Director what your character is trying to do. The Director decides whether a roll is needed, which ability or skill fits, and how difficult the task is. Your character’s training and the established campaign guide the ruling.'
