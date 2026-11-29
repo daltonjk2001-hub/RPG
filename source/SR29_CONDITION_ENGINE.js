@@ -278,7 +278,18 @@ function sr29FrightSourceRow(actor,effect,snapshot=state) {
   const sourceId=String(effect?.sourceId||effect?.sourceName||'');
   if(!sourceId)return null;
   const participants=sr29CombatParticipants(snapshot);
-  return participants.find(row=>row.actor!==actor&&row.ids.includes(sourceId))||null;
+  const existing=participants.find(row=>row.actor!==actor&&row.ids.includes(sourceId));
+  if(existing)return existing;
+  for(const collection of [snapshot?.campaign?.companions||[],snapshot?.campaign?.npcs||[]]){
+    for(const entry of collection){
+      const source=entry?.character&&typeof entry.character==='object'?entry.character:entry;
+      if(!source||source===actor)continue;
+      const ids=[entry?.id,entry?.name,source?.id,source?.name].filter(Boolean).map(String);
+      if(!ids.includes(sourceId))continue;
+      return sr29Participant(source,entry?.pos||entry?.position||source?.pos||source?.position,ids);
+    }
+  }
+  return null;
 }
 function sr29FrightEffectSourceVisible(actor,effect,options={},snapshot=state) {
   if(typeof options.frightenedSourceVisible==='boolean')return options.frightenedSourceVisible;
