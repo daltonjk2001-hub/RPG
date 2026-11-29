@@ -83,7 +83,7 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add Solo_Realms_V18_Main.html source/solo_realms_v18.js pwa/ docs/
           if ! git diff --cached --quiet; then
-            git commit -m "Publish rebuilt Solo Realms V20.1 gameplay"
+            git commit -m "Publish rebuilt Solo Realms release assets [skip ci]"
             git push origin HEAD:main
           fi
 

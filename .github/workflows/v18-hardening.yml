@@ -8,8 +8,10 @@ on:
       - "research/**"
   pull_request:
 
+# Pull-request test jobs are read-only. Only the post-regression asset job
+# receives contents: write, and that job runs for trusted branch pushes only.
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
   group: v18-hardening-${{ github.workflow }}-${{ github.ref }}
@@ -19,6 +21,8 @@ jobs:
   regression:
     name: Build and regression suites
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
@@ -33,8 +37,26 @@ jobs:
       - name: Rebuild standalone, PWA, and Pages mirror; run all regression suites
         run: bash tests/run_v18.sh
 
-      - name: Commit rebuilt standalone, PWA, and Pages assets on branch pushes
-        if: github.event_name == 'push'
+  publish-generated-assets:
+    name: Commit generated release assets after passing regression
+    if: github.event_name == 'push'
+    needs: regression
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Check out the tested branch revision
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.x"
+      - name: Rebuild release assets from canonical inputs
+        run: python tools/build_v18.py
+      - name: Commit rebuilt standalone, PWA, and Pages assets
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
