@@ -462,6 +462,10 @@ function sr23InstallConnectedAdjudication() {
     if (typeof toast === 'function') toast('The Director is considering the action…');
     sr23RequestModelPlan(action, resolved).then(plan => {
       const outcome = sr23ResolvePlayerAction(action, { ...resolved, directorPlan: plan });
+      if (outcome === false) {
+        if (typeof toast === 'function') toast('The campaign changed while the Director was preparing that action. Please submit it again.');
+        return;
+      }
       if (typeof render === 'function') render();
       if (typeof toast === 'function') {
         toast((outcome.success ? 'Success' : 'Complication') + ' · ' +
