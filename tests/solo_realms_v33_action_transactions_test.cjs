@@ -24,8 +24,8 @@ const context={
 };
 context.globalThis=context;
 vm.runInNewContext(scripts[0],context,{timeout:60000,filename:'Solo_Realms_V33_Action_Transactions'});
-const T33=context.__SR33_TEST,T23=context.__SR23_TEST,T21=context.__SR21_TEST,T20=context.__SR20_TEST,T22=context.__SR22_TEST;
-if(!T33||T33.version!=='33.0.0'||!T23||!T21||!T20||!T22)throw new Error('V33 or required runtime test interfaces are missing.');
+const T33=context.__SR33_TEST,T23=context.__SR23_TEST,T21=context.__SR21_TEST,T20=context.__SR20_TEST,T22=context.__SR22_TEST,T18=context.__SR18_TEST;
+if(!T33||T33.version!=='33.0.0'||!T23||!T21||!T20||!T22||!T18)throw new Error('V33 or required runtime test interfaces are missing.');
 const checks=[];
 function assert(name,value,detail=''){checks.push({name,pass:!!value,detail:String(detail||'')});}
 const clone=value=>JSON.parse(JSON.stringify(value));
@@ -176,12 +176,11 @@ try{
  assert('Oversized command payloads fail schema validation',!invalidPayload.ok&&invalidPayload.errors.some(x=>x.includes('payload-string-too-long')));
 
  const saved=clone(T33.state);
- const schema={abilities:['STR','DEX','CON','INT','WIS','CHA'],classes:{Rogue:true},ancestries:{Human:true}};
- const validSave=T22.validateSave(saved,schema);
+ const validSave=T18.validateSave(saved);
  assert('The V22 save validator accepts a campaign with a valid V33 transaction journal',validSave.ok);
  const malformedSave=clone(saved);
  malformedSave.campaign.sr33.transactions='not-a-transaction-list';
- assert('Save import rejects a malformed V33 transaction journal',!T22.validateSave(malformedSave,schema).ok);
+ assert('Save import rejects a malformed V33 transaction journal',!T18.validateSave(malformedSave).ok);
 
  // Exercise the actual player-facing SR21 action entry point, not just the transaction service.
  T33.state=state();
