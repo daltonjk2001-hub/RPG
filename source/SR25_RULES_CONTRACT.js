@@ -776,24 +776,28 @@ if (typeof sr14SavingThrow === 'function') {
 if (typeof sr133HeroSave === 'function') {
   const sr25HeroSaveBase = sr133HeroSave;
   sr133HeroSave = function(character, ability, player, attacker, options = {}) {
+    options = sr25IsRecord(options) ? options : {};
     const chooseToFail = sr25ConsumeNextSavingThrowChoice(character, options);
     const key = String(ability || '').toUpperCase();
     if (chooseToFail) {
-      const dc = Number(options.dc ?? attacker?.saveDC ?? 0);
+      const dcValue = options.dc ?? options.saveDC ?? attacker?.saveDC;
+      const dc = Number.isFinite(Number(dcValue)) ? Number(dcValue) : 0;
       return {
         d1: null, d2: null, bonus: 0, cover: 0, advantage: false, disadvantage: false,
         dc, total: null, success: false, autoFail: false, chosenToFail: true,
         mechanic: 'saving-throw', ability: key, failureReason: 'voluntary'
       };
     }
-    const result = sr25HeroSaveBase(character, ability, player, attacker);
+    const result = sr25HeroSaveBase.call(this, character, ability, player, attacker, options);
     const rolls = result.advantage || result.disadvantage
       ? [result.d1, result.d2]
       : [result.d1];
     const autoFail = !!result.autoFail || !sr25HasSaveAbility(character, key);
-    const dc = Number(result.dc ?? options.dc ?? attacker?.saveDC) || 0;
+    const dcValue = options.dc ?? options.saveDC ?? result.dc ?? attacker?.saveDC;
+    const dc = Number.isFinite(Number(dcValue)) ? Number(dcValue) : 0;
     const canonical = sr25ResolveCreatureSavingThrow(character, key, rolls,
       Number(result.bonus || 0) + Number(result.cover || 0), dc, {
+        ...options,
         advantage: !!result.advantage,
         disadvantage: !!result.disadvantage,
         autoFail,
@@ -808,7 +812,9 @@ if (typeof sr133HeroSave === 'function') {
       autoFail: canonical.autoFail,
       chosenToFail: canonical.chosenToFail === true,
       legendaryResistanceUsed: canonical.legendaryResistanceUsed === true,
-      legendaryResistanceRemaining: canonical.legendaryResistanceRemaining
+      legendaryResistanceRemaining: canonical.legendaryResistanceRemaining,
+      legendaryResistanceMax: canonical.legendaryResistanceMax,
+      overcameAutoFail: canonical.overcameAutoFail === true
     };
   };
 }
