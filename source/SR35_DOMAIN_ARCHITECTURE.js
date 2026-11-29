@@ -719,9 +719,20 @@ function sr35WrapMutation(original,operation,actorResolver,validator,details){
     return result;
    }finally{SR35_OBSERVER_DEPTH=0;SR35_OBSERVER_TRACE=null;}
   };
-  const tx=sr33RunLegacy('custom',{actor,entryPoint:'v35.'+operation,summary:operation,
-   payload:{domain:'v35',operation,...(payload||{})},
-   ruleRef:'solo-realms-v35/'+operation},execute);
+  let tx;
+  try{
+   tx=sr33RunLegacy('custom',{actor,entryPoint:'v35.'+operation,summary:operation,
+    payload:{domain:'v35',operation,...(payload||{})},
+    ruleRef:'solo-realms-v35/'+operation},execute);
+  }catch(error){
+   const reason=String(error?.message||error);
+   if(/^(?:domain-ledger-capacity-reached|transaction-ledger-capacity-reached)/.test(reason)){
+    try{globalThis.__SR35_LAST_REJECTION={operation,reason,errors:[reason],actorId:sr35EntityId(actor)};}catch(ignore){}
+    if(typeof toast==='function')toast('Action was not applied: '+reason);
+    return false;
+   }
+   throw error;
+  }
   if(tx.status==='committed'||tx.status==='nested')return tx.result;
   try{globalThis.__SR35_LAST_REJECTION={operation,reason:String(tx.reason||''),errors:sr35Copy(tx.errors||[]),actorId:sr35EntityId(actor)};}catch(error){}
   if(typeof toast==='function')toast('Action was not applied: '+String(tx.reason||tx.errors?.[0]||'transaction rejected'));
