@@ -117,15 +117,22 @@ function sr31ApplyWeaponMastery(target,actor,weapon,roll,hit,damage){
       actor.vexTarget=target.name;actor.vexAdvantage=true;
       log('Vex: your next attack against '+target.name+' has Advantage.','goodlog');
     }
-    if(mastery==='Vex')actor.vexExpiresRound=(Number(state.combat?.round)||1)+1;
+    if(mastery==='Vex')actor.vexExpiresAtTurnCount=Math.max(0,Number(actor.sr31TurnCount)||0)+1;
   }finally{state.character=priorCharacter;}
   return mastery;
 }
-function sr31ClearExpiredVex(actor,round){
+function sr31ClearExpiredVex(actor){
   if(!actor||!actor.vexAdvantage)return false;
-  if(Number(actor.vexExpiresRound)>Number(round))return false;
-  actor.vexAdvantage=false;delete actor.vexTarget;delete actor.vexExpiresRound;
+  const expiry=Number(actor.vexExpiresAtTurnCount);
+  if(Number.isFinite(expiry)&&Number(actor.sr31TurnCount||0)<expiry)return false;
+  actor.vexAdvantage=false;delete actor.vexTarget;delete actor.vexExpiresRound;delete actor.vexExpiresAtTurnCount;
   return true;
+}
+function sr31RollHit(actor,target,origin){
+  const roll=actor?.lastAttackRoll;
+  if(!roll||!Number.isFinite(Number(roll.total))||!Number.isFinite(Number(roll.r)))return null;
+  const cover=origin&&target?.pos&&typeof sr11Cover==='function'?sr11Cover(target.pos,origin):0;
+  return typeof sr25AttackSuccess==='function'?sr25AttackSuccess(roll,(Number(target?.ac)||10)+cover):(roll.r===20||(roll.r!==1&&roll.total>=(Number(target?.ac)||10)+cover));
 }
 function sr31WeaponAttackMastery(target,actor,weapon,roll,hit,damage){
   const mastery=typeof sr29WeaponMasteryFor==='function'?sr29WeaponMasteryFor(actor,weapon):null;
@@ -142,7 +149,7 @@ function sr31WeaponAttackMastery(target,actor,weapon,roll,hit,damage){
 if(typeof sr11HeroAttack==='function'){
   const sr31PriorSoloAttack=sr11HeroAttack;
   sr11HeroAttack=function(...args){
-    const b=state?.combat,c=state?.character,e=typeof targetEnemy==='function'?targetEnemy():null,before=Number(e?.hp)||0;
+    const b=state?.combat,c=state?.character,e=typeof targetEnemy==='function'?targetEnemy():null,before=Number(e?.hp)||0,priorRoll=c?.lastAttackRoll;
     const advance=sr10Advance;let advancePending=false;
     // The legacy solo handler advances initiative before returning; defer that
     // transition so a hit's weapon mastery is applied during the attacking turn.
@@ -150,8 +157,9 @@ if(typeof sr11HeroAttack==='function'){
     let result;
     try{result=sr31PriorSoloAttack.apply(this,args);}
     finally{if(typeof advance==='function')sr10Advance=advance;}
-    if(e&&Number(e.hp)<before)sr31WeaponAttackMastery(e,c,c?.weapon,c?.lastAttackRoll||null,true,before-Number(e.hp));
-    else if(e&&advancePending)sr31WeaponAttackMastery(e,c,c?.weapon,null,false,0);
+    const madeRoll=!!c?.lastAttackRoll&&c.lastAttackRoll!==priorRoll;
+    const hit=madeRoll?sr31RollHit(c,e,b?.heroPos):false;
+    if(e&&advancePending&&madeRoll)sr31WeaponAttackMastery(e,c,c?.weapon,c.lastAttackRoll,hit,before-Number(e.hp));
     if(advancePending&&typeof advance==='function'&&state?.combat===b)advance();
     return result;
   };
@@ -159,10 +167,12 @@ if(typeof sr11HeroAttack==='function'){
 if(typeof sr12HeroAttack==='function'){
   const sr31PriorMpAttack=sr12HeroAttack;
   sr12HeroAttack=function(player,targetOverride=null,reaction=false){
-    const c=player?.character,e=targetOverride||(typeof sr4Target==='function'?sr4Target():null),before=Number(e?.hp)||0;
+    const c=player?.character,e=targetOverride||(typeof sr4Target==='function'?sr4Target():null),before=Number(e?.hp)||0,priorRoll=c?.lastAttackRoll,origin=player?sr12PlayerPos(player.id):null;
     const result=sr31PriorMpAttack.call(this,player,targetOverride,reaction);
-    if(result&&e&&Number(e.hp)<before)sr31WeaponAttackMastery(e,c,c?.weapon,c?.lastAttackRoll||null,true,before-Number(e.hp));
-    else if(result&&e)sr31WeaponAttackMastery(e,c,c?.weapon,null,false,0);
+    if(result&&e&&c?.lastAttackRoll&&c.lastAttackRoll!==priorRoll){
+      const hit=sr31RollHit(c,e,origin);
+      sr31WeaponAttackMastery(e,c,c?.weapon,c.lastAttackRoll,hit,before-Number(e.hp));
+    }
     return result;
   };
 }
@@ -180,6 +190,7 @@ if(typeof sr12HeroAction==='function'){
 if(typeof sr12BeginHeroTurn==='function'){
   const sr31PriorBeginHeroTurn=sr12BeginHeroTurn;
   sr12BeginHeroTurn=function(player,...args){
+    if(player?.character)player.character.sr31TurnCount=(Number(player.character.sr31TurnCount)||0)+1;
     if(player&&state?.combat?.helpedById&&String(state.combat.helpedById)===String(player.id))sr31ClearHelp(state.combat);
     else if(player&&state?.combat?.helpedBy&&!state.combat.helpedById&&String(state.combat.helpedBy)===String(player.name))sr31ClearHelp(state.combat);
     return sr31PriorBeginHeroTurn.call(this,player,...args);
@@ -191,15 +202,23 @@ if(typeof sr12AdvanceIndex==='function'){
     const actor=typeof sr12TurnActor==='function'?sr12TurnActor():null;
     if(actor?.kind==='hero'){
       const player=typeof sr12PlayerById==='function'?sr12PlayerById(actor.id):null;
-      if(player?.character)sr31ClearExpiredVex(player.character,state?.combat?.round||1);
+      if(player?.character)sr31ClearExpiredVex(player.character);
     }
     return sr31PriorAdvanceIndex.apply(this,args);
+  };
+}
+if(typeof sr10ResetHeroTurn==='function'){
+  const sr31PriorSoloBeginTurn=sr10ResetHeroTurn;
+  sr10ResetHeroTurn=function(...args){
+    const result=sr31PriorSoloBeginTurn.apply(this,args);
+    state.character.sr31TurnCount=(Number(state.character.sr31TurnCount)||0)+1;
+    return result;
   };
 }
 if(typeof sr10Advance==='function'){
   const sr31PriorSoloAdvance=sr10Advance;
   sr10Advance=function(...args){
-    if(typeof sr10IsHeroTurn==='function'&&sr10IsHeroTurn())sr31ClearExpiredVex(state?.character,state?.combat?.round||1);
+    if(typeof sr10IsHeroTurn==='function'&&sr10IsHeroTurn())sr31ClearExpiredVex(state?.character);
     return sr31PriorSoloAdvance.apply(this,args);
   };
 }
@@ -248,7 +267,7 @@ if(typeof sr18ResolveMonsterAction==='function'){
 globalThis.__SR31_TEST={
   version:SR31_VERSION,weaponProfile:sr31WeaponProfile,hasRangedThreat:sr31HasRangedThreatenedActor,
   consumeHelp:sr31ConsumeHelpAdvantage,clearHelp:sr31ClearHelp,applyMastery:sr31WeaponAttackMastery,
-  clearExpiredVex:sr31ClearExpiredVex,rollAttack:(...args)=>sr11RollAttack(...args),
+  clearExpiredVex:sr31ClearExpiredVex,rollHit:sr31RollHit,rollAttack:(...args)=>sr11RollAttack(...args),
   heroAttack:(...args)=>sr11HeroAttack(...args),mpHeroAttack:(...args)=>sr12HeroAttack(...args),
   enemyAttack:(...args)=>sr10EnemyAttack(...args),monsterAction:(...args)=>sr18ResolveMonsterAction(...args),
   beginHeroTurn:(...args)=>sr12BeginHeroTurn(...args),advanceIndex:(...args)=>sr12AdvanceIndex(...args),
