@@ -181,15 +181,46 @@ const SR22SaveGuard = (() => {
       if (ledger.events.length > 5000 || ledger.transactions.length > 5000) {
         return fail('Action transaction ledger exceeds its supported history limit.');
       }
-      if (ledger.events.some(event => !isRecord(event) || !Number.isSafeInteger(Number(event.sequence)) ||
-          !Number.isSafeInteger(Number(event.revision)) || typeof event.id !== 'string' ||
-          typeof event.transactionId !== 'string')) {
-        return fail('Action transaction event history is malformed.');
+      const eventIds = new Set();
+      const eventSequences = new Set();
+      const eventsByTransaction = new Map();
+      let maxSequence = 0;
+      for (const event of ledger.events) {
+        if (!isRecord(event) || typeof event.id !== 'string' || !event.id ||
+            typeof event.transactionId !== 'string' || !event.transactionId ||
+            !Number.isSafeInteger(Number(event.sequence)) || Number(event.sequence) < 1 ||
+            !Number.isSafeInteger(Number(event.revision)) || Number(event.revision) < 1 ||
+            Number(event.revision) > Number(ledger.revision) ||
+            eventIds.has(event.id) || eventSequences.has(Number(event.sequence)) ||
+            eventsByTransaction.has(event.transactionId)) {
+          return fail('Action transaction event history is malformed or duplicated.');
+        }
+        eventIds.add(event.id);
+        eventSequences.add(Number(event.sequence));
+        eventsByTransaction.set(event.transactionId, event);
+        maxSequence = Math.max(maxSequence, Number(event.sequence));
       }
-      if (ledger.transactions.some(tx => !isRecord(tx) || typeof tx.id !== 'string' ||
-          typeof tx.idempotencyKey !== 'string' || typeof tx.fingerprint !== 'string' ||
-          !Number.isSafeInteger(Number(tx.revision)))) {
-        return fail('Action transaction journal is malformed.');
+      if (Number(ledger.nextSequence) <= maxSequence || Number(ledger.revision) < ledger.transactions.length ||
+          Number(ledger.revision) < ledger.events.length) {
+        return fail('Action transaction revision or event sequence is inconsistent.');
+      }
+      const transactionIds = new Set();
+      const idempotencyKeys = new Set();
+      for (const tx of ledger.transactions) {
+        if (!isRecord(tx) || typeof tx.id !== 'string' || !tx.id ||
+            typeof tx.idempotencyKey !== 'string' || !tx.idempotencyKey ||
+            typeof tx.fingerprint !== 'string' || !tx.fingerprint ||
+            !Number.isSafeInteger(Number(tx.revision)) || Number(tx.revision) < 1 ||
+            Number(tx.revision) > Number(ledger.revision) ||
+            transactionIds.has(tx.id) || idempotencyKeys.has(tx.idempotencyKey)) {
+          return fail('Action transaction journal is malformed or duplicated.');
+        }
+        const event = eventsByTransaction.get(tx.id);
+        if (!event || event.id !== tx.eventId || Number(event.revision) !== Number(tx.revision)) {
+          return fail('Action transaction journal does not match its committed event.');
+        }
+        transactionIds.add(tx.id);
+        idempotencyKeys.add(tx.idempotencyKey);
       }
     }
 
