@@ -61,11 +61,13 @@ try{
  const spendResult=T34.spend(actor,'Paladin','channel',1);
  const spendTx=lastTransaction();
  assert('Direct class-resource spending commits as a typed resource.spend command',
-  spendResult===true&&actor.resourcesByClass.Paladin.channel===0&&T33.revision()===spendStart+1&&spendTx?.commandTypes.includes('resource.spend'));
+  spendResult===true&&actor.resourcesByClass.Paladin.channel===0&&T33.revision()===spendStart+1&&spendTx?.commandTypes.includes('resource.spend'),
+  JSON.stringify({spendResult,resources:actor.resourcesByClass,revision:T33.revision(),spendStart,spendTx,toast:toast.textContent||toast.innerHTML}));
  const afterSpendRevision=T33.revision();
  const spendAgain=T34.spend(actor,'Paladin','channel',1);
  assert('An exhausted class resource is rejected before the legacy decrement runs',
-  spendAgain===false&&actor.resourcesByClass.Paladin.channel===0&&T33.revision()===afterSpendRevision);
+  spendAgain===false&&actor.resourcesByClass.Paladin.channel===0&&T33.revision()===afterSpendRevision,
+  JSON.stringify({spendAgain,resources:actor.resourcesByClass,revision:T33.revision(),afterSpendRevision,toast:toast.textContent||toast.innerHTML}));
 
  install();
  const supplyStart=T33.revision();
@@ -88,8 +90,10 @@ try{
   });
  const optionalSupplyTx=lastTransaction();
  assert('A missing optional supply check joins the outer transaction as a compatibility no-op',
-  optionalSupply===true&&T34.state.campaign.v34ContinuedAfterOptionalSupply===true&&
-  T33.revision()===optionalSupplyStart+1&&optionalSupplyTx?.commandTypes.includes('legacy.invoke'));
+  optionalSupply?.status==='committed'&&optionalSupply?.result===true&&T34.state.campaign.v34ContinuedAfterOptionalSupply===true&&
+  T33.revision()===optionalSupplyStart+1&&optionalSupplyTx?.commandTypes.includes('legacy.invoke'),
+  JSON.stringify({optionalSupply,continued:T34.state.campaign.v34ContinuedAfterOptionalSupply,
+   revision:T33.revision(),optionalSupplyStart,optionalSupplyTx,toast:toast.textContent||toast.innerHTML}));
 
  install();
  const beforePotionHP=T34.state.character.hp;
@@ -172,7 +176,9 @@ try{
  const restTx=lastTransaction();
  assert('A valid Long Rest commits as rest.complete with its nested world-time changes',
   restResult!==false&&T34.state.character.gold===goldBefore-5&&T34.state.campaign.day===dayBefore+1&&
-  T33.revision()===restStart+1&&restTx?.commandTypes.includes('rest.complete'));
+  T33.revision()===restStart+1&&restTx?.commandTypes.includes('rest.complete'),
+  JSON.stringify({restResult,gold:T34.state.character.gold,goldBefore,day:T34.state.campaign.day,dayBefore,
+   revision:T33.revision(),restStart,restTx,toast:toast.textContent||toast.innerHTML}));
 
  for(const item of checks)console.log((item.pass?'PASS ':'FAIL ')+item.name+(item.detail?' — '+item.detail:''));
  console.log('\nRESULT '+checks.filter(item=>item.pass).length+'/'+checks.length+' V34 typed-command assertions passed');
