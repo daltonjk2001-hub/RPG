@@ -157,6 +157,8 @@ const SR22SaveGuard = (() => {
       [campaign.sr20?.records, 1000, 'Recent action records'],
       [campaign.sr20?.archive, 5000, 'Archived action records'],
       [campaign.sr23?.events, 240, 'Director continuity events'],
+      [campaign.sr33?.events, 2000, 'Action transaction events'],
+      [campaign.sr33?.transactions, 2000, 'Action transaction journal'],
       [character.sr21Legacy?.milestones, 500, 'Legacy milestone history'],
       [character.sr21Legacy?.archivedCampaigns, 50, 'Legacy campaign archive']
     ];
@@ -165,6 +167,30 @@ const SR22SaveGuard = (() => {
       if (!Array.isArray(array)) return fail(label + ' is not a valid list.');
       const arrayError = checkArray(array, limit, label);
       if (arrayError) return fail(arrayError);
+    }
+
+    if (campaign.sr33 !== undefined && campaign.sr33 !== null) {
+      const ledger = campaign.sr33;
+      if (!isRecord(ledger) || ledger.schema !== 'solo-realms-v33-transaction-v1' ||
+          typeof ledger.campaignId !== 'string' || !ledger.campaignId.trim() ||
+          !Number.isSafeInteger(Number(ledger.revision)) || Number(ledger.revision) < 0 ||
+          !Number.isSafeInteger(Number(ledger.nextSequence)) || Number(ledger.nextSequence) < 1 ||
+          !Array.isArray(ledger.events) || !Array.isArray(ledger.transactions)) {
+        return fail('Action transaction ledger is invalid.');
+      }
+      if (ledger.events.length > 2000 || ledger.transactions.length > 2000) {
+        return fail('Action transaction ledger exceeds its supported history limit.');
+      }
+      if (ledger.events.some(event => !isRecord(event) || !Number.isSafeInteger(Number(event.sequence)) ||
+          !Number.isSafeInteger(Number(event.revision)) || typeof event.id !== 'string' ||
+          typeof event.transactionId !== 'string')) {
+        return fail('Action transaction event history is malformed.');
+      }
+      if (ledger.transactions.some(tx => !isRecord(tx) || typeof tx.id !== 'string' ||
+          typeof tx.idempotencyKey !== 'string' || typeof tx.fingerprint !== 'string' ||
+          !Number.isSafeInteger(Number(tx.revision)))) {
+        return fail('Action transaction journal is malformed.');
+      }
     }
 
     for (const field of ['hp', 'maxHp', 'gold', 'xp']) {
