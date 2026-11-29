@@ -104,3 +104,8 @@ The full-system gap-closure branch adds two reusable pure resolvers:
 - `sr25ResolveOpposedAbilityChecks(first, second, options)` resolves two typed ability checks, compares their final totals, and returns no winner on a tie so the caller can leave the situation unchanged.
 
 These helpers are not yet wired into every social, group stealth, grapple, chase, or Director interaction. Regression cases have been authored but are deferred until implementation freeze.
+
+
+## Multiclass level derivation
+
+The gap-closure branch adds `sr25CharacterLevel(character)`. A valid explicit total `character.level` remains authoritative; when it is absent/invalid, the resolver sums numeric `classLevels` entries (clamped to the supported level 1–20 range) before calculating proficiency bonus. `sr25SkillBonus` now uses that derived level. This corrects the skill proficiency/Expertise path only; full multiclass feature, spell-slot, and class-progression parity remains open. Tests have been authored but not executed.
