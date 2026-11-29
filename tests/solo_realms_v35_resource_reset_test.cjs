@@ -85,7 +85,7 @@ try{
   spent===true&&resource.channel===0&&T33.revision()===beforeSpendRevision+1&&
   spendEvent?.operation==='resource.spend'&&
   spendEvent.actorChanges.some(actor=>actor.resources?.resourcesByClass?.Paladin?.channel?.after===0)&&
-  !!spendEvent.transactionId&&spendTx?.commandTypes?.includes('legacy.invoke'));
+  !!spendEvent.transactionId&&spendTx?.commandTypes?.includes('legacy.invoke'),JSON.stringify({spent,channel:resource.channel,revision:T33.revision(),beforeSpendRevision,spendEvent,spendTx}));
 
  const exhaustedRevision=T33.revision(),exhaustedEvents=T35.mutationLedger().length;
  const exhaustedSpend=T35.spendResource(state.character,'Paladin','channel',1);
@@ -114,7 +114,7 @@ try{
  assert('Short Rest spends one Hit Die, refreshes short-rest resources, advances one hour and does not advance the day',
   shortResult!==false&&shortCharacter.hitDiceRemaining===2&&shortCharacter.resourcesByClass.Paladin.channel===1&&
   shortCharacter.hp>8&&state.campaign.clock===shortClock+60&&state.campaign.day===shortDay&&
-  shortCharacter.gold===shortGold&&T33.revision()===shortRevision+1&&shortEvent?.operation==='rest.short');
+  shortCharacter.gold===shortGold&&T33.revision()===shortRevision+1&&shortEvent?.operation==='rest.short',JSON.stringify({shortResult,remaining:shortCharacter.hitDiceRemaining,byClass:shortCharacter.hitDiceRemainingByClass,hp:shortCharacter.hp,channel:shortCharacter.resourcesByClass.Paladin.channel,clock:state.campaign.clock,day:state.campaign.day,revision:T33.revision(),shortRevision,shortEvent}));
 
  state=install();
  const longCharacter=state.character;
@@ -154,7 +154,7 @@ try{
   solo.movementSpent===0&&solo.spellSlotSpentThisTurn===false&&solo.sneakAttackUsed===false&&
   solo.recklessAttackThisTurn===false&&solo.hunterPreyUsed===false&&solo.frenzyUsed===false&&
   solo.steadyAim===false&&solo.actionSurgeReady===false&&solo.indomitableReady===false&&
-  T33.revision()===soloRevision+1&&soloEvent?.operation==='turn.solo.reset');
+  T33.revision()===soloRevision+1&&soloEvent?.operation==='turn.solo.reset',JSON.stringify({action:solo.actionSpent,bonus:solo.bonusActionSpent,reaction:solo.reactionAvailable,movementSpent:solo.movementSpent,spellLock:solo.spellSlotSpentThisTurn,sneak:solo.sneakAttackUsed,reckless:solo.recklessAttackThisTurn,hunter:solo.hunterPreyUsed,frenzy:solo.frenzyUsed,steady:solo.steadyAim,surge:solo.actionSurgeReady,indomitable:solo.indomitableReady,revision:T33.revision(),soloRevision,soloEvent}));
 
  state=install();
  const multiplayerHero=state.character;
@@ -170,7 +170,7 @@ try{
   multiplayerHero.actionSpent===false&&multiplayerHero.bonusActionSpent===false&&
   multiplayerHero.reactionAvailable===true&&multiplayerHero.movementSpent===0&&
   multiplayerHero.spellSlotSpentThisTurn===false&&multiplayerHero.sneakAttackUsed===false&&
-  T33.revision()===mpTurnRevision+1&&mpTurnEvent?.operation==='turn.hero.begin');
+  T33.revision()===mpTurnRevision+1&&mpTurnEvent?.operation==='turn.hero.begin',JSON.stringify({action:multiplayerHero.actionSpent,bonus:multiplayerHero.bonusActionSpent,reaction:multiplayerHero.reactionAvailable,movementSpent:multiplayerHero.movementSpent,spellLock:multiplayerHero.spellSlotSpentThisTurn,sneak:multiplayerHero.sneakAttackUsed,revision:T33.revision(),mpTurnRevision,mpTurnEvent}));
 
  multiplayerHero.reactionAvailable=false;
  const roundBefore=state.combat.round,roundRevision=T33.revision();
@@ -178,14 +178,14 @@ try{
  const roundEvent=lastEvent();
  assert('Multiplayer round end restores Reactions and records the next round boundary',
   state.combat.round===roundBefore+1&&multiplayerHero.reactionAvailable===true&&
-  T33.revision()===roundRevision+1&&roundEvent?.operation==='turn.round.end');
+  T33.revision()===roundRevision+1&&roundEvent?.operation==='turn.round.end',JSON.stringify({round:state.combat.round,roundBefore,reaction:multiplayerHero.reactionAvailable,revision:T33.revision(),roundRevision,roundEvent}));
 
  const serialized=JSON.stringify(state.campaign.sr35);
  const restoredCampaign={sr35:JSON.parse(serialized)};
  const restoredLedger=T35.ensureLedger(restoredCampaign);
  assert('Resource/reset events survive campaign JSON save-and-load round-trip with transaction links',
   restoredLedger?.events?.length>=8&&restoredLedger.events.every(event=>event.id&&event.transactionId)&&
-  restoredLedger.revision===state.campaign.sr35.revision);
+  restoredLedger.revision===state.campaign.sr35.revision,JSON.stringify({restoredEvents:restoredLedger?.events?.length,activeEvents:state.campaign.sr35.events.length,archive:state.campaign.sr35.archive.length,revision:restoredLedger?.revision,sourceRevision:state.campaign.sr35.revision,txIds:restoredLedger?.events?.map(e=>e.transactionId)}));
 
  for(const item of checks)console.log((item.pass?'PASS ':'FAIL ')+item.name+(item.detail?' — '+item.detail:''));
  console.log('\nRESULT '+checks.filter(item=>item.pass).length+'/'+checks.length+' V35.1 resource/reset assertions passed');
