@@ -293,7 +293,7 @@ function sr29FrightSourceRow(actor,effect,snapshot=state) {
 }
 function sr29FrightEffectSourceVisible(actor,effect,options={},snapshot=state) {
   if(typeof options.frightenedSourceVisible==='boolean')return options.frightenedSourceVisible;
-  if(!actor||!effect||effect.name!=='frightened'||effect.sourceVisible===false||effect.sourceOutOfSight===true)return false;
+  if(!actor||!effect||effect.name!=='frightened'||effect.sourceOutOfSight===true)return false;
   if(sr29Has(actor,'blinded')||actor.blinded===true)return false;
   const source=sr29FrightSourceRow(actor,effect,snapshot);
   // Frightened sources outside the active encounter (for example a named scene
