@@ -1016,9 +1016,13 @@ function sr29TeleportFailOnOccupiedArrival(player,companion,arrival){
   let companionDamage=null;
   log(player.name+' takes '+casterDamage.dealt+' Force damage (4d6 rolled '+casterRoll+').','badlog');
   if(companion){
+    // Resolve the passenger wrapper to the live campaign companion before
+    // applying damage; otherwise the adapter can damage only the temporary
+    // {id,name,companion} transport record instead of the saved creature.
+    const passenger=companion.companion||companion;
     const passengerRoll=typeof rollDice==='function'?rollDice('4d6'):14;
-    companionDamage=sr29TeleportApplyForceDamage(companion,passengerRoll,false);
-    log(companion.name+' takes '+companionDamage.dealt+' Force damage (4d6 rolled '+passengerRoll+').','badlog');
+    companionDamage=sr29TeleportApplyForceDamage(passenger,passengerRoll,false);
+    log((passenger.name||companion.name)+' takes '+companionDamage.dealt+' Force damage (4d6 rolled '+passengerRoll+').','badlog');
   }
   const affected=(arrival?.creatures||[]).map(x=>x.name).concat((arrival?.objects||[]).map(x=>x.name)).filter(Boolean);
   log('Dimension Door arrival fails because '+(affected.length?affected.join(', '):'the arrival space')+' occupies a required space. The travelers remain where they started.','badlog');
