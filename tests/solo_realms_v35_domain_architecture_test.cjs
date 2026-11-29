@@ -465,6 +465,32 @@ async function run(){
  fire(conn3,'data',{type:'CHAT',protocol:20,session:welcome3.session,text:'Authenticated chat'});
  assert('Authorized multiplayer chat is accepted only through the active session capability',
   T34.state.campaign.multiplayer.chat.some(entry=>entry.text==='Authenticated chat'));
+
+ // Exercise the real transport entry point, not sr12HandleCombat directly.
+ // A stale capability on the correct peer must be rejected before any action runs.
+ const combatActor=T34.state.campaign.multiplayer.players.find(player=>player.resumeToken===resumeToken);
+ combatActor.character.classId='Rogue';combatActor.character.classLevels={Rogue:2};
+ combatActor.character.level=2;combatActor.character.hp=18;combatActor.character.mpDowned=false;
+ combatActor.character.speed=30;combatActor.character.movement=30;
+ combatActor.character.bonusActionSpent=false;combatActor.character.actionSpent=false;
+ state.combat={round:1,enemies:[{id:'training-dummy',name:'Training Dummy',hp:20,maxHp:20,ac:12,
+  pos:{x:4,y:1},speed:0,conditions:[]}],map:{width:8,height:6,terrain:[]},
+  mp:{turnOrder:[{kind:'hero',id:combatActor.id,name:combatActor.name,initiative:15}],index:0,
+   heroPositions:{[combatActor.id]:{x:1,y:1}}}};
+ SR4.role='host';SR4.myPlayerId='host-peer';
+ fire(conn3,'data',{type:'COMBAT',protocol:20,session:'stale-combat-session',action:'cunning-dash'});
+ const afterRejectedCombat=T34.state.campaign.multiplayer.players.find(player=>player.resumeToken===resumeToken);
+ assert('Host COMBAT route rejects a stale per-connection session before dispatching the action',
+  afterRejectedCombat?.character?.movement===30&&afterRejectedCombat?.character?.bonusActionSpent===false&&
+  conn3.sent.some(message=>message?.type==='NOTICE'&&String(message.text||'').includes('session-capability-mismatch')));
+ fire(conn3,'data',{type:'COMBAT',protocol:20,session:welcome3.session,action:'cunning-dash'});
+ const afterAuthenticatedCombat=T34.state.campaign.multiplayer.players.find(player=>player.resumeToken===resumeToken);
+ assert('Authenticated COMBAT packet follows peer identity and host routing into Rogue Cunning Action',
+  afterAuthenticatedCombat?.id==='guest-peer-resume'&&afterAuthenticatedCombat.connected===true&&
+  afterAuthenticatedCombat.character?.movement===60&&
+  afterAuthenticatedCombat.character?.bonusActionSpent===true&&
+  afterAuthenticatedCombat.character?.actionSpent===false&&
+  T34.state.log.some(entry=>String(entry.msg||'').includes('uses Cunning Action to Dash')));
  fire(conn3,'close');
  const left=T34.state.campaign.multiplayer.players.find(player=>player.resumeToken===resumeToken);
  assert('Leaving after reconnect preserves the same hero as disconnected in the shared party',
