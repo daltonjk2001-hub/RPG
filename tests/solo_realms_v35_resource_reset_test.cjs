@@ -86,7 +86,7 @@ try{
  assert('Class-resource spend commits one transaction and records the per-class balance change',
   spent===true&&resource.channel===0&&T33.revision()===beforeSpendRevision+1&&
   spendEvent?.operation==='resource.spend'&&
-  spendEvent.actorChanges.some(actor=>actor.resources?.resourcesByClass?.Paladin?.channel?.after===0)&&
+  spendEvent.actorChanges.some(actor=>actor.resources?.resourcesByClass?.after?.Paladin?.channel===0)&&
   !!spendEvent.transactionId&&spendTx?.commandTypes?.includes('legacy.invoke'),JSON.stringify({spent,channel:resource.channel,revision:T33.revision(),beforeSpendRevision,spendEvent,spendTx,events:T35.mutationLedger().map(e=>({operation:e.operation,path:e.operationPath,transactionId:e.transactionId}))}));
 
  const exhaustedRevision=T33.revision(),exhaustedEvents=T35.mutationLedger().length;
@@ -179,19 +179,25 @@ try{
  const roundBefore=state.combat.round,roundRevision=T33.revision();
  T35.endRound();
  const roundEvent=eventFor('turn.round.end')||lastEvent();
- const reactionAfter=state.campaign.multiplayer.players[0].character.reactionAvailable;
- assert('Multiplayer round end restores Reactions and records the next round boundary',
-  state.combat.round===roundBefore+1&&reactionAfter===true&&
+ const reactionAtRoundEnd=state.campaign.multiplayer.players[0].character.reactionAvailable;
+ assert('Round end advances the round without refreshing a Reaction before its owner turn',
+  state.combat.round===roundBefore+1&&reactionAtRoundEnd===false&&
   T33.revision()===roundRevision+1&&roundEvent?.operation==='turn.round.end',
-  JSON.stringify({round:state.combat.round,roundBefore,reaction:reactionAfter,
-   sameCharacter:state.campaign.multiplayer.players[0].character===multiplayerHero,
-   revision:T33.revision(),roundRevision,roundEvent,events:T35.mutationLedger().map(e=>({operation:e.operation,path:e.operationPath,transactionId:e.transactionId}))}));
+  JSON.stringify({round:state.combat.round,roundBefore,reaction:reactionAtRoundEnd,
+   revision:T33.revision(),roundRevision,roundEvent,
+   events:T35.mutationLedger().map(e=>({operation:e.operation,path:e.operationPath,transactionId:e.transactionId}))}));
+ const reactionRevision=T33.revision();
+ T35.beginHeroTurn(livePlayer);
+ const turnStartEvent=eventFor('turn.hero.begin')||lastEvent();
+ const reactionAtTurnStart=state.campaign.multiplayer.players[0].character.reactionAvailable;
+ assert('Reaction becomes available at the start of its owner’s next turn and is ledgered',
+  reactionAtTurnStart===true&&T33.revision()===reactionRevision+1&&turnStartEvent?.operation==='turn.hero.begin');
 
  const serialized=JSON.stringify(state.campaign.sr35);
  const restoredCampaign={sr35:JSON.parse(serialized)};
  const restoredLedger=T35.ensureLedger(restoredCampaign);
  assert('Resource/reset events survive campaign JSON save-and-load round-trip with transaction links',
-  restoredLedger?.events?.length>=2&&restoredLedger.events.every(event=>event.id&&event.transactionId)&&
+  restoredLedger?.events?.length>=3&&restoredLedger.events.every(event=>event.id&&event.transactionId)&&
   restoredLedger.revision===state.campaign.sr35.revision,JSON.stringify({restoredEvents:restoredLedger?.events?.length,activeEvents:state.campaign.sr35.events.length,archive:state.campaign.sr35.archive.length,revision:restoredLedger?.revision,sourceRevision:state.campaign.sr35.revision,txIds:restoredLedger?.events?.map(e=>e.transactionId)}));
 
  for(const item of checks)console.log((item.pass?'PASS ':'FAIL ')+item.name+(item.detail?' — '+item.detail:''));
