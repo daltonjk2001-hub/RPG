@@ -11879,9 +11879,25 @@ function sr29AutoFailSave(target,ability) {
 }
 function sr29FrightSourceVisible(actor,options={}) {
   if(typeof options.frightenedSourceVisible==='boolean')return options.frightenedSourceVisible;
-  const item=sr29Entries(actor).find(x=>x.name==='frightened');
-  if(item&&typeof item.sourceVisible==='boolean')return item.sourceVisible;
-  return item?.sourceOutOfSight===true?false:false;
+  const effects=sr29Entries(actor).filter(item=>item.name==='frightened');
+  if(!effects.length)return false;
+  const participants=sr29CombatParticipants(state);
+  const actorRow=participants.find(row=>row.actor===actor);
+  for(const effect of effects){
+    const sourceId=String(effect.sourceId||effect.sourceName||'');
+    const source=sourceId?participants.find(row=>row.actor!==actor&&row.ids.includes(sourceId)):null;
+    if(actorRow?.pos&&source?.pos&&typeof sr11HasLOS==='function'){
+      try{
+        const visible=sr11HasLOS(actorRow.pos,source.pos);
+        if(typeof visible==='boolean'){
+          if(visible)return true;
+          continue;
+        }
+      }catch(error){}
+    }
+    if(effect.sourceVisible===true&&effect.sourceOutOfSight!==true)return true;
+  }
+  return false;
 }
 function sr29AttackState(attacker,target,options={}) {
   if(typeof state!=='undefined'&&state?.combat)sr29ReconcileCombatGrapples();
@@ -11915,11 +11931,12 @@ function sr29CriticalOnHit(target,options={}) {
     (sr29Has(target,'paralyzed')||sr29Has(target,'unconscious'));
 }
 function sr29CanMoveToward(actor,target) {
-  if (!sr29Has(actor,'frightened') || !sr29FrightSourceVisible(actor,{})) return true;
-  const effect=sr29Entries(actor).find(x=>x.name==='frightened');
-  const source=String(effect?.sourceId||effect?.sourceName||'');
-  const targetId=String(target?.id||target?.name||'');
-  return !source || source!==targetId;
+  const targetIds=[target?.id,target?.name].filter(value=>value!==undefined&&value!==null&&String(value).trim()).map(String);
+  if(!targetIds.length)return true;
+  return !sr29Entries(actor).filter(item=>item.name==='frightened').some(effect=>{
+    const sourceIds=[effect.sourceId,effect.sourceName].filter(value=>value!==undefined&&value!==null&&String(value).trim()).map(String);
+    return sourceIds.some(sourceId=>targetIds.includes(sourceId));
+  });
 }
 function sr29CannotHarm(actor,target) {
   if (!sr29Has(actor,'charmed')) return false;
@@ -11995,7 +12012,7 @@ function sr29DistanceBetween(a,b,options={}) {
 }
 function sr29FrightenedMovementBlocked(actor,from,to,snapshot=state) {
   if(!actor||!from||!to)return false;
-  const effects=sr29Entries(actor).filter(item=>item.name==='frightened'&&item.sourceVisible===true);
+  const effects=sr29Entries(actor).filter(item=>item.name==='frightened');
   if(!effects.length)return false;
   const participants=sr29CombatParticipants(snapshot);
   for(const effect of effects){
@@ -12212,7 +12229,7 @@ function sr29ConditionPanel(snapshot=state) {
     const exhaustion=levels?'<div class="item-row"><div><strong>Exhaustion · Level '+levels+'</strong><div class="tagline">Cumulative D20-test and Speed penalties</div></div><button class="btn small" type="button" data-sr29-action="remove" data-sr29-target="'+sr29Html(key)+'" data-sr29-condition="exhaustion">Reduce 1 level</button></div>':'';
     return '<div class="shop-item"><strong>'+sr29Html(label)+'</strong>'+(rows||'')+exhaustion+(!rows&&!exhaustion?'<p class="muted smalltext">No active conditions.</p>':'')+'</div>';
   }).join('');
-  return '<section class="card" id="sr29-condition-panel"><div class="eyebrow">V29 · Condition management</div><h3>Conditions &amp; effects</h3><p class="muted smalltext">Manage conditions for your character and active solo-combat enemies. Repeated applications retain separate sources and durations; their effects do not stack. Enter the source creature name or ID when a rule depends on a specific source.</p><div class="two-col"><div class="field"><label for="sr29-target">Target</label><select id="sr29-target">'+targetOptions+'</select></div><div class="field"><label for="sr29-condition">Condition</label><select id="sr29-condition">'+conditionOptions+'</select></div><div class="field"><label for="sr29-source">Source name</label><input id="sr29-source" maxlength="120" placeholder="Spell, creature, or effect"></div><div class="field"><label for="sr29-source-id">Source creature ID/name</label><input id="sr29-source-id" maxlength="120" placeholder="Needed for Charmed, Frightened, Grappled"></div><div class="field"><label for="sr29-rounds">Duration (rounds) / Exhaustion (levels)</label><input id="sr29-rounds" type="number" min="1" max="99" value="2"></div><div class="field"><label for="sr29-grapple-range">Grapple reach (feet; default 5)</label><input id="sr29-grapple-range" type="number" min="5" max="120" value="5"></div><div class="field"><label><input id="sr29-permanent" type="checkbox"> Permanent until removed</label><label><input id="sr29-source-visible" type="checkbox"> Frightened source is in line of sight</label></div></div><button class="btn" type="button" data-sr29-action="apply">Apply condition</button><div class="divider"></div>'+sections+'</section>';
+  return '<section class="card" id="sr29-condition-panel"><div class="eyebrow">V29 · Condition management</div><h3>Conditions &amp; effects</h3><p class="muted smalltext">Manage conditions for your character and active solo-combat enemies. Repeated applications retain separate sources and durations; their effects do not stack. Enter the source creature name or ID when a rule depends on a specific source. Tactical line of sight is recalculated from mapped positions and blocking terrain; the visibility checkbox is a fallback when positions are not mapped.</p><div class="two-col"><div class="field"><label for="sr29-target">Target</label><select id="sr29-target">'+targetOptions+'</select></div><div class="field"><label for="sr29-condition">Condition</label><select id="sr29-condition">'+conditionOptions+'</select></div><div class="field"><label for="sr29-source">Source name</label><input id="sr29-source" maxlength="120" placeholder="Spell, creature, or effect"></div><div class="field"><label for="sr29-source-id">Source creature ID/name</label><input id="sr29-source-id" maxlength="120" placeholder="Needed for Charmed, Frightened, Grappled"></div><div class="field"><label for="sr29-rounds">Duration (rounds) / Exhaustion (levels)</label><input id="sr29-rounds" type="number" min="1" max="99" value="2"></div><div class="field"><label for="sr29-grapple-range">Grapple reach (feet; default 5)</label><input id="sr29-grapple-range" type="number" min="5" max="120" value="5"></div><div class="field"><label><input id="sr29-permanent" type="checkbox"> Permanent until removed</label><label><input id="sr29-source-visible" type="checkbox"> Fallback: source is in line of sight when positions are unmapped</label></div></div><button class="btn" type="button" data-sr29-action="apply">Apply condition</button><div class="divider"></div>'+sections+'</section>';
 }
 if(typeof adventurePage==='function') {
   const sr29AdventurePageBase=adventurePage;
@@ -12479,7 +12496,7 @@ if(typeof sr10EnemyMove==='function'){
     if(!sr29CanMove(actor))return false;
     const goal=state?.combat?.heroPos;
     if(goal&&actor?.pos&&sr29FrightenedMovementBlocked(actor,actor.pos,goal,state)){
-      log((actor.name||'The creature')+' cannot willingly move closer to the visible source of its Fear.','muted');return false;
+      log((actor.name||'The creature')+' cannot willingly move closer to the source of its Fear.','muted');return false;
     }
     const base=Number(actor?.baseSpeed||actor?.speed||30),exhaustion=Math.max(0,Math.min(6,Math.floor(Number(actor?.exhaustion)||0)));
     const otherSpeedPenalty=Math.max(0,Number(actor?.speedPenalty)||0);
@@ -12498,7 +12515,7 @@ if(typeof sr12EnemyStep==='function'){
       actor.speed=Math.max(0,base-5*exhaustion-Math.max(0,Number(actor.speedPenalty)||0));
     }
     if(actor?.pos&&goal&&sr29FrightenedMovementBlocked(actor,actor.pos,goal,state)){
-      log((actor.name||'The creature')+' cannot willingly move closer to the visible source of its Fear.','muted');return false;
+      log((actor.name||'The creature')+' cannot willingly move closer to the source of its Fear.','muted');return false;
     }
     const result=sr29PriorEnemyStep.apply(this,args);
     sr29ReconcileCombatGrapples();
@@ -13285,7 +13302,7 @@ if(typeof sr12MoveHero==='function'){
     sr29ReconcileCombatGrapples();
     const from=sr12PlayerPos(player.id),to={x:Number(x),y:Number(y)};
     if(typeof sr29FrightenedMovementBlocked==='function'&&sr29FrightenedMovementBlocked(c,from,to,state)){
-      toast('You cannot willingly move closer to the visible source of your Fear.');return false;
+      toast('You cannot willingly move closer to the source of your Fear.');return false;
     }
     const stepCost=sr9Cell(to.x,to.y)?.kind==='difficult'?10:5;
     const standCost=sr11Has(c,'prone')?Math.ceil((Number(c.movement)||30)/2):0;
@@ -13329,7 +13346,7 @@ if(typeof sr9Move==='function'){
     if(!Number.isInteger(x)||!Number.isInteger(y)||Math.abs(x)>1||Math.abs(y)>1||(!x&&!y))return false;
     const from={x:Number(combat.heroPos.x),y:Number(combat.heroPos.y)},to={x:from.x+x,y:from.y+y};
     if(typeof sr29FrightenedMovementBlocked==='function'&&sr29FrightenedMovementBlocked(c,from,to,state)){
-      toast('You cannot willingly move closer to the visible source of your Fear.');return false;
+      toast('You cannot willingly move closer to the source of your Fear.');return false;
     }
     const cell=typeof sr9Cell==='function'?sr9Cell(to.x,to.y):null;
     if(typeof sr11Blocked==='function'&&sr11Blocked(to.x,to.y)){
