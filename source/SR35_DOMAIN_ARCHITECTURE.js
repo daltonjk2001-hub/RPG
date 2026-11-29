@@ -781,14 +781,18 @@ function sr35InstallMultiplayerAuthorization(){
    conn.on('error',error=>console.warn('Peer connection error',error));
   };
  }
+ function sr35StripResumeTokens(snapshot){
+  const players=snapshot?.state?.campaign?.multiplayer?.players;
+  if(Array.isArray(players))for(const player of players)if(player&&typeof player==='object')delete player.resumeToken;
+  return snapshot;
+ }
  if(typeof sr12Snapshot==='function'){
   const prior=sr12Snapshot;
-  sr12Snapshot=function(){
-   const snapshot=prior();
-   const players=snapshot?.state?.campaign?.multiplayer?.players;
-   if(Array.isArray(players))for(const player of players)if(player&&typeof player==='object')delete player.resumeToken;
-   return snapshot;
-  };
+  sr12Snapshot=function(){return sr35StripResumeTokens(prior());};
+ }
+ if(typeof sr4HostSnapshot==='function'){
+  const prior=sr4HostSnapshot;
+  sr4HostSnapshot=function(){return sr35StripResumeTokens(prior());};
  }
  if(typeof sr4JoinRoom==='function'){
   sr4JoinRoom=async function(code){
