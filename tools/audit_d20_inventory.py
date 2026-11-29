@@ -100,6 +100,8 @@ ALLOWLIST = {
     "sr29MpEscapeGrapple": "multiplayer Athletics / Acrobatics check",
     "sr30DamageAfterReduction": "damage calculation, not a new attack/save adjudicator",
     "sr30InventorySelfTestAllowed": "inventory self-test fixture for an allowlisted source",
+    "sr14D20": "shared d20 roller; call sites are inventoried separately",
+    "sr14RunTests": "test-only 2024 rules d20 advantage/disadvantage fixtures",
     "usePower": "superseded V17 class-feature d20 paths; retained for save compatibility",
     "damagePlayer": "superseded V5 concentration wrapper; V7/V30 own final damage events",
     "sr4MultiplayerPage": "legacy multiplayer UI and embedded generic d20 helper, not an attack/save owner",
