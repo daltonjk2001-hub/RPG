@@ -135,7 +135,7 @@ function sr33ReadPath(root,path){
  }
  return {ok:true,value};
 }
-function sr33ResourceAvailable(actor,resource){
+function sr33ResourceAvailable(actor,resource,slotLevel=0){
  const key=String(resource||'').trim().toLowerCase().replace(/[\s_-]+/g,'');
  const direct={
   hp:()=>actor?.hp,gold:()=>actor?.gold,action:()=>actor?.actionSpent===true?0:1,
@@ -143,8 +143,7 @@ function sr33ResourceAvailable(actor,resource){
   reaction:()=>actor?.reactionAvailable===false||actor?.reactionSpent===true?0:1,
   ki:()=>actor?.kiPoints??actor?.resources?.ki??actor?.resourcesByClass?.Monk?.ki,
   kipoints:()=>actor?.kiPoints??actor?.resources?.ki??actor?.resourcesByClass?.Monk?.ki,
-  sorcerypoints:()=>actor?.sorceryPoints??actor?.resources?.sorceryPoints??actor?.resourcesByClass?.Sorcerer?.sorceryPoints,
-  channeld uvinity:()=>undefined
+  sorcerypoints:()=>actor?.sorceryPoints??actor?.resources?.sorceryPoints??actor?.resourcesByClass?.Sorcerer?.sorceryPoints
  };
  if(key==='channeldivinity'||key==='channel'){
   const value=actor?.channelDivinityUses??actor?.resourcesByClass?.Paladin?.channel??actor?.resourcesByClass?.Cleric?.channel;
@@ -153,7 +152,7 @@ function sr33ResourceAvailable(actor,resource){
  if(key==='rage'||key==='rageuses')return Number(actor?.rageUses??actor?.resources?.rage??0);
  if(key==='superioritydice'||key==='superiority')return Number(actor?.superiorityDice??actor?.resources?.superiorityDice??0);
  if(key==='spellslot'){
-  const level=Number(arguments[2]||0);
+  const level=Number(slotLevel||0);
   return Number(actor?.spellSlots?.[level]??actor?.spellSlots?.[String(level)]??0);
  }
  if(Object.prototype.hasOwnProperty.call(direct,key)){
@@ -218,7 +217,7 @@ function sr33ValidateCommand(command,options={}){
   number('amount',0.000001,1000000,true);
   if(typeof payload.resource!=='string'||!payload.resource.trim())errors.push('resource-name-required');
   else if(actor){
-   const available=sr33ResourceAvailable(actor,payload.resource);
+   const available=sr33ResourceAvailable(actor,payload.resource,payload.slotLevel);
    if(available===null)errors.push('unsupported-resource-precondition');
    else if(available<Number(payload.amount))errors.push('insufficient-resource');
   }else if(command.strictActor===true)errors.push('actor-required-for-resource-spend');
@@ -233,7 +232,7 @@ function sr33ValidateCommand(command,options={}){
  if(command.type==='item.consume'){
   if(typeof payload.itemId!=='string'||!payload.itemId.trim())errors.push('item-id-required');
   number('quantity',1,1000000);
-  if(actor&&payload.itemId){
+  if(actor&&payload.itemId&&command.strictActor===true){
    const item=(Array.isArray(actor.inventory)?actor.inventory:[]).find(x=>String(x?.id??x?.name??'')===String(payload.itemId));
    if(!item)errors.push('item-not-owned');
    else if(Number(item.count??item.quantity??1)<Number(payload.quantity??1))errors.push('insufficient-item-quantity');
@@ -262,7 +261,6 @@ function sr33ValidateCommand(command,options={}){
    if(error)errors.push(error);
   }
  }else if(payload.preconditions!==undefined)errors.push('invalid-preconditions');
- if(options.strictPayload===true&&payload!==command.payload)errors.push('invalid-payload');
  return errors;
 }
 function sr33ValidatePlan(plan){
@@ -339,6 +337,7 @@ function sr33RunTransaction(requestInput,planInput,execute){
   const nested=sr33ValidatePlan(planInput);
   if(!nested.ok)return {status:'rejected',reason:'invalid-command',errors:nested.errors};
   SR33_ACTIVE_TX.nestedCalls++;
+  if(SR33_ACTIVE_TX.commands.length+planInput.commands.length>SR33_MAX_COMMANDS)throw new Error('Nested action exceeds transaction command limit.');
   for(const command of planInput.commands)SR33_ACTIVE_TX.commands.push(sr33Clone(command));
   try{return {status:'nested',result:execute()};}
   catch(error){throw error;}
@@ -456,6 +455,7 @@ function sr33RunLegacy(actionType,details,execute){
   const command=sr33BuildCommand(actionType,details||{});
   const errors=sr33ValidateCommand(command);
   if(errors.length)throw new Error('Nested command rejected: '+errors.join(', '));
+  if(SR33_ACTIVE_TX.commands.length>=SR33_MAX_COMMANDS)throw new Error('Nested action exceeds transaction command limit.');
   SR33_ACTIVE_TX.commands.push(command);
   SR33_ACTIVE_TX.nestedCalls++;
   return {status:'nested',result:execute()};
@@ -614,20 +614,6 @@ if(typeof sr12ApplyDamage==='function'){
 }
 if(typeof sr18AdvanceWorld==='function'){
  const prior=sr18AdvanceWorld;sr18AdvanceWorld=sr33WrapFunction(prior,'time_advance',args=>sr33Descriptor('sr18AdvanceWorld',args,'time_advance'));
-}
-if(typeof sr20ConsumeSupply==='function'){
- const prior=sr20ConsumeSupply;sr20ConsumeSupply=sr33WrapFunction(prior,'item_use',args=>{
-  const detail=sr33Descriptor('sr20ConsumeSupply',args,'item_use');
-  detail.actor=state?.character;detail.payload={itemId:String(args[0]||'').slice(0,160),quantity:1,entryPoint:'sr20ConsumeSupply'};
-  return detail;
- });
-}
-if(typeof sr20AddSupply==='function'){
- const prior=sr20AddSupply;sr20AddSupply=sr33WrapFunction(prior,'item_use',args=>{
-  const detail=sr33Descriptor('sr20AddSupply',args,'item_use');
-  detail.actor=state?.character;detail.payload={itemId:String(args[0]||'').slice(0,160),quantity:1,entryPoint:'sr20AddSupply'};
-  return detail;
- });
 }
 if(typeof sr21SetObjective==='function'){
  const prior=sr21SetObjective;sr21SetObjective=sr33WrapFunction(prior,'campaign_update',args=>sr33Descriptor('sr21SetObjective',args,'custom'));
