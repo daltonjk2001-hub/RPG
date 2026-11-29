@@ -90,6 +90,8 @@ function sr35ResourceState(actor){
   /(?:^hp$|^maxHp$|^tempHp$|^guard$|gold|xp|spellSlot|pactSlot|hitDice|resource|Uses$|Used$|Spent$|Available$|movement|rage|focus|kiPoints|sorcery|inspiration|divinity|wildShape|layOnHands|superiority|deathSuccess|deathFailure|mpDowned|mpDead|stable|exhaustion)/i.test(key)
  );
  for(const key of keys)result[key]=sr35Copy(actor[key]);
+ if(actor.weapon!==undefined)result.weapon=sr35Copy(actor.weapon);
+ if(actor.armor!==undefined)result.armor=sr35Copy(actor.armor);
  if(actor.resourcesByClass)result.resourcesByClass=sr35Copy(actor.resourcesByClass);
  if(actor.spellSlotsByLevel)result.spellSlotsByLevel=sr35Copy(actor.spellSlotsByLevel);
  if(actor.maxSpellSlotsByLevel)result.maxSpellSlotsByLevel=sr35Copy(actor.maxSpellSlotsByLevel);
@@ -368,7 +370,7 @@ function sr35AuthorizationDecision(player,message,campaign=state?.campaign){
    if(!Number.isInteger(index)||index<0||index>=inventory.length||!inventory[index])return {ok:false,reason:'inventory-index-not-owned'};
    const item=inventory[index];
    if(action==='equip'&&!['weapon','armor'].includes(String(item.type)))return {ok:false,reason:'item-not-equippable'};
-   if(action==='use-item'&&(!['potion','supply','consumable','tool'].includes(String(item.type))||Number(item.count??1)<1))return {ok:false,reason:'item-not-consumable'};
+   if(action==='use-item'&&(String(item.type)!=='potion'||Number(item.count??1)<1))return {ok:false,reason:'item-not-consumable'};
    if(action==='sell-item'&&(Number(item.count??1)<1||item.name===player.character.weapon||item.name===player.character.armor))return {ok:false,reason:'item-cannot-be-sold'};
   }
   if(action==='buy'){
