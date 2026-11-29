@@ -441,6 +441,14 @@ def build_runtime() -> str:
             )
         base = base.replace(old_damage, new_damage)
 
+    # Keep the legacy Class ability button on the same canonical Monk Focus pool
+    # as the newer class-feature panel; save normalization must not refund Focus.
+    old_monk_focus_spend = "if(c.classId==='Monk'&&lvl>=2){c.focus=Math.max(0,(c.focus??lvl)-1);c.bonusUnarmedAttacks=2;"
+    new_monk_focus_spend = "if(c.classId==='Monk'&&lvl>=2){if(typeof sr14EnsureCharacter==='function')sr14EnsureCharacter(c);const focusAvailable=Number(c.resourcesByClass?.Monk?.focus??c.focus??lvl);if(focusAvailable<1){toast('You need Focus to use this feature.');return;}if(typeof sr14Spend==='function'){if(!sr14Spend(c,'Monk','focus')){toast('No Monk Focus uses remain.');return;}}else c.focus=focusAvailable-1;c.bonusUnarmedAttacks=2;"
+    if base.count(old_monk_focus_spend) != 1:
+        raise SystemExit("Expected one legacy Monk Focus spend branch.")
+    base = base.replace(old_monk_focus_spend, new_monk_focus_spend, 1)
+
     # Route ordinary target saving throws through the V25 typed save resolver.
     # Death saves remain dedicated procedures because their natural 1/20 rules
     # are different from ordinary saving throws.
