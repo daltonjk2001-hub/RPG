@@ -46,6 +46,8 @@ function sr34CurrentTarget(){
 }
 function sr34TargetEntity(value){
  if(!value)return null;
+ if(value.id==='solo'&&value.character)return value.character;
+ if(value.player?.id==='solo'&&value.player?.character)return value.player.character;
  if(value.player?.id)return value.player;
  if(value.player?.character)return value.player;
  return value;
