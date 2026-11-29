@@ -24,6 +24,7 @@ const SR33_SAFE_KEYS=new Set(['__proto__','prototype','constructor']);
 const SR33_LIMITS=Object.freeze({maxDepth:8,maxArray:40,maxKeys:60,maxString:1200,maxPayloadChars:6000,maxSnapshotChars:9000000});
 let SR33_ACTIVE_TX=null;
 let SR33_FLUSHING=false;
+let SR33_FLUSHING_KIND='';
 const SR33_SIDE_EFFECTS={save:null,render:null,broadcast:null,sync:null};
 const SR33_EFFECT_STATS={commits:0,rollbacks:0,savesFlushed:0,rendersFlushed:0,broadcastsFlushed:0,syncsFlushed:0};
 
@@ -309,29 +310,33 @@ function sr33Restore(snapshot){
 function sr33FlushEffects(){
  const stats={persisted:false,rendered:false,broadcast:false,synced:false,narrated:false};
  const queued=kind=>Array.isArray(SR33_ACTIVE_TX?.effects?.[kind])?SR33_ACTIVE_TX.effects[kind]:[];
- const invoke=call=>call?.fn?.apply(call.receiver,call.args||[]);
+ const invoke=(kind,call)=>{
+  SR33_FLUSHING_KIND=kind;
+  try{return (call?.fn||SR33_SIDE_EFFECTS[kind])?.apply(call?.receiver,call?.args||[]);}
+  finally{SR33_FLUSHING_KIND='';}
+ };
  SR33_FLUSHING=true;
  try{
   if(typeof SR33_SIDE_EFFECTS.save==='function'){
    try{
     const calls=queued('save');
-    invoke(calls[calls.length-1]||{fn:SR33_SIDE_EFFECTS.save,args:[],receiver:null});
+    invoke('save',calls[calls.length-1]||{fn:SR33_SIDE_EFFECTS.save,args:[],receiver:null});
     stats.persisted=true;SR33_EFFECT_STATS.savesFlushed++;
    }catch(error){stats.saveError=String(error?.message||error);throw new Error('transaction-persistence-failed: '+stats.saveError);}
   }
   const syncCalls=queued('sync');
   if(syncCalls.length){
-   try{for(const call of syncCalls)invoke(call);stats.synced=true;SR33_EFFECT_STATS.syncsFlushed+=syncCalls.length;}
+   try{for(const call of syncCalls)invoke('sync',call);stats.synced=true;SR33_EFFECT_STATS.syncsFlushed+=syncCalls.length;}
    catch(error){stats.syncError=String(error?.message||error);}
   }
   const broadcastCalls=queued('broadcast');
   if(broadcastCalls.length){
-   try{for(const call of broadcastCalls)invoke(call);stats.broadcast=true;SR33_EFFECT_STATS.broadcastsFlushed+=broadcastCalls.length;}
+   try{for(const call of broadcastCalls)invoke('broadcast',call);stats.broadcast=true;SR33_EFFECT_STATS.broadcastsFlushed+=broadcastCalls.length;}
    catch(error){stats.broadcastError=String(error?.message||error);}
   }
   const renderCalls=queued('render');
   if(renderCalls.length){
-   try{invoke(renderCalls[renderCalls.length-1]);stats.rendered=true;SR33_EFFECT_STATS.rendersFlushed++;}
+   try{invoke('render',renderCalls[renderCalls.length-1]);stats.rendered=true;SR33_EFFECT_STATS.rendersFlushed++;}
    catch(error){stats.renderError=String(error?.message||error);}
   }
   if(SR33_ACTIVE_TX?.effects?.narration){
@@ -341,12 +346,12 @@ function sr33FlushEffects(){
     stats.narrated=true;
    }catch(error){stats.narrationError=String(error?.message||error);}
   }
- }finally{SR33_FLUSHING=false;}
+ }finally{SR33_FLUSHING=false;SR33_FLUSHING_KIND='';}
  return stats;
 }
 function sr33DeferEffect(kind,prior,args,receiver){
  if(typeof prior!=='function')return undefined;
- if(SR33_ACTIVE_TX&&!SR33_FLUSHING){
+ if(SR33_ACTIVE_TX&&(!SR33_FLUSHING||SR33_FLUSHING_KIND!==kind)){
   if(!Array.isArray(SR33_ACTIVE_TX.effects[kind]))SR33_ACTIVE_TX.effects[kind]=[];
   SR33_ACTIVE_TX.effects[kind].push({fn:prior,args:Array.isArray(args)?args:[],receiver});
   return true;
