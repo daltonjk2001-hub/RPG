@@ -30,6 +30,7 @@ CONDITION_ENGINE = ROOT / "source" / "SR29_CONDITION_ENGINE.js"
 GRAPPLE_GAMEPLAY = ROOT / "source" / "SR29_GRAPPLE_GAMEPLAY.js"
 DEATH_SAVES = ROOT / "source" / "SR29_DEATH_SAVES.js"
 ATTACK_SAVE_REPAIR = ROOT / "source" / "SR30_ATTACK_SAVE_REPAIR.js"
+D20_INVENTORY = ROOT / "tools" / "audit_d20_inventory.py"
 SAVE_GUARD = ROOT / "source" / "SR22_SAVE_GUARD.js"
 LEGACY_LEDGER = ROOT / "source" / "SR22_LEGACY_LEDGER.js"
 THEME_CSS = ROOT / "source" / "SR20_UI_THEME.css"
@@ -561,6 +562,7 @@ def build_runtime() -> str:
         "V30 final attack/save repair layer": "const SR30_VERSION='30.0.0';",
         "2024 Dragonborn species is supported by the ancestry schema": "ANCESTRIES.Dragonborn={",
     }
+    subprocess.run([sys.executable, str(D20_INVENTORY), "--check"], input=combined, text=True, cwd=ROOT, check=True)
     missing = [label for label, marker in required_contracts.items() if marker not in combined]
     if missing:
         raise SystemExit("Refusing to build an incomplete runtime; missing: " + ", ".join(missing))
@@ -568,7 +570,7 @@ def build_runtime() -> str:
 
 
 def main() -> None:
-    for path in (SRC, SAVE_GUARD, LEGACY_LEDGER, LAYER, STUDIO, BEHAVIOR, GAMEPLAY, SCREEN_LAYOUT, PLAYTEST_HARDENING, DIRECTOR, CUSTOM_AI_DM, RULES_CONTRACT, CONDITION_ENGINE, GRAPPLE_GAMEPLAY, DEATH_SAVES, ATTACK_SAVE_REPAIR, THEME_CSS, BASE_HTML, MANIFEST, SERVICE_WORKER):
+    for path in (SRC, SAVE_GUARD, LEGACY_LEDGER, LAYER, STUDIO, BEHAVIOR, GAMEPLAY, SCREEN_LAYOUT, PLAYTEST_HARDENING, DIRECTOR, CUSTOM_AI_DM, RULES_CONTRACT, CONDITION_ENGINE, GRAPPLE_GAMEPLAY, DEATH_SAVES, ATTACK_SAVE_REPAIR, D20_INVENTORY, THEME_CSS, BASE_HTML, MANIFEST, SERVICE_WORKER):
         require_file(path)
 
     combined = build_runtime()
