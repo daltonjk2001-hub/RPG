@@ -194,8 +194,8 @@ sr14SavingThrow=function(c,ability,dc,opts={}){
 };
 const sr18AttackBase=sr11RollAttack;
 sr11RollAttack=function(base,actor,target,melee=false){
- let extra=0,spellAdv=false;for(const e of sr18ActiveEffect(actor)){if(e.bonusType==='attack'||e.bonusType==='attackSave')extra+=Number(e.bonus||0)+(e.bonusDice?rollDice(e.bonusDice):0);if(e.attackAdvantage)spellAdv=true;}
- const out=sr18AttackBase(Number(base||0)+extra,actor,target,melee);if(spellAdv){if(out.dis){const r=die(20);out.r1=r;out.r2=r;out.r=r;out.adv=false;out.dis=false;out.total=r+Number(base||0)+extra;}else if(!out.adv){const r2=die(20);out.r2=r2;out.r1=out.r;out.r=Math.max(out.r,r2);out.adv=true;out.total=out.r+Number(base||0)+extra;}}if(actor&&typeof actor==='object')actor.lastAttackRoll=out;for(const x of sr18ActiveEffect(actor).filter(x=>x.once&&(x.bonusType==='attack'||x.bonusType==='attackSave'))){actor.activeEffects=actor.activeEffects.filter(y=>y!==x);if(actor.concentration?.spell===x.name)actor.concentration=null;}
+ let extra=0;for(const e of sr18ActiveEffect(actor)){if(e.bonusType==='attack'||e.bonusType==='attackSave')extra+=Number(e.bonus||0)+(e.bonusDice?rollDice(e.bonusDice):0);}
+ const out=sr18AttackBase(Number(base||0)+extra,actor,target,melee);if(actor&&typeof actor==='object')actor.lastAttackRoll=out;for(const x of sr18ActiveEffect(actor).filter(x=>x.once&&(x.bonusType==='attack'||x.bonusType==='attackSave'))){actor.activeEffects=actor.activeEffects.filter(y=>y!==x);if(actor.concentration?.spell===x.name)actor.concentration=null;}
  // A monster's Parry reaction can turn one otherwise-hit melee attack into a miss.
  if(target&&target.hp!==undefined&&target.reactions?.length&&target.reactionAvailable!==false&&sr18CanUseReaction(target)&&melee&&!target._sr18ParryUsed&&out.r!==1&&out.r!==20){
   const parry=target.reactions.find(x=>/parry|adds?\s+\d+\s+to its AC|increases? its AC/i.test(`${x.name} ${x.description}`));
