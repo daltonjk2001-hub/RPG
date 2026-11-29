@@ -30,6 +30,7 @@ CONDITION_ENGINE = ROOT / "source" / "SR29_CONDITION_ENGINE.js"
 GRAPPLE_GAMEPLAY = ROOT / "source" / "SR29_GRAPPLE_GAMEPLAY.js"
 DEATH_SAVES = ROOT / "source" / "SR29_DEATH_SAVES.js"
 ATTACK_SAVE_REPAIR = ROOT / "source" / "SR30_ATTACK_SAVE_REPAIR.js"
+COMBAT_INTERACTIONS = ROOT / "source" / "SR31_COMBAT_INTERACTIONS.js"
 D20_INVENTORY = ROOT / "tools" / "audit_d20_inventory.py"
 SAVE_GUARD = ROOT / "source" / "SR22_SAVE_GUARD.js"
 LEGACY_LEDGER = ROOT / "source" / "SR22_LEGACY_LEDGER.js"
@@ -135,6 +136,7 @@ def build_runtime() -> str:
     grapple_gameplay = GRAPPLE_GAMEPLAY.read_text(encoding="utf-8").rstrip()
     death_saves = DEATH_SAVES.read_text(encoding="utf-8").rstrip()
     attack_save_repair = ATTACK_SAVE_REPAIR.read_text(encoding="utf-8").rstrip()
+    combat_interactions = COMBAT_INTERACTIONS.read_text(encoding="utf-8").rstrip()
     save_guard = SAVE_GUARD.read_text(encoding="utf-8").rstrip()
     legacy_ledger = LEGACY_LEDGER.read_text(encoding="utf-8").rstrip()
 
@@ -283,6 +285,85 @@ def build_runtime() -> str:
     if base.count(prone_target_attack_distance) != 1:
         raise SystemExit("Expected one active V13.7 Prone target distance rule.")
     base = base.replace(prone_target_attack_distance, prone_target_attack_replacement)
+
+    # V31 — make the active weapon paths use one modifier decision before rolling.
+    # Help is target-specific and consumed by the first ally (never its helper).
+    v31_modifier_block = """  // A nearby, capable hostile creature makes ranged weapon and ranged spell attacks harder.
+  if(!melee&&state.combat?.mp){
+    const owner=(state.campaign?.multiplayer?.players||[]).find(p=>p.character===actor);
+    if(owner){
+      const pos=sr12PlayerPos(owner.id),threat=state.combat.enemies?.some(e=>e.hp>0&&sr12Distance(e.pos,pos)<=5&&!sr13HasCondition(e,'incapacitated')&&!sr13HasCondition(e,'stunned')&&!sr13HasCondition(e,'paralyzed')&&!sr13HasCondition(e,'unconscious')&&!sr13HasCondition(e,'blinded')&&!e.invisible);
+      if(threat)dis=true;
+    }
+  }"""
+    if base.count(v31_modifier_block) != 1:
+        raise SystemExit("Expected the one active V13.7 ranged-threat modifier block.")
+    base = base.replace(v31_modifier_block, """  // V31 combines Advantage and Disadvantage sources before rolling.
+  if(actor?.vexTarget===target?.name&&actor?.vexAdvantage)adv=true;
+  if(typeof sr31ConsumeHelpAdvantage==='function'&&sr31ConsumeHelpAdvantage(actor,target))adv=true;
+  if(actor?.sapRounds>0||actor?.attackMode==='disadvantage')dis=true;
+  if(!melee&&typeof sr31HasRangedThreatenedActor==='function'&&sr31HasRangedThreatenedActor(actor))dis=true;
+  if(!melee&&actor?._sr31LongRangeAttack===true)dis=true;""")
+    v31_vex_roll_tail = """  if(adv&&dis){adv=false;dis=false;}
+  const r1=die(20),r2=(adv||dis)?die(20):r1,r=adv?Math.max(r1,r2):dis?Math.min(r1,r2):r1;
+  return {r,r1,r2,adv,dis,total:r+base};"""
+    if base.count(v31_vex_roll_tail) != 1:
+        raise SystemExit("Expected the active V13.7 single d20 roll return.")
+    base = base.replace(v31_vex_roll_tail, """  if(adv&&dis){adv=false;dis=false;}
+  const r1=die(20),r2=(adv||dis)?die(20):r1,r=adv?Math.max(r1,r2):dis?Math.min(r1,r2):r1;
+  const vexConsumed=actor?.vexTarget===target?.name&&actor?.vexAdvantage;
+  if(vexConsumed){actor.vexAdvantage=false;delete actor.vexTarget;delete actor.vexExpiresRound;}
+  return {r,r1,r2,adv,dis,total:r+base};""")
+
+    # Solo weapon attacks: use normal/long range and weapon reach, not one collapsed range.
+    old_solo_weapon_gate = (
+        "const w=WEAPONS[c.weapon]||WEAPONS.Dagger,range=sr9WeaponRange(),dist=sr9Dist(b.heroPos,e.pos),ranged=range>5;"
+        "if(dist>range){toast(" + chr(96) + "Target is " + chr(36) + "{dist} ft away; your weapon reaches " + chr(36) + "{range} ft." + chr(96) + ");return;}"
+        "if(!ranged&&dist>5){toast('Move adjacent to make a melee attack.');return;}"
+    )
+    if base.count(old_solo_weapon_gate) != 1:
+        raise SystemExit("Expected one active solo V11 weapon range gate.")
+    base = base.replace(old_solo_weapon_gate,
+        "const w=WEAPONS[c.weapon]||WEAPONS.Dagger,dist=sr9Dist(b.heroPos,e.pos),profile=sr31WeaponProfile(c,dist),ranged=profile.ranged,range=profile.maximum;"
+        "if(!profile.inRange){toast('Target is '+dist+' ft away; your weapon reaches '+range+' ft.');return;}"
+    )
+    solo_roll_begin = "const ability=ranged?'DEX':(w.finesse&&mod(c.stats.DEX)>mod(c.stats.STR)?'DEX':'STR'),bonus=mod(c.stats[ability])+profBonus()+(w.bonus||0)+(c.attackBuff||0),threatened=ranged&&sr9Living().some(x=>sr9Dist(x.pos,b.heroPos)<=5),roll=sr11RollAttack(bonus,c,e,!ranged);"
+    solo_roll_end = "const cover=sr11Cover(e.pos,b.heroPos)"
+    if base.count(solo_roll_begin) != 1 or base.count(solo_roll_end) != 1:
+        raise SystemExit("Expected one active solo V11 attack roll and cover calculation.")
+    base = base.replace(solo_roll_begin + "if(threatened&&!roll.dis){if(roll.adv){roll.r=die(20);roll.r1=roll.r;roll.r2=roll.r;roll.total=roll.r+bonus;roll.adv=false;}else{const r2=die(20),r=Math.min(roll.r,r2);roll.r2=r2;roll.r=r;roll.total=r+bonus;roll.dis=true;}}"+solo_roll_end,
+        "const ability=ranged?'DEX':(w.finesse&&mod(c.stats.DEX)>mod(c.stats.STR)?'DEX':'STR'),bonus=mod(c.stats[ability])+profBonus()+(w.bonus||0)+(c.attackBuff||0);"
+        "c._sr31RangedWeaponAttack=ranged;c._sr31LongRangeAttack=ranged&&dist>profile.normalRange;let roll;"
+        "try{roll=sr11RollAttack(bonus,c,e,!ranged);}finally{delete c._sr31RangedWeaponAttack;delete c._sr31LongRangeAttack;}"
+        + solo_roll_end
+    )
+
+    # Multiplayer weapons use the same profile. Help and nearby-threat modifiers
+    # are no longer applied after the d20 has already been selected.
+    mp_weapon_gate = (
+        "const w=WEAPONS[c.weapon]||WEAPONS.Dagger,dist=sr12Distance(sr12PlayerPos(player.id),e.pos),longWeapons=['Longbow','Shortbow','LightCrossbow','HeavyCrossbow'];"
+        "const ranged=longWeapons.includes(c.weapon)||(dist>5&&sr9WeaponRange()>5),range=ranged?sr9WeaponRange():5;"
+        "if(dist>range){toast(" + chr(96) + "Target is " + chr(36) + "{dist} ft away; this attack reaches " + chr(36) + "{range} ft." + chr(96) + ");return false;}"
+    )
+    if base.count(mp_weapon_gate) != 1:
+        raise SystemExit("Expected one active multiplayer weapon range gate.")
+    base = base.replace(mp_weapon_gate,
+        "const w=WEAPONS[c.weapon]||WEAPONS.Dagger,dist=sr12Distance(sr12PlayerPos(player.id),e.pos),profile=sr31WeaponProfile(c,dist),ranged=profile.ranged,range=profile.maximum;"
+        "if(!profile.inRange){toast('Target is '+dist+' ft away; this attack reaches '+range+' ft.');return false;}"
+    )
+    mp_roll_begin = "const ability=ranged?'DEX':(w.finesse&&mod(c.stats.DEX)>mod(c.stats.STR)?'DEX':'STR'),bonus=mod(c.stats[ability])+profBonus()+(w.bonus||0)+(c.attackBuff||0),threatened=ranged&&state.combat.enemies.some(x=>x.hp>0&&sr12Distance(x.pos,sr12PlayerPos(player.id))<=5),automaticCritical=!ranged&&dist<=5&&sr11Has(e,'unconscious');"
+    mp_roll_end = "const cover=sr11Cover(e.pos,sr12PlayerPos(player.id))"
+    mp_old_postroll = """  let roll=sr11RollAttack(bonus,c,e,!ranged);
+  if(b.helpedTarget===e.name){const second=die(20);if(roll.dis){roll={...roll,r:roll.r,total:roll.total,adv:false,dis:true};}else{roll={...roll,r:Math.max(roll.r,second),r2:second,total:Math.max(roll.r,second)+bonus,adv:true,dis:false};}delete b.helpedTarget;delete b.helpedBy;}
+  if(threatened&&!roll.dis){const second=die(20),a=roll.r,r=Math.min(a,second);roll={...roll,r,r2:second,total:r+bonus,adv:false,dis:true};}
+  """
+    if base.count(mp_roll_begin) != 1 or base.count(mp_roll_end) != 1 or base.count(mp_old_postroll) != 1:
+        raise SystemExit("Expected one active multiplayer attack modifier block.")
+    base = base.replace(mp_roll_begin + "\n" + mp_old_postroll + mp_roll_end,
+        "const ability=ranged?'DEX':(w.finesse&&mod(c.stats.DEX)>mod(c.stats.STR)?'DEX':'STR'),bonus=mod(c.stats[ability])+profBonus()+(w.bonus||0)+(c.attackBuff||0),automaticCritical=!ranged&&dist<=5&&sr11Has(e,'unconscious');\n"
+        "  c._sr31RangedWeaponAttack=ranged;c._sr31LongRangeAttack=ranged&&dist>profile.normalRange;let roll;try{roll=sr11RollAttack(bonus,c,e,!ranged);}finally{delete c._sr31RangedWeaponAttack;delete c._sr31LongRangeAttack;}\n  "
+        + mp_roll_end
+    )
 
     attack_checks = [
         ("roll.r===20||(roll.r!==1&&roll.total>=ac)", "sr25AttackSuccess(roll,ac)", 3),
