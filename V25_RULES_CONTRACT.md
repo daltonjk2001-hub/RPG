@@ -94,3 +94,13 @@ V26 migrated 23 inventoried attack-vs-AC checks. V27 migrated six manual ordinar
 ## Voluntary failure choice
 
 The V28 save contract supports an explicit one-shot player choice to fail the next saving throw. The full-system gap-closure branch adds a player-facing Adventure-page control to arm that choice or clear it; the canonical save adapter consumes the flag on the next save and does not let it leak into later saves. The control does not replace automatic failure imposed by a condition, and it is not a choice for ability checks or attacks. A contextual prompt at the instant a combat save is requested and final automated/device acceptance remain part of the open work.
+
+
+## Group and opposed ability checks
+
+The full-system gap-closure branch adds two reusable pure resolvers:
+
+- `sr25ResolveGroupAbilityCheck(participants, skill, dc, options)` resolves each participant through the typed ability-check service, retains individual skill/ability modifiers and Advantage/Disadvantage, and declares the group successful when at least half of the participants succeed.
+- `sr25ResolveOpposedAbilityChecks(first, second, options)` resolves two typed ability checks, compares their final totals, and returns no winner on a tie so the caller can leave the situation unchanged.
+
+These helpers are not yet wired into every social, group stealth, grapple, chase, or Director interaction. Regression cases have been authored but are deferred until implementation freeze.
