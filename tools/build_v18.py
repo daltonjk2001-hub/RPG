@@ -791,7 +791,7 @@ function sr31WeaponProfile(actor,distance=0){
         raise SystemExit("Expected the V13.7 Cunning Action regression anchor exactly once.")
     base = base.replace(
         "rogue.character.bonusActionSpent=false;state.combat.mp.index=0;const msgResult=sr12HandleCombat(rogue,{action:'cunning-dash'});",
-        "rogue.character.speed=30;rogue.character.movement=30;rogue.character.bonusActionSpent=false;state.combat.mp.index=0;const msgResult=sr12HandleCombat(rogue,{action:'cunning-dash'});",
+        "rogue.character.speed=30;rogue.character.movement=30;rogue.character.bonusActionSpent=false;state.combat.mp.index=0;const movementBefore=rogue.character.movement;const msgResult=sr12HandleCombat(rogue,{action:'cunning-dash'});",
         1,
     )
     base = base.replace(
@@ -801,7 +801,7 @@ function sr31WeaponProfile(actor,distance=0){
     )
     base = base.replace(
         "ok('V13.7 Cunning Action handler applies Dash movement exactly once',msgResult!==false&&rogue.character.movement===60);",
-        "ok('V13.7 Cunning Action handler applies Dash movement exactly once',msgResult!==false&&rogue.character.movement===60,JSON.stringify({msgResult,movement:rogue.character.movement,bonus:rogue.character.bonusActionSpent,action:rogue.character.actionSpent,turn:state.combat?.mp?.turnOrder?.[state.combat?.mp?.index],role:SR4.role,connection:SR4.conns.has(rogue.id)}));",
+        "ok('V13.7 Cunning Action handler applies Dash movement exactly once',msgResult!==false&&rogue.character.movement===60,JSON.stringify({msgResult,movementBefore,movement:rogue.character.movement,speed:rogue.character.speed,bonus:rogue.character.bonusActionSpent,action:rogue.character.actionSpent,turn:state.combat?.mp?.turnOrder?.[state.combat?.mp?.index],role:SR4.role,connection:SR4.conns.has(rogue.id),cunningLogs:state.log?.filter(x=>/Cunning Action/.test(x.msg||x.message||''))}));",
         1,
     )
 
