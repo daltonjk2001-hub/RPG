@@ -51,7 +51,7 @@ function installMp({shooter,helper,target,players}){
  T31.state={character:shooter,campaign:{companions:[],multiplayer:{players}},
   combat:{round:1,enemies:[target],target:0,map:{width:30,height:8,scale:5,terrain:[]},heroPos:heroPositions[players[0].id],
     mp:{heroPositions,turnOrder:[{kind:'hero',id:shooter.id}],index:0},helpedTarget:'Training Target',
-    helpedBy:helper.name,helpedById:helper.id},log:[]};
+    helpedBy:helper.name,helpedById:(players.find(p=>p.character===helper)?.id||'')},log:[]};
  return T31.state;
 }
 try{
