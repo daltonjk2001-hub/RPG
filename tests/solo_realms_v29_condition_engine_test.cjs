@@ -1921,6 +1921,32 @@ for(const pattern of revivalCodePatterns){
   const staleOfferPruned=T.gameplay.pruneInitiativeSwap();
   assert('A pending Alert swap is cleared when the selected ally disconnects before responding',disconnectOffer.ok&&staleOfferPruned&&!T18.state.combat.mp.pendingInitiativeSwap);
 
+
+ const hitDieHero=actor({id:'hit-die-multiclass',name:'Hit Die Multiclass',hp:4,maxHp:30,level:5,classLevels:{Fighter:2,Wizard:3},stats:{STR:10,DEX:10,CON:14,INT:16,WIS:10,CHA:10}});
+ const initialHitDice=T.hitDiceStatus(hitDieHero);
+ assert('Hit Dice ledger derives separate class die sizes and counts from multiclass levels',initialHitDice.total===5&&initialHitDice.pools.some(x=>x.className==='fighter'&&x.size===10&&x.total===2)&&initialHitDice.pools.some(x=>x.className==='wizard'&&x.size===6&&x.total===3),JSON.stringify(initialHitDice));
+ const shortRestStarted=T.startShortRest(hitDieHero,{day:2,minuteOfDay:60});
+ const shortRestPanel=T.hitDiceRestPanel(hitDieHero);
+ assert('Completed Short Rest exposes one-at-a-time Hit Die choices and explicit finish control',shortRestStarted.started&&shortRestPanel.includes('data-sr29-hit-die="fighter"')&&shortRestPanel.includes('data-sr29-hit-die="wizard"')&&shortRestPanel.includes('data-sr29-finish-short-rest'));
+ const priorHitDieRandom=math.random;math.random=()=>.99;
+ const fighterDieSpend=T.spendHitDie(hitDieHero,'fighter');
+ math.random=priorHitDieRandom;
+ assert('Short Rest Hit Die spends one class die and adds Constitution modifier',fighterDieSpend.spent&&fighterDieSpend.size===10&&fighterDieSpend.conMod===2&&fighterDieSpend.healing===12&&hitDieHero.hp===16&&T.hitDiceStatus(hitDieHero).spent===1,JSON.stringify(fighterDieSpend));
+ const wizardDieSpend=T.spendHitDie(hitDieHero,'wizard');
+ assert('Short Rest allows spending dice from a different multiclass pool independently',wizardDieSpend.spent&&wizardDieSpend.size===6&&wizardDieSpend.healing===8&&hitDieHero.hp===24&&T.hitDiceStatus(hitDieHero).spent===2,JSON.stringify(wizardDieSpend));
+ const noOverheal=T.spendHitDie(hitDieHero,'fighter');
+ assert('Hit Die recovery never heals above maximum HP',noOverheal.spent&&hitDieHero.hp===30&&noOverheal.healing===6,JSON.stringify({hp:hitDieHero.hp,noOverheal}));
+ const shortFinish=T.finishShortRest(hitDieHero);
+ assert('Finishing a Short Rest closes its Hit Die spending window and persists the number spent',shortFinish.finished&&shortFinish.hitDiceSpent===3&&!hitDieHero._sr29PendingShortRest&&hitDieHero._sr29LastShortRest.hitDiceSpent===3);
+ const hitDiceRoundTrip=JSON.parse(JSON.stringify(hitDieHero));
+ assert('Per-class Hit Dice totals and spent counts survive a JSON campaign save round-trip',T.hitDiceStatus(hitDiceRoundTrip).total===5&&T.hitDiceStatus(hitDiceRoundTrip).spent===3,JSON.stringify(T.hitDiceStatus(hitDiceRoundTrip)));
+ hitDieHero.hp=5;hitDieHero.exhaustion=2;
+ const longRecovery=T.applyLongRestRecovery(hitDieHero);
+ const recoveredHitDice=T.hitDiceStatus(hitDieHero);
+ assert('Long Rest restores HP and all spent Hit Dice and reduces Exhaustion by one',longRecovery.recovered&&hitDieHero.hp===30&&recoveredHitDice.spent===0&&longRecovery.recoveredHitDice===3&&longRecovery.exhaustionReduced&&hitDieHero.exhaustion===1,JSON.stringify({longRecovery,recoveredHitDice,exhaustion:hitDieHero.exhaustion}));
+ const invalidRestTarget=actor({id:'dead-rest-target',name:'Dead Rest Target',hp:0,maxHp:12,level:1,class:'Wizard'});
+ assert('Short Rest cannot begin for a dead or zero-HP character',!T.startShortRest(invalidRestTarget).started&&T.spendHitDie(invalidRestTarget,'wizard').reason==='no-completed-short-rest');
+
 for(const check of checks)console.log((check.pass?'PASS ':'FAIL ')+check.name+(check.detail?' — '+check.detail:''));
 const passed=checks.filter(x=>x.pass).length;
 console.log('\nRESULT '+passed+'/'+checks.length+' V29 condition-engine assertions passed');
