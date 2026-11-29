@@ -76,6 +76,9 @@ def adapter_names(source: str) -> set[str]:
     names.update(re.findall(r"sr35Wrap\('([^']+)'", source))
     # The compact direct-owner installer funnels audited helpers through wrap().
     names.update(re.findall(r"\bwrap\('([^']+)'", source))
+    # The generic wrapper's first argument is an operation label; the assigned
+    # left-hand identifier is the actual function owner required by the audit.
+    names.update(re.findall(r"\b([A-Za-z_$][\w$]*)=wrap\(", source))
     names.update(re.findall(
         r"if\(typeof\s+([A-Za-z_$][\w$]*)\s*===\s*'function'\)\s*\1\s*=\s*sr35WrapMutation",
         source,
