@@ -766,6 +766,12 @@ function sr31WeaponProfile(actor,distance=0){
          "c2.fire('data',{type:'JOIN',protocol:20,version:'18.0.0',resumeToken:player.resumeToken,character:guestHero});"),
         ("state.campaign.multiplayer.players.filter(x=>x.playerKey===player.playerKey).length===1",
          "state.campaign.multiplayer.players.filter(x=>x.character?.name==='Network Guest').length===1"),
+        ("ok('Disconnect marks the hero offline without deleting the character',!player.connected&&state.campaign.multiplayer.players.some(x=>x.id===player.id&&x.character.name==='Network Guest'));",
+         "ok('Disconnect marks the hero offline without deleting the character',!player.connected&&state.campaign.multiplayer.players.some(x=>x.id===player.id&&x.character.name==='Network Guest'),JSON.stringify({connected:player.connected,id:player.id,players:state.campaign.multiplayer.players.map(x=>({id:x.id,connected:x.connected,name:x.character?.name,hasResume:!!x.resumeToken}))}));"),
+        ("ok('Reconnect restores the same saved hero under the new peer identity',!!welcome2?.session&&player.id==='guest-peer-two'&&player.connected&&state.campaign.multiplayer.players.filter(x=>x.character?.name==='Network Guest').length===1);",
+         "ok('Reconnect restores the same saved hero under the new peer identity',!!welcome2?.session&&player.id==='guest-peer-two'&&player.connected&&state.campaign.multiplayer.players.filter(x=>x.character?.name==='Network Guest').length===1,JSON.stringify({welcome:!!welcome2?.session,id:player.id,connected:player.connected,resume:!!player.resumeToken,players:state.campaign.multiplayer.players.map(x=>({id:x.id,connected:x.connected,name:x.character?.name,hasResume:!!x.resumeToken}))}));"),
+        ("ok('Leaving the session preserves the disconnected hero in the shared party record',!player.connected&&player.character.name==='Network Guest');",
+         "ok('Leaving the session preserves the disconnected hero in the shared party record',!player.connected&&player.character.name==='Network Guest',JSON.stringify({connected:player.connected,id:player.id,name:player.character?.name,players:state.campaign.multiplayer.players.map(x=>({id:x.id,connected:x.connected,name:x.character?.name}))}));"),
     ]
     for old_value, new_value in network_replacements:
         if network_test.count(old_value) != 1:
@@ -782,6 +788,8 @@ function sr31WeaponProfile(actor,distance=0){
          "ok('V13.7 cover adds its bonus to Dexterity saves',sv.cover===5&&sv.total===20+profBonus()+2+5,JSON.stringify(sv));"),
         ("ok('Short Rest restores one Rage, Action Surge, Channel Divinity and Wild Shape use',samples.Barbarian.rageUses===1&&samples.Fighter.actionSurgeUses===1&&samples.Cleric.channelDivinityUses===1&&samples.Druid.wildShapeUses===1);",
          "ok('Short Rest restores one Rage, Action Surge, Channel Divinity and Wild Shape use',samples.Barbarian.rageUses===1&&samples.Fighter.actionSurgeUses===1&&samples.Cleric.channelDivinityUses===1&&samples.Druid.wildShapeUses===1,JSON.stringify(Object.fromEntries(['Barbarian','Fighter','Cleric','Druid'].map(k=>[k,{uses:samples[k].rageUses??samples[k].actionSurgeUses??samples[k].channelDivinityUses??samples[k].wildShapeUses}]))));"),
+        ("ok('Host combat packet handler routes authenticated Rogue Cunning Action choices',msgResult!==false&&rogue.character.movement===60);",
+         "ok('Host combat packet handler routes authenticated Rogue Cunning Action choices',msgResult!==false&&rogue.character.movement===60,JSON.stringify({msgResult,movement:rogue.character.movement,bonus:rogue.character.bonusActionSpent,action:rogue.character.actionSpent,turn:state.combat?.mp?.turnOrder?.[state.combat?.mp?.index],role:SR4.role,connection:SR4.conns.has(rogue.id)}));"),
     ]
     for old_value, new_value in diagnostic_replacements:
         if base.count(old_value) != 1:
