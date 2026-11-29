@@ -157,8 +157,8 @@ const SR22SaveGuard = (() => {
       [campaign.sr20?.records, 1000, 'Recent action records'],
       [campaign.sr20?.archive, 5000, 'Archived action records'],
       [campaign.sr23?.events, 240, 'Director continuity events'],
-      [campaign.sr33?.events, 2000, 'Action transaction events'],
-      [campaign.sr33?.transactions, 2000, 'Action transaction journal'],
+      [campaign.sr33?.events, 5000, 'Action transaction events'],
+      [campaign.sr33?.transactions, 5000, 'Action transaction journal'],
       [character.sr21Legacy?.milestones, 500, 'Legacy milestone history'],
       [character.sr21Legacy?.archivedCampaigns, 50, 'Legacy campaign archive']
     ];
@@ -178,7 +178,7 @@ const SR22SaveGuard = (() => {
           !Array.isArray(ledger.events) || !Array.isArray(ledger.transactions)) {
         return fail('Action transaction ledger is invalid.');
       }
-      if (ledger.events.length > 2000 || ledger.transactions.length > 2000) {
+      if (ledger.events.length > 5000 || ledger.transactions.length > 5000) {
         return fail('Action transaction ledger exceeds its supported history limit.');
       }
       if (ledger.events.some(event => !isRecord(event) || !Number.isSafeInteger(Number(event.sequence)) ||
