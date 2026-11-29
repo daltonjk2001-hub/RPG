@@ -64,6 +64,18 @@ try{
  assert('Short Rest duration resolves to one in-game hour',T.restDurationMinutes('We take a Short Rest')===60);
  assert('Long Rest duration resolves to eight in-game hours',T.restDurationMinutes('We take a Long Rest')===480);
  assert('Unspecified rest defaults to a one-hour activity rather than silently taking eight hours',T.restDurationMinutes('We rest for a while')===60);
+ const restCandidate=T.state.character;T.state.combat=null;restCandidate.hp=1;delete restCandidate._sr29RestLedger;
+ assert('A conscious character at 1 HP can begin a Short or Long Rest when no other restriction applies',T.restPreflight(restCandidate,60).ok&&T.restPreflight(restCandidate,480).ok);
+ const restNow=T.currentWorldMinute();restCandidate._sr29RestLedger={version:1,lastLongRestWorldMinute:restNow-959};
+ assert('A Long Rest is blocked until a full 16 in-game hours have passed since the previous Long Rest',!T.restPreflight(restCandidate,480).ok&&T.restPreflight(restCandidate,60).ok);
+ restCandidate._sr29RestLedger.lastLongRestWorldMinute=restNow-960;
+ assert('A Long Rest becomes eligible after the complete 16-hour cooldown',T.restPreflight(restCandidate,480).ok);
+ restCandidate.hp=0;
+ assert('A character at 0 HP cannot begin a Short or Long Rest',!T.restPreflight(restCandidate,60).ok&&!T.restPreflight(restCandidate,480).ok);
+ restCandidate.hp=10;T.state.combat={round:1,mp:null,turnIndex:0};
+ assert('Rest is blocked while combat remains active',!T.restPreflight(restCandidate,60).ok&&!T.restPreflight(restCandidate,480).ok);
+ T.state.combat=null;
+
  const beforeRest=T.state.campaign.sr20.clock.watch,momentum=g.momentum;
  const clockBeforeLong=T.state.campaign.sr18?.clock?{day:T.state.campaign.sr18.clock.day,minuteOfDay:T.state.campaign.sr18.clock.minuteOfDay}:null;
  const rest=T.resolve('We make camp and rest for the night',{mode:'auto'});
