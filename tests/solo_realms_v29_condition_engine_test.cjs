@@ -806,6 +806,32 @@ try{
    const legendaryDamage=legendaryBefore-legendarySparkTarget.hp;
    assert('Divine Spark respects Legendary Resistance and consumes one use to turn a failed CON save into half damage',legendaryCast===true&&legendaryDamage===4&&legendarySparkTarget._sr25LegendaryResistance?.remainingUses===0&&legendarySparkTarget.hp===36,JSON.stringify({legendaryCast,legendaryDamage,hp:legendarySparkTarget.hp,resistance:legendarySparkTarget._sr25LegendaryResistance,log:T18.state.log}));
  }finally{math.random=priorDivineSparkRandom;T18.state={character:actor(),campaign:{},combat:null,log:[]};}
+ // The active V11 attack roll path must apply Frightened only while its mapped source is visible.
+ const v11FearAttacker=actor({id:'v11-fear-attacker',name:'V11 Frightened Attacker',pos:{x:1,y:1}});
+ const v11FearSource=actor({id:'v11-fear-source',name:'V11 Fear Source',pos:{x:4,y:1},hp:20});
+ const v11FearTarget=actor({id:'v11-unrelated-target',name:'V11 Attack Target',pos:{x:5,y:4},hp:20});
+ T.apply(v11FearAttacker,'frightened','permanent','V11 Fear',{sourceId:'v11-fear-source',sourceVisible:true});
+ T18.state={character:v11FearAttacker,campaign:{},combat:{mp:null,heroPos:{x:1,y:1},enemies:[v11FearSource,v11FearTarget],map:{width:8,height:6,terrain:[{x:2,y:1,kind:'wall'}]}},log:[]};
+ const oldV11Random=math.random;
+ try{
+   math.random=()=>0.9;
+   const hiddenSourceRoll=T.attackRoll(0,v11FearAttacker,v11FearTarget,true);
+   T18.state.combat.map.terrain=[];
+   let visibleRolls=[0.9,0.1],visibleIndex=0;
+   math.random=()=>visibleRolls[visibleIndex++]??0.5;
+   const visibleSourceRoll=T.attackRoll(0,v11FearAttacker,v11FearTarget,true);
+   assert('Active V11 attack rolls apply Frightened Disadvantage only when the mapped source has line of sight',!hiddenSourceRoll.dis&&hiddenSourceRoll.r===19&&visibleSourceRoll.dis&&visibleSourceRoll.r===3,JSON.stringify({hiddenSourceRoll,visibleSourceRoll}));
+ }finally{math.random=oldV11Random;T18.state={character:actor(),campaign:{},combat:null,log:[]};}
+ const v11PetrifiedTarget=actor({id:'v11-petrified-target',name:'Petrified V11 Target',pos:{x:2,y:1},hp:20});
+ const v11PetrifiedAttacker=actor({id:'v11-petrified-attacker',name:'V11 Attacker',pos:{x:1,y:1}});
+ T.apply(v11PetrifiedTarget,'petrified','permanent','Petrification');
+ T18.state={character:v11PetrifiedAttacker,campaign:{},combat:{mp:null,heroPos:{x:1,y:1},enemies:[v11PetrifiedTarget],map:{width:8,height:6,terrain:[]}},log:[]};
+ const oldPetrifiedAttackRandom=math.random;
+ try{
+   let rolls=[0.1,0.9],rollIndex=0;math.random=()=>rolls[rollIndex++]??0.5;
+   const petrifiedAttackRoll=T.attackRoll(0,v11PetrifiedAttacker,v11PetrifiedTarget,true);
+   assert('Active V11 attack rolls gain Advantage against a Petrified target',petrifiedAttackRoll.adv&&petrifiedAttackRoll.r===19,JSON.stringify(petrifiedAttackRoll));
+ }finally{math.random=oldPetrifiedAttackRandom;T18.state={character:actor(),campaign:{},combat:null,log:[]};}
  const fatigueMonster=actor({id:'fatigue-monster',name:'Fatigued Monster',pos:{x:1,y:1},baseSpeed:30,speed:30,exhaustion:2,speedPenalty:5});
  const fatigueMonsterHero=actor({id:'fatigue-monster-target',name:'Fatigue Monster Target'});
  const fatigueTerrain=[];for(let x=0;x<8;x++)for(let y=0;y<6;y++)fatigueTerrain.push({x,y,kind:'floor'});
