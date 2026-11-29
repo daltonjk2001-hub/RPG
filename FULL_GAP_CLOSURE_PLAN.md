@@ -232,3 +232,10 @@ The following targeted changes have been made on `feature/full-system-gap-closur
 
 - Added `sr25CharacterLevel`: uses a valid explicit total character level, otherwise sums `classLevels` entries. Skill proficiency/Expertise now uses that derived total when the cached `level` field is missing. Added unexecuted tests for a 2 Fighter / 3 Rogue character deriving level 5 and for a valid explicit total level taking precedence over stale class-level values.
 - This does not complete multiclass class features, spell-slot progression, or every level-dependent consumer; those remain open.
+
+
+### Trusted group/contest request integration increment
+
+- Added explicit structured mechanics `group-ability-check` and `opposed-ability-check` to the V25 mechanic-request contract. Validation enforces a DC for group checks, 1–20 unique participants for groups, exactly two for an opposed check, and per-participant skill/ability identifiers.
+- Director/client request context cannot inject rolls, numeric modifiers, Advantage, or Disadvantage. Added `sr25ResolveStructuredAbilityCheckRequest`, which resolves participant IDs against a trusted actor resolver, derives bonuses from actual character records, and generates dice locally.
+- Added unexecuted V25 tests for trusted actor resolution, group result, opposed comparison, missing actors, and injection rejection. The helper is now available for integration, but every live gameplay call site (social contests, party stealth, grapple/chase, and Director) still needs migration.
