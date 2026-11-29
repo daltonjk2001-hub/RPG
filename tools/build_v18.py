@@ -782,6 +782,24 @@ function sr31WeaponProfile(actor,distance=0){
         network_test = network_test.replace(old_value, new_value, 1)
     base = base[:network_start] + network_test + base[network_end:]
 
+    # The V13.7 isolated Cunning Action check has already run a successful Dash.
+    # Reset its actor state before testing the handler a second time.
+    v137_cunning_before = base.count(
+        "rogue.character.bonusActionSpent=false;state.combat.mp.index=0;const msgResult=sr12HandleCombat(rogue,{action:'cunning-dash'});"
+    )
+    if v137_cunning_before != 1:
+        raise SystemExit("Expected the V13.7 Cunning Action regression anchor exactly once.")
+    base = base.replace(
+        "rogue.character.bonusActionSpent=false;state.combat.mp.index=0;const msgResult=sr12HandleCombat(rogue,{action:'cunning-dash'});",
+        "rogue.character.speed=30;rogue.character.movement=30;rogue.character.bonusActionSpent=false;state.combat.mp.index=0;const msgResult=sr12HandleCombat(rogue,{action:'cunning-dash'});",
+        1,
+    )
+    base = base.replace(
+        "Host combat packet handler routes authenticated Rogue Cunning Action choices",
+        "V13.7 Cunning Action handler applies Dash movement exactly once",
+        1,
+    )
+
     # V29 long casts use the same V7 regular/Pact slot pools as ordinary casts.
     combined = base + save_guard + "\n\n" + legacy_ledger + "\n\n" + layer + "\n\n" + studio + "\n\n" + behavior + "\n\n" + gameplay + "\n\n" + screen_layout + "\n\n" + playtest_hardening + "\n\n" + director + "\n\n" + custom_ai_dm + "\n\n" + rules_contract + "\n\n" + condition_engine + "\n\n" + grapple_gameplay + "\n\n" + death_saves + "\n\n" + attack_save_repair + "\n\n" + combat_interactions + "\n\n" + action_transactions + "\n\n" + typed_commands + "\n\n" + domain_architecture + "\n})();\n"
     required_contracts = {
