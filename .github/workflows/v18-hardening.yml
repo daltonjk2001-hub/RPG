@@ -8,8 +8,9 @@ on:
       - "research/**"
   pull_request:
 
-# Pull-request test jobs are read-only. Only the post-regression asset job
-# receives contents: write, and that job runs for trusted branch pushes only.
+# Pull-request test jobs are read-only. Only the post-test release publisher
+# receives contents: write. The Pages-after-regression workflow is the sole
+# publisher for main; this job publishes trusted non-main push branches only.
 permissions:
   contents: read
 
@@ -39,7 +40,7 @@ jobs:
 
   publish-generated-assets:
     name: Commit generated release assets after passing regression
-    if: github.event_name == 'push'
+    if: github.event_name == 'push' && github.ref != 'refs/heads/main'
     needs: regression
     runs-on: ubuntu-latest
     permissions:
