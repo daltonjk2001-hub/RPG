@@ -457,7 +457,7 @@ function sr35Wrap(name,operation,validator,details,actorResolver){
  if(name==='longRest'||name==='shortRest'){
   validator=()=>sr35PlanResourceReset({rest:name==='longRest'?'long':'short',inCombat:!!state?.combat});
  }else if(name==='sr134RefreshResources'||name==='sr15RefreshOne'){
-  validator=args=>sr35PlanResourceReset({rest:String(args?.[1]||''),inCombat:!!state?.combat});
+  validator=args=>sr35PlanResourceReset({rest:String(args?.[name==='sr15RefreshOne'?2:1]||''),inCombat:!!state?.combat});
  }
  if(name==='buy'&&typeof buy==='function')buy=sr35WrapMutation(buy,operation,()=>state?.character,(args,actor)=>sr35PlanPurchase({name:args[0],price:args[1],gold:actor?.gold}),details);
  else if(name==='equip'&&typeof equip==='function')equip=sr35WrapMutation(equip,operation,()=>state?.character,(args,actor)=>sr35PlanInventoryEquip({inventory:actor?.inventory,index:args[0]}),details);
