@@ -35,6 +35,10 @@ ACTION_TRANSACTIONS = ROOT / "source" / "SR33_ACTION_TRANSACTIONS.js"
 TYPED_COMMANDS = ROOT / "source" / "SR34_TYPED_COMMANDS.js"
 DOMAIN_ARCHITECTURE = ROOT / "source" / "SR35_DOMAIN_ARCHITECTURE.js"
 D20_INVENTORY = ROOT / "tools" / "audit_d20_inventory.py"
+ACTIVE_MUTATION_AUDIT = ROOT / "tools" / "audit_active_mutations.py"
+ATTRIBUTION = ROOT / "V18_ATTRIBUTION.md"
+CONTENT_PROVENANCE = ROOT / "V35_CONTENT_PROVENANCE.json"
+PWA_CONTENT_PROVENANCE = ROOT / "pwa" / "content-provenance.json"
 SAVE_GUARD = ROOT / "source" / "SR22_SAVE_GUARD.js"
 LEGACY_LEDGER = ROOT / "source" / "SR22_LEGACY_LEDGER.js"
 THEME_CSS = ROOT / "source" / "SR20_UI_THEME.css"
@@ -770,11 +774,119 @@ function sr31WeaponProfile(actor,distance=0){
     return combined
 
 
+def write_content_provenance(combined: str) -> dict[str, object]:
+    """Write deterministic SHA-256 provenance for shipped content inputs."""
+    files = (
+        SRC, RULES_CONTRACT, CONDITION_ENGINE, GRAPPLE_GAMEPLAY, DEATH_SAVES,
+        ATTACK_SAVE_REPAIR, COMBAT_INTERACTIONS, ACTION_TRANSACTIONS,
+        TYPED_COMMANDS, DOMAIN_ARCHITECTURE, ATTRIBUTION,
+    )
+    file_records = []
+    raw_by_path: dict[str, bytes] = {}
+    for path in files:
+        require_file(path)
+        relative = path.relative_to(ROOT).as_posix()
+        raw = path.read_bytes()
+        raw_by_path[relative] = raw
+        file_records.append({
+            "path": relative,
+            "bytes": len(raw),
+            "sha256": hashlib.sha256(raw).hexdigest(),
+        })
+
+    def digest_bundle(paths: tuple[Path, ...]) -> str:
+        digest = hashlib.sha256()
+        for path in paths:
+            relative = path.relative_to(ROOT).as_posix()
+            digest.update(relative.encode("utf-8"))
+            digest.update(bytes([0]))
+            digest.update(raw_by_path[relative])
+            digest.update(bytes([0]))
+        return digest.hexdigest()
+
+    srd_files = (SRC, RULES_CONTRACT, CONDITION_ENGINE, ATTRIBUTION)
+    third_party_files = (SRC, ATTRIBUTION)
+    original_files = (
+        SRC, RULES_CONTRACT, CONDITION_ENGINE, GRAPPLE_GAMEPLAY, DEATH_SAVES,
+        ATTACK_SAVE_REPAIR, COMBAT_INTERACTIONS, ACTION_TRANSACTIONS,
+        TYPED_COMMANDS, DOMAIN_ARCHITECTURE,
+    )
+    manifest: dict[str, object] = {
+        "schema": "solo-realms-content-provenance-v1",
+        "checksum_algorithm": "SHA-256",
+        "checksum_scope": "Exact bytes of the named repository inputs, combined with their relative paths. This is a distribution-input checksum, not a claim to be an upstream publisher checksum.",
+        "runtime": {
+            "version": "35.0.0",
+            "sha256": hashlib.sha256(combined.encode("utf-8")).hexdigest(),
+        },
+        "files": file_records,
+        "sources": [
+            {
+                "pack_id": "dnd-srd-5.2.1",
+                "distribution_class": "srd-derived",
+                "source_name": "Dungeons & Dragons System Reference Document",
+                "source_version": "5.2.1",
+                "license": "CC-BY-4.0",
+                "attribution": "Dungeons & Dragons SRD 5.2.1, © 2024 Wizards of the Coast LLC, CC BY 4.0",
+                "source_url": "https://www.dndbeyond.com/sources/dnd/srd-5-2-1",
+                "bundle_files": [path.relative_to(ROOT).as_posix() for path in srd_files],
+                "bundle_sha256": digest_bundle(srd_files),
+            },
+            {
+                "pack_id": "adkinn-srd-5.2.1",
+                "distribution_class": "third-party-open",
+                "source_name": "adkinn/srd-5.2.1",
+                "source_version": "repository mirror; underlying data attributes SRD 5.2.1 and Open5e",
+                "license": "CC-BY-4.0",
+                "attribution": "Community structured-data conversion; underlying SRD 5.2.1 attribution retained",
+                "source_url": "https://github.com/adkinn/srd-5.2.1",
+                "bundle_files": [path.relative_to(ROOT).as_posix() for path in third_party_files],
+                "bundle_sha256": digest_bundle(third_party_files),
+            },
+            {
+                "pack_id": "webnoodles-srd-markdown",
+                "distribution_class": "third-party-open",
+                "source_name": "webnoodles/dnd-5e24-srd-markdown",
+                "source_version": "repository mirror; SRD 5.2.1 corpus",
+                "license": "CC-BY-4.0",
+                "attribution": "Community Markdown conversion of SRD 5.2.1; official SRD remains authoritative",
+                "source_url": "https://github.com/webnoodles/dnd-5e24-srd-markdown",
+                "bundle_files": [path.relative_to(ROOT).as_posix() for path in third_party_files],
+                "bundle_sha256": digest_bundle(third_party_files),
+            },
+            {
+                "pack_id": "solo-realms-original",
+                "distribution_class": "original",
+                "source_name": "Solo Realms project",
+                "source_version": "repository build inputs",
+                "license": "Repository terms apply; no separate content license is asserted by this manifest",
+                "attribution": "Original Solo Realms software, campaign material and authored additions",
+                "source_url": "https://github.com/daltonjk2001-hub/RPG",
+                "bundle_files": [path.relative_to(ROOT).as_posix() for path in original_files],
+                "bundle_sha256": digest_bundle(original_files),
+            },
+        ],
+        "import_contract": {
+            "schema": "solo-realms-content-pack-v1",
+            "checksum_algorithm": "SHA-256",
+            "checksum_scope": "Canonical JSON of the normalized data-only pack, computed at import time and persisted with the imported pack.",
+            "requires_source_version_license_attribution": True,
+            "user_import_requires_rights_attestation": True,
+            "executable_content_allowed": False,
+        },
+    }
+    encoded = json.dumps(manifest, ensure_ascii=False, sort_keys=True, indent=2) + "\\n"
+    CONTENT_PROVENANCE.write_text(encoded, encoding="utf-8")
+    PWA_CONTENT_PROVENANCE.write_text(encoded, encoding="utf-8")
+    return manifest
+
+
 def main() -> None:
-    for path in (SRC, SAVE_GUARD, LEGACY_LEDGER, LAYER, STUDIO, BEHAVIOR, GAMEPLAY, SCREEN_LAYOUT, PLAYTEST_HARDENING, DIRECTOR, CUSTOM_AI_DM, RULES_CONTRACT, CONDITION_ENGINE, GRAPPLE_GAMEPLAY, DEATH_SAVES, ATTACK_SAVE_REPAIR, COMBAT_INTERACTIONS, ACTION_TRANSACTIONS, TYPED_COMMANDS, DOMAIN_ARCHITECTURE, D20_INVENTORY, THEME_CSS, BASE_HTML, MANIFEST, SERVICE_WORKER):
+    for path in (SRC, SAVE_GUARD, LEGACY_LEDGER, LAYER, STUDIO, BEHAVIOR, GAMEPLAY, SCREEN_LAYOUT, PLAYTEST_HARDENING, DIRECTOR, CUSTOM_AI_DM, RULES_CONTRACT, CONDITION_ENGINE, GRAPPLE_GAMEPLAY, DEATH_SAVES, ATTACK_SAVE_REPAIR, COMBAT_INTERACTIONS, ACTION_TRANSACTIONS, TYPED_COMMANDS, DOMAIN_ARCHITECTURE, D20_INVENTORY, ACTIVE_MUTATION_AUDIT, ATTRIBUTION, THEME_CSS, BASE_HTML, MANIFEST, SERVICE_WORKER):
         require_file(path)
 
     combined = build_runtime()
+    provenance = write_content_provenance(combined)
     (ROOT / "source" / "solo_realms_v18.js").write_text(combined, encoding="utf-8")
 
     # Build the standalone release from the retained V17 HTML shell, not from
@@ -844,6 +956,7 @@ def main() -> None:
         MANIFEST,
         PWA_DIR / "icons" / "icon-192.png",
         PWA_DIR / "icons" / "icon-512.png",
+        PWA_CONTENT_PROVENANCE,
     )
     cache_digest = hashlib.sha256()
     for asset in core_assets:
@@ -866,6 +979,7 @@ def main() -> None:
 
     print(f"Built {MAIN_HTML.relative_to(ROOT)} ({MAIN_HTML.stat().st_size:,} bytes)")
     print(f"Built source/solo_realms_v18.js ({len(combined.encode('utf-8')):,} bytes)")
+    print(f"Wrote V35 SHA-256 provenance manifest ({len(provenance['files'])} source files; {len(provenance['sources'])} source records)")
     # GitHub Pages publishes /docs. Keep it as a generated mirror of the
     # canonical PWA directory so the live site cannot silently lag behind a
     # successful build. docs/ is reserved for deployable PWA assets.
