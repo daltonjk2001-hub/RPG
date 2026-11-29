@@ -859,6 +859,19 @@ window.__SR35_TEST={
  importContentPack:sr35ImportContentPack,ensureLedger:sr35EnsureLedger,
  snapshotWorld:sr35WorldSnapshot,worldDiff:sr35WorldDiff,rulesSnapshot:sr35RulesSnapshot,
  authorize:sr35AuthorizationDecision,diagnostics:sr35DomainDiagnostics,
- auditedMutators:SR35_AUDITED_MUTATORS,nonGameplayMutators:SR35_NON_GAMEPLAY_MUTATORS
+ mutationLedger:()=>sr35EnsureLedger()?.events||[],contentPacks:()=>sr35EnsureLedger()?.contentPacks||[],
+ auditedMutators:SR35_AUDITED_MUTATORS,nonGameplayMutators:SR35_NON_GAMEPLAY_MUTATORS,
+ compactTransactions:sr35CompactTransactions,
+ buy:(...args)=>buy(...args),equip:(...args)=>equip(...args),useItem:(...args)=>useItem(...args),
+ sellItem:(...args)=>sellItem(...args),craft:(...args)=>srCraft(...args),
+ spendMaterials:(...args)=>srSpendMaterials(...args),addMaterial:(...args)=>srAddMaterial(...args),
+ longRest:(...args)=>longRest(...args),shortRest:(...args)=>shortRest(...args),
+ setRulesProfile:id=>sr25SetCampaignProfile(state.campaign,id),
+ setHouseRule:(key,enabled)=>sr25SetHouseRule(state.campaign,key,enabled),
+ resolveD20:input=>sr25ResolveD20(input),
+ attachHostConnection:conn=>sr4AttachHostConnection(conn),
+ hostSnapshot:()=>sr12Snapshot(),sessionFor:id=>SR12.sessions.get(id),
+ validatePlayerAction:(message,player)=>sr12ValidPlayerAction(message,player),
+ hostApply:(player,message)=>sr12HostApply(player,message)
 };
 window.sr35ImportContentPack=sr35ImportContentPack;
