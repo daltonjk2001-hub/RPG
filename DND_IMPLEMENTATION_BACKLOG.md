@@ -1,22 +1,22 @@
 # Solo Realms — D&D Reference-to-Implementation Backlog
 
 **Document type:** Current implementation audit and dependency-ordered work backlog  
-**Audit baseline:** V29.78 on main, commit a47660ea9555165b2d70fd10230188b94a9fe7a1  
-**Audit date:** 28 November 2026  
+**Audit baseline:** V31 on main, commit 6f4de9e71dc8daace64ae0621bb37ed97aeae3e3  
+**Audit date:** 29 November 2026  
 **Rules baseline:** Dungeons & Dragons 2024 Systems Reference Document 5.2.1 for the strict supported profile  
 **Purpose:** Translate the six-pillar D&D Complete Master Reference into evidence-linked Solo Realms work, acceptance criteria, and a safe implementation order.
 
-This document is the operational code-level backlog. The implementation roadmap remains the authority for release phases and dependency order; DND_RULES_COVERAGE.md remains the detailed rules-mechanics coverage ledger for Parts I–III and Appendices A–B. This backlog joins those records to the wider setting, Dungeon Master, worldbuilding, edition, content, and release goals.
+This document is the operational code-level backlog. The implementation roadmap remains the authority for release phases and dependency order; DND_RULES_COVERAGE.md remains the detailed rules-mechanics coverage ledger for Parts I–III and Appendices A–B. This backlog joins those records to the wider setting, Dungeon Master, worldbuilding, edition, content, and release goals. The V32 point-in-time reconciliation is recorded in [V32_REPOSITORY_AUDIT.md](V32_REPOSITORY_AUDIT.md).
 
 ---
 
 ## 1. Executive decision
 
-Solo Realms has a substantial cumulative V19–V29 foundation. The current repository includes a browser/PWA campaign game, character and progression systems, rules and spell foundations, stat-block-driven monster actions, tactical and theater-of-the-mind combat, persistent NPC/world foundations, Director-first natural-language play, an optional connected AI Director gateway, local campaign saves, and a broad automated regression suite.
+Solo Realms has a substantial cumulative V19–V31 foundation. The current repository includes a browser/PWA campaign game, character and progression systems, rules and spell foundations, stat-block-driven monster actions, tactical and theater-of-the-mind combat, persistent NPC/world foundations, Director-first natural-language play, an optional connected AI Director gateway, local campaign saves, and a broad automated regression suite.
 
-V29.78 is a meaningful implementation milestone, not a finished game. The project is **not yet a complete 2024 D&D rules implementation**, a faithful 2014 rules profile, a full implementation of every class/subclass/spell/monster option, a complete simulation of every official campaign setting, or a proven autonomous multi-session Dungeon Master.
+V31 is a meaningful implementation milestone, not a finished game. The project is **not yet a complete 2024 D&D rules implementation**, a faithful 2014 rules profile, a full implementation of every class/subclass/spell/monster option, a complete simulation of every official campaign setting, or a proven autonomous multi-session Dungeon Master.
 
-The current build has working foundations across all three D&D pillars, but important systems remain partial because some paths still use inherited V17/V18 implementations, wrappers, direct state mutations, or separate solo/multiplayer adapters. A feature being represented in a catalog, exposed in a menu, or covered by one unit test is not enough to call it complete.
+The current build has working foundations across all three D&D pillars, but important systems remain partial because some paths still use inherited V17/V18 implementations, compatibility wrappers, direct state mutations, or separate solo/multiplayer adapters. V30 repaired its seven P1 and two P2 attack/save findings, and V31 repaired the audited Help/Vex/cover/range interactions; neither increment establishes complete rules parity or a unified action transaction boundary. A feature being represented in a catalog, exposed in a menu, or covered by one unit test is not enough to call it complete.
 
 ### Recommended strategy
 
@@ -73,19 +73,19 @@ A work item may move to Implemented only when applicable evidence covers:
 
 ## 3. Current repository baseline
 
-### 3.1 Verified foundations on the V29.78 baseline
+### 3.1 Verified foundations on the V31 baseline
 
 | Area | Current evidence | Audit finding |
 |---|---|---|
-| Standalone game and reproducible build | Solo_Realms_V18_Main.html, build-inputs, source modules, tools/build_v18.py | Implemented build foundation. V18 filenames are retained entry names; the game is the cumulative V19–V29 system. |
+| Standalone game and reproducible build | Solo_Realms_V18_Main.html, build-inputs, source modules, tools/build_v18.py | Implemented build foundation. V18 filenames are retained entry names; the game is the cumulative V19–V31 system. |
 | Installable PWA and Pages mirror | pwa/, docs/, manifest, service worker, icons, build and publish workflows | Automated build and deployment path is implemented. Real-device install/update/offline behavior still needs live verification. |
 | Core gameplay loop | SR20_GAMEPLAY_ENGINE.js and SR21_PLAYTEST_HARDENING.js | Exploration, social, travel, tactical, survival, objectives, onboarding, player-experience preference, and campaign safeguards exist. Full pillar coverage remains partial. |
 | Director-first action flow | SR23_DUNGEON_MASTER.js and V23_DM_DESIGN.md | Natural-language-first Adventure flow, local no-roll/check planner, feasibility safeguards, multi-step action guards, and bounded memory retrieval exist. Intent coverage remains partial and heuristic in important areas. |
 | Connected AI Director | SR24_CUSTOM_AI_DM.js, worker/src/index.mjs, CUSTOM_AI_DUNGEON_MASTER.md | The Chronicler client, provider adapters, task allowlists, request bounds, server-side secret handling, Turnstile checks, and IP rate limiting are represented. Repository presence and deployment instructions do not prove that a production Worker and private secrets are configured. |
 | Campaign rules profiles | SR25_RULES_CONTRACT.js, V25_RULES_CONTRACT.md | Persisted strict 2024 SRD 5.2.1 and Solo Realms Enhanced profiles, named house-rule switches, typed d20 request/result contracts, and DC provenance exist. Enhanced is not a faithful 2014 rules profile. |
-| D20 resolution | SR25_RULES_CONTRACT.js, V25_D20_RULES_AUDIT.md | Typed ability-check, saving-throw, and attack semantics exist. Not every inherited feature, direct-die, contest, or special case has been inventoried. |
-| Attack pipeline | V26_ATTACK_PIPELINE.md and later V29 integrations | 23 inventoried legacy attack-vs-AC paths were migrated to the typed resolver; active solo/multiplayer weapon, monster, opportunity, and spell critical paths gained later parity work. Companion and old direct-die paths remain under audit. |
-| Saving throws | V27_SAVING_THROW_PIPELINE.md and V28_SPECIAL_SAVING_THROWS.md | Typed ordinary-save adapters, missing-ability failure, Paralyzed/Unconscious Strength/Dexterity failure, voluntary-failure service support, and persisted Legendary Resistance counters exist. Player-facing voluntary-failure UI, complete monster-rest lifecycle, and all save call sites remain partial. |
+| D20 resolution | SR25_RULES_CONTRACT.js, V25_D20_RULES_AUDIT.md, V30_ATTACK_SAVE_SOURCE_AUDIT.md, tools/audit_d20_inventory.py | Typed ability-check, saving-throw, and attack semantics exist; V30 repairs the nine named findings and the generated-build scanner rejects newly unclassified AC/DC d20 owners. The full active/legacy source inventory, feature exceptions, contests, and scanner coverage limits remain open. |
+| Attack pipeline | V26_ATTACK_PIPELINE.md, V30_ATTACK_SAVE_SOURCE_AUDIT.md, V31_COMBAT_INTERACTION_REPAIR.md | The inventoried attack-vs-AC paths use typed resolution; V30 direct-total callers preserve typed critical results; V31 combines Advantage/Disadvantage sources and repairs Help, Vex, weapon mastery dispatch, cover, threat, reach, and normal/long/thrown range. Companion/legacy handlers and broader feature-specific effect coverage remain under audit. |
+| Saving throws | V27_SAVING_THROW_PIPELINE.md, V28_SPECIAL_SAVING_THROWS.md, V30_ATTACK_SAVE_SOURCE_AUDIT.md | Typed ordinary/special save paths exist; V30 repairs Parry/natural-20 interaction, Abjure Foes, concentration, Indomitable, Resilient, monster-action DC propagation, and save-options forwarding. Player-facing voluntary-failure UI, complete monster-rest lifecycle, all feature-specific save callers, and spell/monster wording coverage remain partial. |
 | Conditions and tactical effects | SR29_CONDITION_ENGINE.js, SR29_GRAPPLE_GAMEPLAY.js, V29_CONDITION_ENGINE.md | Fifteen-condition registry, independent condition instances/durations, legacy migration, Exhaustion, source-aware effects, grapple/shove/push/pull, tactical teleport support, and condition-driven action/movement/attack effects have substantial coverage. The full system remains partial. |
 | Death, revival, and long casting | SR29_DEATH_SAVES.js and V29 condition-engine notes | Solo/multiplayer death-save foundations, revival windows, selected resurrection effects/materials, stable recovery, persisted long casts, and turn-by-turn Magic actions exist. Alternate revival paths, world placement, and live-device continuation remain open. |
 | Character creation and progression | V17 base runtime, SR18 systems layer, SR21 hardening, V25 contract, V29 revival/species integrations | Core class/species/background/level data and tested progression foundations exist. Full 2024 class/subclass/feat/ASI/multiclass feature parity is not established. |
@@ -96,19 +96,19 @@ A work item may move to Implemented only when applicable evidence covers:
 
 ### 3.2 Latest release evidence
 
-On the current main baseline, the repository's post-merge GitHub Actions runs completed successfully for:
+On V31 main commit `6f4de9e71dc8daace64ae0621bb37ed97aeae3e3`, the post-merge GitHub Actions runs completed successfully for:
 
 - Node.js 22 full regression.
 - Node.js 20 V18 hardening and rebuild/regression.
 - GitHub Pages build and deployment.
 
-The complete local test command is **bash tests/run_v18.sh**. It rebuilds the standalone runtime and PWA outputs, synchronizes docs/ from pwa/, checks syntax/build integrity, and runs the V18 compatibility suites plus the V20–V29 gameplay, Director, rules, save-integrity, player-journey, layout, gateway, and release-integrity suites.
+The complete local test command is **bash tests/run_v18.sh**. It rebuilds the standalone runtime and PWA outputs, synchronizes docs/ from pwa/, checks syntax/build integrity and the generated-runtime d20 inventory, and runs the V18 compatibility suites plus the V20–V31 gameplay, Director, rules, save-integrity, player-journey, layout, gateway, and release-integrity suites.
 
-These results demonstrate automated build and regression success on the tested commit. They do **not** prove every D&D rule is implemented, the AI gateway is deployed with production secrets, Android/touch interactions are reliable, two-device play is correct under real networks, encounters are balanced, or a long campaign is enjoyable.
+V30 P1/P2 repairs and V31 combat-interaction repairs are merged in PRs #46–#48. The latest Node 22 full regression (run 974), Node 20 hardening (run 1203), Pages build/deployment (run 71), and post-regression publisher (run 39) all succeeded for this main revision. These results demonstrate automated build and regression success. They do **not** prove every D&D rule is implemented, the AI gateway is deployed with production secrets, Android/touch interactions are reliable, two-device play is correct under real networks, encounters are balanced, or a long campaign is enjoyable.
 
 ### 3.3 Architectural constraints that shape the plan
 
-- The runtime evolved additively from a V17 base. V18–V29 modules and reproducible-build transformations coexist with inherited functions and compatibility wrappers.
+- The runtime evolved additively from a V17 base. V18–V31 modules and reproducible-build transformations coexist with inherited functions and compatibility wrappers.
 - Some core paths still share globals, depend on initialization/wrapper order, or combine mechanics with UI/state mutation.
 - Several rules areas have distinct solo, multiplayer, legacy, spell, companion, or monster adapters. A successful migration of one path does not prove every path is migrated.
 - Save Center data is browser/device-local. JSON export/import exists; automatic cloud synchronization is not established.
@@ -124,7 +124,7 @@ These results demonstrate automated build and regression success on the tested c
 ### A0.1 — Finish the active and legacy d20 call-site inventory
 
 **Priority:** P0  
-**Status:** Partial; typed rules services exist, but source coverage is not exhaustive.
+**Status:** Partial; V30/V31 closed the audited attack/save findings, but the active and legacy source inventory is not exhaustive.
 
 The current contract distinguishes mechanics correctly:
 
@@ -266,12 +266,12 @@ The pillars map the reference's subject areas to Solo Realms work. They do not i
 | No-roll, ability check, save, attack, contest, spell, time/resource action | Partial | V25 typed d20 contract and V23 planner cover important categories | Map every supported player action to one mechanic; add typed contest/group/passive-check behavior and explicit unsupported/clarification results. |
 | Ability modifiers and proficiency | Implemented foundation | V25 pure score modifier, proficiency progression, and skill-bonus helpers | Audit every consumer, temporary modifier, multiclass edge, and feature-granted bonus through the active player path. |
 | Skills and Expertise | Partial | V20/V21 skill mapping and proficiency/Expertise tests | Cover all 18 skills, alternate ability/skill combinations, tools, overlapping proficiencies, expertise eligibility, and feature-specific modifiers. |
-| Advantage/disadvantage | Partial | V25 resolver; active V11 wrapper covers Dodge, invisibility, Frightened source visibility, Petrified targets, and Prone distance; Bardic Inspiration retained | Complete the source matrix for Help, Vex, cover, range, conditions, rerolls, and cancellations across active player/monster/companion paths. |
+| Advantage/disadvantage | Partial | V25 resolver and V31 integration combine condition modifiers, Help, Vex, spell Advantage, nearby threats, Sap, and long-range Disadvantage before dice selection; Help ownership/expiry, Vex consumption/expiry, and immune-target mastery behavior have final-runtime regressions | Complete any remaining non-V31 class/feature/companion/spell source matrix and verify unusual rerolls/exceptions across all supported routes. |
 | DC and AC | Partial | V25 profile-aware DC ladder and DC provenance | Complete task-setting guidance, passive checks, opposed checks, cover/AC modifier ownership, and result explanation. |
 | Initiative and turn order | Partial | Solo and multiplayer initiative foundations, Alert, Surprise, ties, grouped monsters, and V29 condition inheritance/turn-reset fixes | Audit remaining tie, skip, disconnect/reconnect, host concurrency, and every actor's resource refresh. |
-| Actions, bonus actions, reactions, movement | Partial | V17–V20 action paths; V29 feature gates; V29.78 Step of the Wind Bonus Action gate; #41 moved grid-attack Action commitment behind validation | Build one action-economy ledger across attacks, spells, class features, potions, Ready, opportunity attacks, movement, and reactions. Validate all failed actions leave state and resources untouched. |
-| Range, reach, cover, line of sight, occupancy | Partial | V18 monster range/LOS, multiplayer cover, active V11 invalid attack validation, tactical teleport destination validators | Unify geometry semantics across solo/multiplayer, grids/theater-of-the-mind, spell areas, movement, cover profiles, and collision handling. |
-| Damage, criticals, mitigation | Partial | V26/V29 attack routing, dice-only critical bonuses for named weapon/spell/opportunity paths, typed damage adapters, resistance integration, downed critical markers | Finish direct-die companion/feature audits, source-aware critical policy, one mitigation order, rounding, temporary HP, guard, resistance/immunity/vulnerability, and every damage source. |
+| Actions, bonus actions, reactions, movement | Partial | V17–V20 action paths; V29 feature gates; Step of the Wind Bonus Action gate; #41 moved grid-attack Action commitment behind validation; V31 validates weapon reach/range before active attacks resolve | Build one action-economy ledger across attacks, spells, class features, potions, Ready, opportunity attacks, movement, and reactions. Validate all failed actions leave state and resources untouched. |
+| Range, reach, cover, line of sight, occupancy | Partial | V18 monster range/LOS, multiplayer cover, active V11 invalid attack validation, tactical teleport destination validators; V31 adds solo terrain cover and player/monster normal/long/thrown range and weapon reach checks | Unify geometry semantics across solo/multiplayer, grids/theater-of-the-mind, spell areas, movement, cover profiles, and collision handling. |
+| Damage, criticals, mitigation | Partial | V26/V29 attack routing, V30 typed direct-total critical results for live damage owners, V31 mastery hit resolution independent of HP loss, typed damage adapters, resistance integration, downed critical markers | Finish direct-die companion/feature audits, source-aware critical policy, one mitigation order, rounding, temporary HP, guard, resistance/immunity/vulnerability, and every damage source. |
 | Conditions and duration | Partial | V29 fifteen-condition 2024 registry, independent instances, legacy migration, Exhaustion, duration/expiry, source-aware effects, grapple and displacement integrations | Complete unusual-creature metadata, all direct state writes, special effects/repeat saves, multi-hit damage, theater-of-the-mind movement, and full persistence/live multiplayer checks. |
 | Death, dying, stabilization, revival | Partial | Dedicated solo/multiplayer death-save logic, recorded death windows, revival penalties, resurrection material handling, Reincarnate and True Resurrection work, stable recovery | Complete remaining damage sources, Long Rest UI/lifecycle edges, replacement-body placement, alternative revival routes, imports, and real solo/co-op continuation. |
 | Rest and resource recovery | Partial | Four-hour travel watches, camp/rest and fatigue foundations; spell slots and some resources have dedicated resets | Formalize short/long rest eligibility, interruptions, class-resource recharge, monster rests/Legendary Resistance reset, world clock and resource accounting. |
