@@ -5,8 +5,8 @@
  */
 const SR33_VERSION='33.0.0';
 const SR33_SCHEMA='solo-realms-v33-transaction-v1';
-const SR33_MAX_EVENTS=2000;
-const SR33_MAX_TRANSACTIONS=2000;
+const SR33_MAX_EVENTS=5000;
+const SR33_MAX_TRANSACTIONS=5000;
 const SR33_MAX_COMMANDS=20;
 const SR33_MAX_RESULT_CHARS=1800;
 const SR33_COMMAND_TYPES=Object.freeze([
