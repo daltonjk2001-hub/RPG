@@ -3,6 +3,12 @@
  * command-specific preconditions and brings direct mutators into the same contract.
  */
 const SR34_VERSION='34.0.0';
+/* V17 defines the class-resource reset service as sr134RefreshResources while
+ * its Short/Long Rest handlers call sr15RefreshResources. Keep one canonical
+ * implementation and bridge the historical call-site name before those handlers run. */
+var sr15RefreshResources = typeof sr15RefreshResources==='function'
+ ? sr15RefreshResources
+ : (typeof sr134RefreshResources==='function' ? sr134RefreshResources : undefined);
 const SR34_EXTENDED_COMMANDS=Object.freeze([
  'healing.apply','death_save.resolve','rest.complete'
 ]);
