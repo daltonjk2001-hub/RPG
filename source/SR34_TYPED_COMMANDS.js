@@ -25,7 +25,11 @@ const SR34_FEATURE_COSTS=Object.freeze({
  cuttingWords:{action:'reaction',resource:'inspiration'}
 });
 function sr34Record(value){return !!value&&typeof value==='object'&&!Array.isArray(value);}
-function sr34Character(value){return value?.character&&sr34Record(value.character)?value.character:value;}
+function sr34Character(value){
+ if(value?.character&&sr34Record(value.character))return value.character;
+ if(value?.player?.character&&sr34Record(value.player.character))return value.player.character;
+ return value;
+}
 function sr34EntityId(value){return typeof sr33EntityKey==='function'?sr33EntityKey(value):String(value?.id??value?.characterId??value?.name??'');}
 function sr34Lookup(id){
  const found=typeof sr33FindActor==='function'?sr33FindActor(id):null;
@@ -46,10 +50,12 @@ function sr34CurrentTarget(){
 }
 function sr34TargetEntity(value){
  if(!value)return null;
+ if(value.player?.character){
+  if(value.player.id&&value.player.id!=='solo')return value.player;
+  return value.player.character;
+ }
  if(value.id==='solo'&&value.character)return value.character;
- if(value.player?.id==='solo'&&value.player?.character)return value.player.character;
- if(value.player?.id)return value.player;
- if(value.player?.character)return value.player;
+ if(value.character&&!value.id&&!value.characterId)return value.character;
  return value;
 }
 function sr34ActorPosition(actor,player){
