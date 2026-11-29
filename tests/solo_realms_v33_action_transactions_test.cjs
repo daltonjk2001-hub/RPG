@@ -24,8 +24,8 @@ const context={
 };
 context.globalThis=context;
 vm.runInNewContext(scripts[0],context,{timeout:60000,filename:'Solo_Realms_V33_Action_Transactions'});
-const T33=context.__SR33_TEST,T21=context.__SR21_TEST,T20=context.__SR20_TEST,T22=context.__SR22_TEST;
-if(!T33||T33.version!=='33.0.0'||!T21||!T20||!T22)throw new Error('V33 or required runtime test interfaces are missing.');
+const T33=context.__SR33_TEST,T23=context.__SR23_TEST,T21=context.__SR21_TEST,T20=context.__SR20_TEST,T22=context.__SR22_TEST;
+if(!T33||T33.version!=='33.0.0'||!T23||!T21||!T20||!T22)throw new Error('V33 or required runtime test interfaces are missing.');
 const checks=[];
 function assert(name,value,detail=''){checks.push({name,pass:!!value,detail:String(detail||'')});}
 const clone=value=>JSON.parse(JSON.stringify(value));
@@ -188,15 +188,17 @@ try{
  T20.ensure();T21.ensure();
  const actionRevision=T33.revision();
  const actionOptions={mode:'exploration',roll:15,actionId:'v33:player-action-once',expectedRevision:actionRevision};
- const action=T21.resolve('I search the broken watchtower for tracks.',actionOptions);
+ const action=T23.resolve('I search the broken watchtower for tracks.',actionOptions);
  const afterActionRevision=T33.revision();
  const actionJournal=T33.transactions[T33.transactions.length-1];
  const actionTransactionCount=T33.transactions.length;
- const actionReplay=T21.resolve('I search the broken watchtower for tracks.',actionOptions);
- assert('The player-facing Director action is committed through V33 with command and event provenance',
+ const directorEvents=T33.state.campaign.sr23?.events||[];
+ const actionReplay=T23.resolve('I search the broken watchtower for tracks.',actionOptions);
+ assert('The player-facing Director action and continuity memory commit in one V33 transaction',
   action?.action==='I search the broken watchtower for tracks.'&&afterActionRevision===actionRevision+1&&
-  actionJournal.actionType==='player_action'&&actionJournal.commandTypes.includes('action.resolve')&&T33.events.some(x=>x.transactionId===actionJournal.id));
- assert('Repeating the same player action ID returns the prior outcome without advancing campaign state twice',
+  actionJournal.actionType==='player_action'&&actionJournal.commandTypes.includes('action.resolve')&&
+  T33.events.some(x=>x.transactionId===actionJournal.id)&&directorEvents.some(x=>x.id===action.id));
+ assert('Repeating the same Director action ID returns the prior outcome without advancing campaign state twice',
   actionReplay?.id===action.id&&T33.revision()===afterActionRevision&&T33.transactions.length===actionTransactionCount);
 
  for(const item of checks)console.log((item.pass?'PASS ':'FAIL ')+item.name+(item.detail?' — '+item.detail:''));
