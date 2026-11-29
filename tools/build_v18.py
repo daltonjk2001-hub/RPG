@@ -12,6 +12,8 @@ import json
 import re
 from pathlib import Path
 import shutil
+import sys
+import subprocess
 
 ROOT = Path(__file__).resolve().parents[1]
 SRC = ROOT / "source" / "solo_realms_v17.js"
@@ -27,6 +29,7 @@ RULES_CONTRACT = ROOT / "source" / "SR25_RULES_CONTRACT.js"
 CONDITION_ENGINE = ROOT / "source" / "SR29_CONDITION_ENGINE.js"
 GRAPPLE_GAMEPLAY = ROOT / "source" / "SR29_GRAPPLE_GAMEPLAY.js"
 DEATH_SAVES = ROOT / "source" / "SR29_DEATH_SAVES.js"
+ATTACK_SAVE_REPAIR = ROOT / "source" / "SR30_ATTACK_SAVE_REPAIR.js"
 SAVE_GUARD = ROOT / "source" / "SR22_SAVE_GUARD.js"
 LEGACY_LEDGER = ROOT / "source" / "SR22_LEGACY_LEDGER.js"
 THEME_CSS = ROOT / "source" / "SR20_UI_THEME.css"
@@ -102,6 +105,7 @@ def build_runtime() -> str:
     condition_engine = CONDITION_ENGINE.read_text(encoding="utf-8").rstrip()
     grapple_gameplay = GRAPPLE_GAMEPLAY.read_text(encoding="utf-8").rstrip()
     death_saves = DEATH_SAVES.read_text(encoding="utf-8").rstrip()
+    attack_save_repair = ATTACK_SAVE_REPAIR.read_text(encoding="utf-8").rstrip()
     save_guard = SAVE_GUARD.read_text(encoding="utf-8").rstrip()
     legacy_ledger = LEGACY_LEDGER.read_text(encoding="utf-8").rstrip()
 
@@ -518,8 +522,31 @@ def build_runtime() -> str:
         raise SystemExit("Expected one legacy V5 spell-slot schema guard; inspect before migrating V7 resource saves.")
     base = base.replace(legacy_slot_schema_guard, "Number(c.spellSlotProgressionVersion||0)<2")
 
+
+    # V30 centralizes damage mitigation and owns one concentration check per damage event.
+    solo_damage_reductions = "const resist=(c.resistances||[]).includes(damageType)||(c.resistances||[]).includes('all');if(resist||sr7HasCondition(c,'petrified'))n=Math.floor(n/2);if(c.rageRounds>0&&['physical','bludgeoning','piercing','slashing'].includes(damageType))n=Math.floor(n/2);if(c.subclassFeature==='draconic'&&damageType==='elemental')n=Math.floor(n/2);"
+    if base.count(solo_damage_reductions) != 1:
+        raise SystemExit("Expected one final solo damage-mitigation block for V30.")
+    base = base.replace(solo_damage_reductions, "n=sr30DamageAfterReduction(c,n,damageType);")
+    solo_concentration_start = "if(c.concentration&&actual>0){const dc=Math.max(10,Math.floor(actual/2))"
+    if base.count(solo_concentration_start) != 1:
+        raise SystemExit("Expected one final solo concentration save block for V30.")
+    solo_concentration_begin = base.index(solo_concentration_start)
+    solo_concentration_end = base.index("if(c.attuned?.includes('Ring of Returning')", solo_concentration_begin)
+    base = base[:solo_concentration_begin] + "/* V30: concentration is resolved once by the damage-event owner. */" + base[solo_concentration_end:]
+    mp_rage_reduction = "if(c.rageRounds>0&&c.rageResist&&['physical','bludgeoning','piercing','slashing'].includes(damageType))dmg=Math.ceil(dmg/2);"
+    if base.count(mp_rage_reduction) != 1:
+        raise SystemExit("Expected one multiplayer hero rage damage reduction block for V30.")
+    base = base.replace(mp_rage_reduction, "dmg=sr30DamageAfterReduction(c,dmg,damageType);")
+    mp_damage_start = "const guardReduction=Math.min(Number(c.guard)||0,dmg),damageForConcentration=Math.max(0,dmg-guardReduction),actual=sr4DamageHero(player,dmg);"
+    if base.count(mp_damage_start) != 1:
+        raise SystemExit("Expected one multiplayer damage/concentration owner block for V30.")
+    mp_damage_begin = base.index(mp_damage_start)
+    mp_concentration_end = base.index("if(c.hp<=0)", mp_damage_begin)
+    base = base[:mp_damage_begin] + "const actual=sr4DamageHero(player,dmg);" + base[mp_concentration_end:]
+
     # V29 long casts use the same V7 regular/Pact slot pools as ordinary casts.
-    combined = base + save_guard + "\n\n" + legacy_ledger + "\n\n" + layer + "\n\n" + studio + "\n\n" + behavior + "\n\n" + gameplay + "\n\n" + screen_layout + "\n\n" + playtest_hardening + "\n\n" + director + "\n\n" + custom_ai_dm + "\n\n" + rules_contract + "\n\n" + condition_engine + "\n\n" + grapple_gameplay + "\n\n" + death_saves + "\n})();\n"
+    combined = base + save_guard + "\n\n" + legacy_ledger + "\n\n" + layer + "\n\n" + studio + "\n\n" + behavior + "\n\n" + gameplay + "\n\n" + screen_layout + "\n\n" + playtest_hardening + "\n\n" + director + "\n\n" + custom_ai_dm + "\n\n" + rules_contract + "\n\n" + condition_engine + "\n\n" + grapple_gameplay + "\n\n" + death_saves + "\n\n" + attack_save_repair + "\n})();\n"
     required_contracts = {
         "six four-hour watches per calendar day": "const SR18_WATCHES_PER_DAY=6;",
         "V21 four-hour watch integration": "const SR21_WORLD_CLOCK_CONTRACT='four-hour-watches-v1';",
@@ -531,6 +558,7 @@ def build_runtime() -> str:
         "V29 canonical condition engine": "const SR29_VERSION = '29.0.0';",
         "V29.1 live grapple gameplay adapter": "const SR29_GRAPPLE_GAMEPLAY_VERSION='29.1.0';",
         "V29.73 player-friendly long-cast completion": "const SR29_DEATH_SAVES_VERSION='29.73.0';",
+        "V30 final attack/save repair layer": "const SR30_VERSION='30.0.0';",
         "2024 Dragonborn species is supported by the ancestry schema": "ANCESTRIES.Dragonborn={",
     }
     missing = [label for label, marker in required_contracts.items() if marker not in combined]
@@ -540,7 +568,7 @@ def build_runtime() -> str:
 
 
 def main() -> None:
-    for path in (SRC, SAVE_GUARD, LEGACY_LEDGER, LAYER, STUDIO, BEHAVIOR, GAMEPLAY, SCREEN_LAYOUT, PLAYTEST_HARDENING, DIRECTOR, CUSTOM_AI_DM, RULES_CONTRACT, CONDITION_ENGINE, GRAPPLE_GAMEPLAY, DEATH_SAVES, THEME_CSS, BASE_HTML, MANIFEST, SERVICE_WORKER):
+    for path in (SRC, SAVE_GUARD, LEGACY_LEDGER, LAYER, STUDIO, BEHAVIOR, GAMEPLAY, SCREEN_LAYOUT, PLAYTEST_HARDENING, DIRECTOR, CUSTOM_AI_DM, RULES_CONTRACT, CONDITION_ENGINE, GRAPPLE_GAMEPLAY, DEATH_SAVES, ATTACK_SAVE_REPAIR, THEME_CSS, BASE_HTML, MANIFEST, SERVICE_WORKER):
         require_file(path)
 
     combined = build_runtime()
