@@ -682,6 +682,13 @@ function sr25RulesetPanel() {
     '<input type="checkbox" data-sr25-house-rule="' + key + '"' +
     (profile.houseRules[key] ? ' checked' : '') + '></label>'
   ).join('');
+  const saveChoicePending=state?.character?._sr25NextSaveChoice==='fail';
+  const saveChoicePanel='<section class="card" id="sr25-saving-throw-choice"><div class="eyebrow">Player choice · Saving throws</div>' +
+    '<h3>Choose how to handle your next save</h3>' +
+    '<p class="muted smalltext">You may choose to fail a saving throw. This is a one-time choice for your next saving throw only; it does not override an automatic failure imposed by a condition.</p>' +
+    '<p role="status" class="smalltext">'+(saveChoicePending?'Your next saving throw is set to fail voluntarily.':'Your next saving throw will be rolled normally.')+'</p>' +
+    '<div class="item-actions"><button class="btn" type="button" data-sr25-save-choice="fail">Choose to fail next saving throw</button>' +
+    '<button class="btn subtle" type="button" data-sr25-save-choice="roll">Clear choice · roll normally</button></div></section>';
   return '<section class="card" id="sr25-ruleset-panel">' +
     '<div class="eyebrow">V25 · Campaign rules</div>' +
     '<h3>Rules profile</h3>' +
@@ -691,6 +698,7 @@ function sr25RulesetPanel() {
     '<option value="solo-realms-v24-enhanced"' + (profile.id === 'solo-realms-v24-enhanced' ? ' selected' : '') + '>Solo Realms Enhanced · Legacy-compatible</option>' +
     '</select></div>' +
     '<p class="muted smalltext">2024 typical DCs: 5, 10, 15, 20, 25, 30. Enhanced options are explicit Solo Realms house rules and are saved with this campaign.</p>' +
+    saveChoicePanel +
     '<div class="eyebrow">House-rule switches</div>' + toggles +
     '<p class="muted smalltext">Changing the profile or a switch affects future resolutions; it does not rewrite previous rolls or combat outcomes.</p>' +
     '</section>';
@@ -718,6 +726,22 @@ if (typeof srAIContext === 'function') {
     };
     return context;
   };
+}
+if (typeof app !== 'undefined' && app?.addEventListener) {
+  app.addEventListener('click', function(event) {
+    const target=event?.target;
+    const choice=target?.getAttribute?.('data-sr25-save-choice');
+    if(!choice)return;
+    try {
+      if(!state?.character)throw new Error('Load a character before choosing a saving-throw outcome.');
+      sr25SetNextSavingThrowChoice(state.character,String(choice));
+      if(typeof save==='function')save();
+      if(typeof render==='function')render();
+      if(typeof toast==='function')toast(choice==='fail'?'Your next saving throw will fail voluntarily.':'Your next saving throw will be rolled normally.');
+    } catch(error) {
+      if(typeof toast==='function')toast(String(error?.message||error));
+    }
+  }, true);
 }
 if (typeof app !== 'undefined' && app?.addEventListener) {
   app.addEventListener('change', function(event) {
