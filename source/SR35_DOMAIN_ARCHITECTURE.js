@@ -28,7 +28,7 @@ const SR35_AUDITED_MUTATORS=Object.freeze([
  'sr5CastSpell','sr5TacticalAction','sr7CastSpell','sr7UsePower','sr4RunAsPlayer',
  'sr12HostApply','shortRest','sr12MoveHero','sr12DamageHero','sr4DamageHero',
  'sr12ApplyDamage','sr18MonsterApplyDamage','heal','castSpell','sr3DealToEnemy',
- 'sr14Spend','sr20ConsumeSupply','sr29SoloDeathSave','sr12DeathSave','sr10CompanionTurn','sr12SpellAction','sr4HostCombatAction'
+ 'sr14Spend','sr20ConsumeSupply','sr29SoloDeathSave','sr12DeathSave','sr10CompanionTurn','sr7Move','sr7EnemyTurn','sr7RecalcSlots','sr7RefreshResources','sr7UpdateSlotTotals','sr7ChooseClassForLevel','sr9Move','sr9EnemyPhase','sr10Disengage','sr10Dodge','checkLevelUp','castSpell'
 ]);
 const SR35_NON_GAMEPLAY_MUTATORS=Object.freeze([
  'srEnsureState','sr4NormalizeJoinedHero','sr5Ensure','sr5MapMax','sr5MaxSpellLevel',
@@ -657,6 +657,20 @@ function sr35InstallMutationBoundary(){
   ['heal','healing.apply'],['castSpell','spell.cast.v17'],['sr3DealToEnemy','damage.legacy.enemy']
  ];
  for(const [name,operation] of entries)sr35WrapCore(name,operation);
+ /* Direct state mutators found by the V17 source-write audit that are not always
+  * invoked from an already-wrapped V34 entry point. */
+ if(typeof checkLevelUp==='function')checkLevelUp=sr35WrapMutation(checkLevelUp,'progression.level-up',()=>state?.character,null,()=>({domain:'progression'}));
+ if(typeof sr10Disengage==='function')sr10Disengage=sr35WrapMutation(sr10Disengage,'turn.action.disengage',()=>state?.character,null,()=>({actionCost:'action'}));
+ if(typeof sr10Dodge==='function')sr10Dodge=sr35WrapMutation(sr10Dodge,'turn.action.dodge',()=>state?.character,null,()=>({actionCost:'action'}));
+ if(typeof sr7Move==='function')sr7Move=sr35WrapMutation(sr7Move,'combat.movement.legacy',()=>state?.character,null,args=>({direction:String(args[0]||'')}));
+ if(typeof sr7EnemyTurn==='function')sr7EnemyTurn=sr35WrapMutation(sr7EnemyTurn,'combat.enemy-turn.legacy',()=>state?.character,null,()=>({phase:'enemy'}));
+ if(typeof sr7RecalcSlots==='function')sr7RecalcSlots=sr35WrapMutation(sr7RecalcSlots,'resource.spell-slot.recalculate',args=>args[0],null,args=>({restore:args[1]===true}));
+ if(typeof sr7RefreshResources==='function')sr7RefreshResources=sr35WrapMutation(sr7RefreshResources,'resource.class.refresh.legacy',()=>state?.character,null,args=>({shortRest:args[0]===true}));
+ if(typeof sr7UpdateSlotTotals==='function')sr7UpdateSlotTotals=sr35WrapMutation(sr7UpdateSlotTotals,'resource.spell-slot.total',args=>args[0],null,()=>({derivedTotal:true}));
+ if(typeof sr7ChooseClassForLevel==='function')sr7ChooseClassForLevel=sr35WrapMutation(sr7ChooseClassForLevel,'progression.multiclass.level',()=>state?.character,null,args=>({classId:String(args[0]||'')}));
+ if(typeof sr9Move==='function')sr9Move=sr35WrapMutation(sr9Move,'combat.grid.movement',()=>state?.character,null,args=>({dx:Number(args[0])||0,dy:Number(args[1])||0}));
+ if(typeof sr9EnemyPhase==='function')sr9EnemyPhase=sr35WrapMutation(sr9EnemyPhase,'combat.enemy-phase.grid',()=>state?.character,null,()=>({phase:'enemy'}));
+ if(typeof castSpell==='function')castSpell=sr35WrapMutation(castSpell,'spell.cast.legacy-v17',()=>state?.character,null,args=>({spellId:String(args[0]||'')}));
 }
 function sr35InstallRulesBoundary(){
  if(typeof sr25EnsureCampaignRules==='function'){
