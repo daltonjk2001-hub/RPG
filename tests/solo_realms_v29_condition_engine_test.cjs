@@ -849,6 +849,27 @@ try{
    const rangedAtLongRange=T.attackRoll(0,v11ProneAttacker,v11ProneFar,false);
    assert('V11 ranged weapon attack against Prone target beyond 5 feet has Disadvantage',rangedAtLongRange.dis&&!rangedAtLongRange.adv&&rangedAtLongRange.r===3,JSON.stringify(rangedAtLongRange));
  }finally{math.random=oldProneNearRandom;T18.state={character:actor(),campaign:{},combat:null,log:[]};}
+ // Invalid V11 grid attacks must not spend an Action before range/line-of-sight validation.
+ const makeGridAttackFixture=(weapon,targetPosition,terrain=[])=>{
+   const hero=actor({id:'grid-action-hero',name:'Grid Action Hero',classId:'Fighter',level:1,classLevels:{Fighter:1},weapon,stats:{STR:18,DEX:14,CON:12,INT:10,WIS:10,CHA:10},actionSpent:false,bonusActionSpent:false});
+   const enemy=actor({id:'grid-action-target',name:'Grid Action Target',hp:100,maxHp:100,ac:1,attack:-100,damage:'1d1',pos:targetPosition});
+   T18.state={character:hero,campaign:{companions:[]},combat:{mp:null,heroPos:{x:1,y:1},target:0,enemies:[enemy],initiativeOrder:[{id:'hero',kind:'hero',name:hero.name,initiative:20},{id:'enemy-0',kind:'enemy',index:0,name:enemy.name,initiative:10}],turnIndex:0,round:1,activeActor:'hero',map:{width:8,height:6,scale:5,terrain}},log:[]};
+   toast.textContent='';
+   return {hero,enemy};
+ };
+ const outOfRangeAttack=makeGridAttackFixture('Longsword',{x:3,y:1});
+ T.gameplay.gridAttack();
+ assert('An out-of-range V11 melee attack does not consume the Action or advance the turn',outOfRangeAttack.hero.actionSpent!==true&&T18.state.combat.turnIndex===0&&toast.textContent.includes('reaches 5 ft'),JSON.stringify({actionSpent:outOfRangeAttack.hero.actionSpent,turnIndex:T18.state.combat.turnIndex,toast:toast.textContent}));
+ const blockedLineOfSightAttack=makeGridAttackFixture('Longbow',{x:3,y:1},[{x:2,y:1,kind:'wall'}]);
+ T.gameplay.gridAttack();
+ assert('A V11 ranged attack blocked by terrain does not consume the Action or advance the turn',blockedLineOfSightAttack.hero.actionSpent!==true&&T18.state.combat.turnIndex===0&&toast.textContent.includes('blocks line of sight'),JSON.stringify({actionSpent:blockedLineOfSightAttack.hero.actionSpent,turnIndex:T18.state.combat.turnIndex,toast:toast.textContent}));
+ const validGridAttack=makeGridAttackFixture('Longsword',{x:2,y:1});
+ const validHpBefore=validGridAttack.enemy.hp;
+ const oldValidAttackRandom=math.random;math.random=()=>0.5;
+ try{
+   T.gameplay.gridAttack();
+   assert('A valid V11 melee attack still resolves and deals damage after the Action commit moves behind validation',validGridAttack.enemy.hp<validHpBefore&&T18.state.log.some(x=>/^Attack:/.test(x.msg)),JSON.stringify({hpBefore:validHpBefore,hpAfter:validGridAttack.enemy.hp,log:T18.state.log}));
+ }finally{math.random=oldValidAttackRandom;T18.state={character:actor(),campaign:{},combat:null,log:[]};}
  const fatigueMonster=actor({id:'fatigue-monster',name:'Fatigued Monster',pos:{x:1,y:1},baseSpeed:30,speed:30,exhaustion:2,speedPenalty:5});
  const fatigueMonsterHero=actor({id:'fatigue-monster-target',name:'Fatigue Monster Target'});
  const fatigueTerrain=[];for(let x=0;x<8;x++)for(let y=0;y<6;y++)fatigueTerrain.push({x,y,kind:'floor'});
