@@ -99,11 +99,12 @@ async function run(){
  const zeroCostPlan=T35.planMaterialSpend({available:{herbs:2},cost:{herbs:0}});
  const badStackPlan=T35.planInventorySell({inventory:[{id:'bad-stack',name:'Bad stack',count:NaN}],index:0});
  const quantityOnlySale=T35.planInventorySell({inventory:[{id:'quantity-only',name:'Quantity-only stack',quantity:2}],index:0});
+ const missingCountSale=T35.planInventorySell({inventory:[{id:'missing-count',name:'Missing count'}],index:0});
  const badEquipPlan=T35.planInventoryEquip({inventory:[{id:'bad-gear',name:'Bad gear',type:'weapon',count:1.5}],index:0});
  const addItemPlan=T35.planInventoryAdd({item:{name:'Rations',type:'supply',count:2}});
  const badAddItemPlan=T35.planInventoryAdd({item:{name:'Rations',type:'supply',count:0}});
  assert('Inventory planners reject non-finite or fractional stacks and accept valid whole-unit additions',
-  zeroCostPlan.ok&&badStackPlan.ok===false&&quantityOnlySale.ok===false&&badEquipPlan.ok===false&&addItemPlan.ok&&addItemPlan.quantity===2&&badAddItemPlan.ok===false);
+  zeroCostPlan.ok&&badStackPlan.ok===false&&quantityOnlySale.ok===false&&missingCountSale.ok===false&&badEquipPlan.ok===false&&addItemPlan.ok&&addItemPlan.quantity===2&&badAddItemPlan.ok===false);
  const supplyPlan=T35.planSupplyConsume({inventory:[{id:'ration',name:'Rations',type:'supply',quantity:2}],pattern:/rations/i});
  const noSupplyPlan=T35.planSupplyConsume({inventory:[],pattern:/rations/i});
  assert('Supply planner matches owned supplies and rejects missing supplies',
@@ -205,6 +206,10 @@ async function run(){
   state.character.inventory.some(item=>item.name==='Trail rations'&&item.count===2)&&
   T33.revision()===itemAddRevision+1&&itemAddEvent?.operation==='inventory.add'&&
   itemAddEvent.actorChanges.some(change=>change.id==='hero-35'&&change.inventory));
+  T35.addItem({name:'Single lantern',type:'trinket'});
+  assert('Inventory additions normalize missing legacy stack counts to one',
+   state.character.inventory.some(item=>item.name==='Single lantern'&&item.count===1)&&
+   lastDomainEvent()?.operation==='inventory.add');
 
  const materialAddRevision=T33.revision(),oreBefore=Number(state.character.materials.Ore||0);
  T35.addMaterial('Ore',2);
@@ -332,6 +337,7 @@ async function run(){
   rejectedChecksum.reason==='content-checksum-mismatch');
 
  install();
+ T34.state.campaign.consequenceLog=[];
  T34.state.campaign.multiplayer={active:true,hostName:'Test Host',hostPeerId:'host-peer',
   players:[],chat:[],maxPlayers:4};
  const conn1=connection('guest-peer-1');

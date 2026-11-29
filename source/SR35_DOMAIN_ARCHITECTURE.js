@@ -286,9 +286,7 @@ function sr35StackQuantity(item){
 }
 function sr35CountStackQuantity(item){
  if(!item||typeof item!=='object')return 0;
- if(!Object.prototype.hasOwnProperty.call(item,'count')){
-  return Object.prototype.hasOwnProperty.call(item,'quantity')?0:1;
- }
+ if(!Object.prototype.hasOwnProperty.call(item,'count'))return 0;
  const value=Number(item.count);
  return Number.isSafeInteger(value)&&value>0?value:0;
 }
@@ -691,6 +689,12 @@ function sr35InstallTransactionCompaction(){
 function sr35WrapMutation(original,operation,actorResolver,validator,details){
  if(typeof original!=='function')return original;
  return function(...args){
+  // Legacy count-decrement handlers require a canonical count field. Normalize
+  // new unit items at the single trusted inventory-add boundary.
+  if(operation==='inventory.add'&&args[0]&&typeof args[0]==='object'&&
+    !Object.prototype.hasOwnProperty.call(args[0],'count')&&
+    !Object.prototype.hasOwnProperty.call(args[0],'quantity'))
+   args[0]={...args[0],count:1};
   const actor=typeof actorResolver==='function'?actorResolver(args):state?.character;
   let validation={ok:true};
   try{if(typeof validator==='function')validation=validator(args,actor)||{ok:true};}
