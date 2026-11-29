@@ -158,3 +158,16 @@ This phase is intentionally deferred until Phases 0–7 are implemented and revi
 - Non-combat/world-map teleport and arbitrary unbounded coordinates require an explicit world-space position model; do not invent grid coordinates to pretend this is solved.
 - The multi-target grapple and companion passenger flows must respect multiplayer consent, ownership, occupancy, and host authority.
 - Keep each subsystem's unsupported cases visible to the player/DM rather than silently approximating.
+
+
+## Branch implementation log (not yet test-verified)
+
+The following targeted changes have been made on `feature/full-system-gap-closure`; their regression cases are authored but intentionally not executed until the implementation freeze:
+
+- **V29 source visibility:** tactical Frightened checks now resolve source actors among active participants, campaign companions, and NPCs; recompute line of sight against the current tactical map; reject hidden sources and invisible sources the affected creature cannot see; and recognize see-invisibility capability. When no usable tactical map/coordinates exist, an explicit scene visibility fact remains required. Tests now cover wall obstruction, source invisibility, see-invisibility, and campaign NPC source lookup.
+- **Voluntary save failure:** the Adventure rules panel exposes the existing V28 one-shot choice, with controls to set/clear the next-save failure. The save adapter consumes the choice once, even when the dice result would otherwise succeed. Tests cover natural-20 voluntary failure and non-leakage into the following save. A contextual prompt at the time a save is requested is still open.
+- **Condition management:** the shared condition panel now resolves campaign companions and NPCs as well as player characters, remote party members, and active enemies. It displays parsed Legendary Resistance uses and permits a DM/player to explicitly mark an individual creature's Long Rest completed; an enemy is not automatically refreshed because the party rested. Tests cover companion/NPC targeting, source-linked conditions, counter display, and reset behavior.
+- **Typed damage integrity:** Dimension Door occupied-arrival failure now fails closed rather than directly editing HP when its canonical hero/creature damage service is unavailable. Dragonborn Breath Weapon requires the canonical saving-throw and damage services before committing a use. Petrified enemy damage now temporarily applies its all-damage resistance and delegates to the existing typed damage transaction instead of reimplementing a direct HP write. Tests authored for the teleport missing-service failure path.
+- **Documentation reconciliation:** corrected the pre-V29.70 stale condition/teleport gap list and updated V25/V27/V28, the rules coverage matrix, and README to match current code and branch work.
+
+**Important:** These are source changes and added acceptance cases, not verified behavior yet. No tests have been run on this branch, by design. The remaining phases and their checkboxes remain open until each subsystem is actually implemented, reviewed, and then tested in the final freeze phase.
