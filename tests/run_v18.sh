@@ -20,6 +20,8 @@ node "tests/solo_realms_v25_rules_contract_test.cjs"
 node "tests/solo_realms_v27_saving_throw_test.cjs"
 node "tests/solo_realms_v28_special_saving_throw_test.cjs"
 node "tests/solo_realms_v29_condition_engine_test.cjs"
+node "tests/solo_realms_v30_p1_attack_save_repair_test.cjs"
+python3 tools/audit_d20_inventory.py --self-test
 node "tests/solo_realms_v20_layout_test.cjs"
 node "tests/solo_realms_v20_screen_layout_test.cjs"
 node "tests/solo_realms_v20_release_integrity_test.cjs"

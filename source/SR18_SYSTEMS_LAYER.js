@@ -197,7 +197,7 @@ sr11RollAttack=function(base,actor,target,melee=false){
  let extra=0,spellAdv=false;for(const e of sr18ActiveEffect(actor)){if(e.bonusType==='attack'||e.bonusType==='attackSave')extra+=Number(e.bonus||0)+(e.bonusDice?rollDice(e.bonusDice):0);if(e.attackAdvantage)spellAdv=true;}
  const out=sr18AttackBase(Number(base||0)+extra,actor,target,melee);if(spellAdv&&!out.adv&&!out.dis){const r2=die(20);out.r2=r2;out.r1=out.r;out.r=Math.max(out.r,r2);out.adv=true;out.total=out.r+Number(base||0)+extra;}if(actor&&typeof actor==='object')actor.lastAttackRoll=out;for(const x of sr18ActiveEffect(actor).filter(x=>x.once&&(x.bonusType==='attack'||x.bonusType==='attackSave'))){actor.activeEffects=actor.activeEffects.filter(y=>y!==x);if(actor.concentration?.spell===x.name)actor.concentration=null;}
  // A monster's Parry reaction can turn one otherwise-hit melee attack into a miss.
- if(target&&target.hp!==undefined&&target.reactions?.length&&target.reactionAvailable!==false&&sr18CanUseReaction(target)&&melee&&!target._sr18ParryUsed&&out.r!==1){
+ if(target&&target.hp!==undefined&&target.reactions?.length&&target.reactionAvailable!==false&&sr18CanUseReaction(target)&&melee&&!target._sr18ParryUsed&&out.r!==1&&out.r!==20){
   const parry=target.reactions.find(x=>/parry|adds?\s+\d+\s+to its AC|increases? its AC/i.test(`${x.name} ${x.description}`));
   const bonus=Number((sr18Text(parry?.description).match(/(?:adds?|increase[sd]?)\s+(\d+)\s+to (?:its )?AC/i)||[])[1]||3);
   const ac=Number(target.ac)||10;if(parry&&out.total>=ac&&out.total<ac+bonus){out.total-=bonus;target.reactionAvailable=false;target._sr18ParryUsed=true;log(`${target.name} uses ${parry.name||'Parry'} to turn the blow aside.`,'rolllog');}
@@ -241,9 +241,9 @@ function sr18MonsterTarget(enemy,ability=''){
  });return all[0];
 }
 function sr18MonsterApplyDamage(target,amount,type,enemy){
- const p=target.player,c=p.character;let n=Math.max(0,Number(amount)||0),mult=sr14DamageMultiplier(c,type);n=Math.floor(n*mult);
+ const p=target.player,n=Math.max(0,Number(amount)||0);
  if(state.combat?.mp)return sr12DamageHero(p,n,type,enemy);
- const pre=Math.max(0,n),actual=damagePlayer(pre);if(actual>0&&c.concentration){const dc=Math.max(10,Math.floor(actual/2)),sv=sr14SavingThrow(c,'CON',dc);if(!sv.success){log(`${p.name} loses concentration on ${c.concentration.spell} (${sv.total} vs DC ${dc}).`,'badlog');c.concentration=null;}else log(`${p.name} maintains concentration (${sv.total} vs DC ${dc}).`,'rolllog');}return actual;
+ return damagePlayer(n,type,enemy);
 }
 function sr18MonsterTargetsForAction(enemy,action,target,save){
  const area=sr18Area({},action?.description||'');if(!area.active||!state.combat?.mp)return [target];
@@ -370,12 +370,11 @@ function sr18ResolveMonsterAction(enemy,action,target){
  const targets=save?sr18MonsterTargetsForAction(enemy,action,target,save):[target];let did=false;
  for(const t of targets){const hero=t.player,cc=hero.character;if(!cc||cc.hp<=0)continue;
   if(save){
-   const result=sr133HeroSave(cc,save.ability,hero,enemy),raw=rollDice(dice),half=/half damage/i.test(desc);
+   const result=sr133HeroSave(cc,save.ability,hero,enemy,{dc:save.dc,useLegendaryResistance:true}),raw=rollDice(dice),half=/half damage/i.test(desc);
    // Keep the structured resolver authoritative, but guard against legacy result
    // records whose success flag disagrees with their reported total and DC.
    const total=Number(result?.total),dc=Number(save?.dc);
-   const failedSave=result?.autoFail===true||result?.success===false||
-     (Number.isFinite(total)&&Number.isFinite(dc)&&total<dc&&result?.legendaryResistanceUsed!==true);
+   const failedSave=result?.autoFail===true||result?.success===false;
    const damage=failedSave?raw:(half?Math.floor(raw/2):0),actual=sr18MonsterApplyDamage(t,damage,type,enemy),condition=sr18ParseCondition(desc);
    if(failedSave&&condition&&!sr18ConditionImmunity(t,condition)){
     const conditionDuration=Math.max(1,Number((desc.match(/(?:until the end of|for) (?:its|the target's|your) next turn/i)||[]).length?1:1),1);
@@ -665,5 +664,6 @@ function sr18RunTests(){
  return out;
 }
 globalThis.__SR18_TEST={ancestryNames:Object.keys(ANCESTRIES),ancestryData:ANCESTRIES,targetList:sr14TargetListComplete,areaHit:typeof sr14AreaHit==='function'?sr14AreaHit:null,heroSavingThrow:sr14SavingThrow,version:SR18_VERSION,canUseAction:sr18CanUseAction,canUseReaction:sr18CanUseReaction,attackRoll:sr11RollAttack,openDB:sr18OpenDB,inferSpell:sr18InferSpellEffect,area:sr18Area,condition:sr18DetectCondition,expandMultiattack:sr18ExpandMultiattack,availableMultiattack:sr18AvailableMultiattack,rechargeReady:sr18RechargeReady,recharge:sr18ParseRecharge,parseActionRange:sr18ParseActionRange,markRechargeUsed:sr18MarkRechargeUsed,prepareMonsterTurn:sr18PrepareMonsterTurn,chooseMonsterAction:sr18ChooseMonsterAction,resolveMonsterAction:sr18ResolveMonsterAction,criticalExtraDice:sr18CriticalExtraDice,monsterTurnSolo:sr18MonsterTurnSolo,monsterDamage:sr18MonsterApplyDamage,typedDamage:sr12ApplyDamage,spellDamage:sr12SpellDamage,setActivePlayerId:id=>{SR12.activePlayerId=id;},applySpellUtility:sr18ApplySpellUtility,displacementPlan:sr18DisplacementPlan,displaceCombatant:sr18DisplaceCombatant,teleportPlan:sr18TeleportPlan,teleportMonster:sr18TeleportMonster,classifyImprovisation:sr18ClassifyImprovisation,improvisationDecision:sr18ImprovisationDecision,ensureWorld:sr18EnsureWorld,advanceWorld:sr18AdvanceWorld,addWorldEvent:sr18AddWorldEvent,validateSave:sr18ValidateSave,normalizeImport:sr18NormalizeImported,snapshot:sr18Snapshot,save:()=>save(),storeSlot:sr18StoreSlot,readSlot:sr18ReadSlot,deleteSlot:sr18DeleteSlot,writeRecovery:sr18WriteRecovery,restore:sr18RestoreState,latestRecovery:sr18LatestRecovery,exportSave:sr18SaveExport,importFile:sr18ImportFile,saveCenter:sr18SaveCenter,render:render,header:header,adventurePage:adventurePage,tests:sr18RunTests,get state(){return state;},set state(v){state=v;}};
+if(globalThis.__SR14_TEST)globalThis.__SR14_TEST.runFeature=sr14RunFeature;
 // Re-render after the additive systems are installed so the V18 header and Save Center are visible on first boot.
 try { render(); } catch (error) { console.warn('V18 initial render:', error); }

@@ -1,0 +1,303 @@
+#!/usr/bin/env python3
+"""Semantic inventory guard for d20 rolls that participate in AC/DC adjudication.
+
+The scanner deliberately starts from d20-producing calls and inspects their surrounding
+expression, rather than searching for a handful of exact comparison strings. Existing
+initiative, ability-check, death-save, legacy/superseded, and explicitly reviewed gameplay
+owners are allowlisted by function name with a short reason. A new owner must be reviewed
+and added deliberately.
+"""
+from __future__ import annotations
+
+import argparse
+import re
+import sys
+from collections import Counter
+from dataclasses import dataclass
+
+ROLL = re.compile(
+    r"\b(?:die\s*\(\s*20\s*\)|sr14D20\s*\([^)]*\)|"
+    r"sr7RollD20\s*\([^)]*\)|sr11RollAttack\s*\([^)]*\))"
+)
+CONTEXT = re.compile(
+    r"\b(?:ac|dc|saveDC|armorClass|targetNumber|targetAC|"
+    r"saving\s*throw|savingThrow|attack\s*roll)\b",
+    re.IGNORECASE,
+)
+COMPARISON = re.compile(r"(?:>=|<=|===|!==|(?<![=!<>])>(?![=])|(?<![=!<>])<(?![=]))")
+
+# Reviewed call owners. Each entry is a documented classification, not a wildcard.
+ALLOWLIST = {
+    "skillCheck": "ability check",
+    "sr7SkillCheck": "ability check",
+    "srAIApplyDecision": "Director ability check",
+    "srAIApplyPresetV43": "Director ability check / reroll",
+    "sr14AbilityCheck": "ability check",
+    "sr29CanonicalAbilityCheck": "ability check",
+    "sr131EscapeGrapple": "Athletics / Acrobatics check",
+    "sr12HeroAction": "player ability check / attack routing",
+    "startCombat": "initiative",
+    "sr14D20": "shared d20 roller; callers own adjudication",
+    "downed": "legacy death-save procedure",
+    "sr3DeathSave": "superseded legacy death-save procedure",
+    "sr12DeathSave": "death-save procedure",
+    "sr29SoloDeathSave": "death-save procedure",
+    "sr12DeathSave": "death-save procedure",
+    "sr5Save": "superseded legacy save helper",
+    "sr133HeroSave": "typed hero saving throw",
+    "sr14SavingThrow": "typed player saving throw",
+    "sr25ResolveSavingThrow": "canonical typed saving-throw resolver",
+    "sr25ResolveCreatureSavingThrow": "canonical typed creature-saving-throw resolver",
+    "sr29ResolveRepeatSave": "condition repeat saving throw",
+    "sr18ResolveMonsterAction": "structured monster action attack/save",
+    "sr14EnemySpecialTurn": "structured monster action attack/save",
+    "sr30ResolveAbjureFoes": "Paladin Abjure Foes typed saving throw",
+    "sr30ResolveConcentrationCheck": "hero concentration saving throw",
+    "sr30ApplyIndomitable": "Indomitable saving-throw reroll",
+    "sr14RunFeature": "class-feature saving throw / attack",
+    "sr12EnemyTurn": "multiplayer monster attack/save",
+    "sr18MonsterTurnSolo": "solo structured monster attack/save",
+    "sr10EnemyAttack": "legacy-compatible solo monster attack",
+    "sr11HeroAttack": "solo player weapon attack",
+    "playerAttack": "superseded player attack path",
+    "attackRoll": "superseded generic attack helper",
+    "enemyTurn": "superseded legacy enemy / companion turn",
+    "sr5TacticalAction": "superseded legacy enemy / companion turn",
+    "sr7PlayerAttack": "superseded legacy player attack",
+    "sr7EnemyTurn": "superseded legacy enemy / companion turn",
+    "sr9Attack": "superseded legacy player attack",
+    "sr9EnemyPhase": "superseded legacy enemy / companion turn",
+    "sr10CompanionTurn": "companion attack",
+    "sr12MoveHero": "multiplayer opportunity attack",
+    "sr12ClassPower": "class-feature attack",
+    "sr131Maneuver": "typed creature save for grapple / shove",
+    "sr131EnemyStep": "monster grapple / shove action",
+    "sr14CastSpell": "superseded spell attack/save path",
+    "sr14CastSpellComplete": "active structured spell attack/save path",
+    "sr14PledgeButtonHtml": "campaign feature wrapper; inventory context checked separately",
+    "sr134WizardRecovery": "class-feature attacks",
+    "sr135SpellAreaTargets": "legacy spell save/area resolver",
+    "sr11RunTests": "test-only d20 fixtures",
+    "sr3EnemyStrike": "superseded enemy / companion attack",
+    "sr4HeroAction": "superseded multiplayer action wrapper",
+    "sr4EnemyPhase": "superseded multiplayer enemy / companion phase",
+    "sr6PlayerAttack": "superseded player weapon mastery path",
+    "sr7ApplyMastery": "superseded mastery helper",
+    "sr3DealToEnemy": "superseded legacy combat helper",
+    "sr5FeatBonus": "superseded legacy damage/concentration wrapper",
+    "sr5MaxSpellLevel": "superseded legacy save / attack helpers",
+    "srGMPage": "oracle table, not an AC/DC attack/save",
+    "sr25ResolveD20": "canonical typed d20 service",
+    "sr25ResolveAttack": "canonical typed attack service",
+    "sr25ResolveAttackRecord": "canonical typed attack-record adapter",
+    "sr25ResolveAttackTotal": "canonical typed direct-total attack adapter",
+    "sr29SoloStartPlayerGrapple": "Unarmed Strike attack / Grapple save flow",
+    "sr29SoloShove": "Unarmed Strike Shove saving throw",
+    "sr29MpStartGrapple": "multiplayer Unarmed Strike Grapple flow",
+    "sr29MpResolveGrappleSave": "multiplayer Grapple saving throw",
+    "sr29MpMonsterAction": "monster grapple action attack/save",
+    "sr29MpMonsterAttack": "monster grapple action attack/save",
+    "sr29MpEscapeGrapple": "multiplayer Athletics / Acrobatics check",
+    "sr30DamageAfterReduction": "damage calculation, not a new attack/save adjudicator",
+    "sr30InventorySelfTestAllowed": "inventory self-test fixture for an allowlisted source",
+    "sr14D20": "shared d20 roller; call sites are inventoried separately",
+    "sr14RunTests": "test-only 2024 rules d20 advantage/disadvantage fixtures",
+    "usePower": "superseded V17 class-feature d20 paths; retained for save compatibility",
+    "damagePlayer": "superseded V5 concentration wrapper; V7/V30 own final damage events",
+    "sr4MultiplayerPage": "legacy multiplayer UI and embedded generic d20 helper, not an attack/save owner",
+    "srAIOfflineChatReply": "Director oracle table roll, not an AC/DC attack/save",
+    "sr8RollCheck": "legacy ability-check helper",
+    "castSpell": "superseded early spell save handler; final complete spell resolver supersedes it",
+    "sr8Esc": "legacy combat d20 helper retained by the final compatibility layer",
+    "sr12SpellDamage": "active multiplayer spell attack and save resolver",
+    "sr12RunTests": "test-only multiplayer attack fixtures",
+    "sr13ProcessEnemyGroup": "enemy-group grapple and escape checks",
+    "sr29SoloTargetSave": "solo grapple/shove creature saving throw",
+    "sr29NextMonsterAppendageSlot": "monster appendage action attack/save",
+    "sr29ApplyResurrectionTaxD20Result": "resurrection return penalty d20 mode adjustment",
+    "sr131ClearDowned": "downed-state and grapple-related save handling",
+    "sr133RunTests": "test-only attack roll fixtures",
+    "sr135RunTests": "test-only attack roll fixtures",
+    "sr7EnemySpecial": "legacy named-monster special saving throws, retained for old encounters",
+    "sr6D20": "superseded shared d20 roller",
+    "sr11RollAttack": "canonical attack-roll generator; final adapters own AC adjudication",
+    "sr12HeroAttack": "multiplayer hero weapon attack resolver",
+    "sr3AasimarHeal": "legacy ancestry skill-check wrapper",
+    "sr12CastSpell": "active multiplayer spell resolution",
+    "sr14CastSpellComplete": "active structured spell attack/save path",
+    "sr131ClearDowned": "legacy condition cleanup and save recovery",
+    "sr4HeroAction": "superseded multiplayer action handler",
+    "sr137CunningAction": "Stealth ability check",
+    "sr131EnemyStep": "monster grapple/escape contested check",
+    "sr131EscapeGrapple": "Athletics/Acrobatics ability check",
+    "sr3EnemyStrike": "superseded legacy enemy attack",
+    "sr12ClassPower": "active class feature attacks",
+    "sr12HeroAction": "active multiplayer hero action dispatcher",
+    "sr12MoveHero": "multiplayer movement and opportunity attack",
+    "sr29SoloEscapeGrapple": "solo Athletics or Acrobatics ability check",
+    "sr133HeroSave": "active typed player-versus-monster saving throw",
+    "sr29DragonbornBreath": "Dragonborn Breath Weapon typed Dexterity saving throw",
+    "sr18ActiveEffect": "active-effect attack-roll advantage adapter",
+    "sr14RunFeature": "active feature dispatcher with typed feature attack/save subpaths",
+    "sr6D20": "superseded d20 utility",
+    "sr135SpellAreaTargets": "legacy spell area targeting and saving throw paths",
+}
+
+@dataclass(frozen=True)
+class Candidate:
+    line: int
+    owner: str
+    excerpt: str
+
+
+
+def _skip_literal_or_comment(text: str, index: int) -> int:
+    """Skip a quoted string, template literal, or comment, returning its end."""
+    if text.startswith("//", index):
+        end = text.find("\n", index + 2)
+        return len(text) if end < 0 else end
+    if text.startswith("/*", index):
+        end = text.find("*/", index + 2)
+        return len(text) if end < 0 else end + 2
+    quote = text[index]
+    if quote in ("'", chr(34), chr(96)):
+        i = index + 1
+        while i < len(text):
+            if text[i] == "\\":
+                i += 2
+                continue
+            if text[i] == quote:
+                return i + 1
+            i += 1
+        return len(text)
+    return index
+
+
+def _matching_delimiter(text: str, opening: int, left: str, right: str) -> int:
+    """Return the matching delimiter, ignoring string and comment contents."""
+    depth = 0
+    i = opening
+    while i < len(text):
+        skipped = _skip_literal_or_comment(text, i)
+        if skipped != i:
+            i = skipped
+            continue
+        char = text[i]
+        if char == left:
+            depth += 1
+        elif char == right:
+            depth -= 1
+            if depth == 0:
+                return i
+        i += 1
+    return len(text) - 1
+
+
+def _function_ranges(text: str) -> list[tuple[int, int, int, str]]:
+    """Find ordinary declarations and named function expressions with real body ranges."""
+    pattern = re.compile(r"\bfunction\s*([A-Za-z_$][\w$]*)?\s*\(")
+    ranges: list[tuple[int, int, int, str]] = []
+    for match in pattern.finditer(text):
+        open_paren = text.find("(", match.start(), match.end())
+        close_paren = _matching_delimiter(text, open_paren, "(", ")")
+        i = close_paren + 1
+        while i < len(text) and text[i].isspace():
+            i += 1
+        if i >= len(text) or text[i] != "{":
+            continue
+        end = _matching_delimiter(text, i, "{", "}") + 1
+        name = match.group(1) or ""
+        if not name:
+            before = text[max(0, match.start() - 180):match.start()]
+            assigned = re.search(r"([A-Za-z_$][\w$]*)\s*=\s*$", before)
+            property_name = re.search(r"([A-Za-z_$][\w$]*)\s*:\s*$", before)
+            name = (assigned or property_name).group(1) if (assigned or property_name) else "<anonymous>"
+        ranges.append((match.start(), i, end, name))
+    return ranges
+
+
+def inventory(text: str) -> list[Candidate]:
+    found: list[Candidate] = []
+    ranges = _function_ranges(text)
+    for match in ROLL.finditer(text):
+        declaration_prefix = text[max(0, match.start() - 40):match.start()]
+        if re.search(r"\bfunction\s*$", declaration_prefix):
+            continue
+        owners = [item for item in ranges if item[1] <= match.start() < item[2]]
+        if not owners:
+            owner = "<top-level-or-anonymous>"
+            scope = text[max(0, match.start() - 500):min(len(text), match.end() + 900)]
+        else:
+            # The smallest enclosing function is the actual call owner, not whichever
+            # unrelated function declaration happened to occur most recently in 6 KB.
+            _, body_start, body_end, owner = min(owners, key=lambda item: item[2] - item[1])
+            scope = text[body_start:body_end]
+        # Inspect only the enclosing function. This avoids attributing the next nearby
+        # function's AC/DC comparison to a roller that merely returns a d20.
+        if not CONTEXT.search(scope) or not COMPARISON.search(scope):
+            continue
+        line = text.count("\n", 0, match.start()) + 1
+        line_start = text.rfind("\n", 0, match.start()) + 1
+        line_end = text.find("\n", match.end())
+        if line_end < 0:
+            line_end = min(len(text), line_start + 220)
+        excerpt = re.sub(r"\s+", " ", text[line_start:line_end]).strip()[:240]
+        found.append(Candidate(line, owner, excerpt))
+    unique = {}
+    for item in found:
+        unique[(item.line, item.owner)] = item
+    return sorted(unique.values(), key=lambda item: (item.line, item.owner))
+
+def check(text: str, label: str = "generated-runtime", print_report: bool = True) -> bool:
+    candidates = inventory(text)
+    counts = Counter(item.owner for item in candidates)
+    unknown = [item for item in candidates if item.owner not in ALLOWLIST]
+    if print_report:
+        print("D20 INVENTORY " + label + ": " + str(len(candidates)) + " attack/save-like d20 source locations")
+        for item in candidates:
+            category = ALLOWLIST.get(item.owner, "UNCLASSIFIED")
+            print(f"{label}:{item.line}: {item.owner} [{category}] :: {item.excerpt}")
+        print("D20 OWNERS " + ", ".join(f"{name}={count}" for name, count in sorted(counts.items())))
+    if unknown:
+        if print_report:
+            print("D20 INVENTORY FAILURE: new or unclassified d20/AC/DC owners require review:")
+            for item in unknown:
+                print(f"  {label}:{item.line}: {item.owner} :: {item.excerpt}")
+        return False
+    return True
+
+
+def self_test() -> bool:
+    allowed = "function sr30InventorySelfTestAllowed(){const r=die(20);const total=r+bonus;return total>=dc;}"
+    added = "function sr30InventoryUnreviewed(){const omen=die(20);const total=omen+bonus;return total>=target.ac;}"
+    good = check(allowed, "self-test-allowlist", print_report=False)
+    bad_candidates = inventory(added)
+    bad = bool(bad_candidates) and any(item.owner == "sr30InventoryUnreviewed" for item in bad_candidates)
+    if not good or not bad:
+        print("D20 INVENTORY SELF-TEST FAILED: allowlisted legacy checks or new AC/DC variants were not distinguished.")
+        return False
+    print("D20 INVENTORY SELF-TEST PASSED: allowlisted d20 checks pass; new-form AC/DC comparison is detected.")
+    return True
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--check", action="store_true", help="check generated runtime supplied on stdin")
+    parser.add_argument("--self-test", action="store_true", help="test a synthetic alternate comparison form")
+    args = parser.parse_args()
+    ok = True
+    if args.self_test:
+        ok = self_test() and ok
+    if args.check:
+        source = sys.stdin.read()
+        if not source:
+            print("D20 INVENTORY FAILURE: expected generated JavaScript on stdin.")
+            return 2
+        ok = check(source) and ok
+    if not args.check and not args.self_test:
+        parser.error("choose --check and/or --self-test")
+    return 0 if ok else 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
