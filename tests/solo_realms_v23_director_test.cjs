@@ -342,7 +342,8 @@ try {
   const routineKeeperQuestion=T.plan('I ask the keeper about the hidden cistern.');
   assert('A routine question about a hidden place does not create an automatic social check',routineKeeperQuestion.noRoll===true&&routineKeeperQuestion.requiresCheck===false);
   reset();
-  T.state.campaign.sr21.onboarding={step:1,complete:false,hidden:false};
+  T.ensure();
+  T.state.campaign.sr21.onboarding={step:1,complete:false,hidden:false,playerExperience:'auto'};
   const routineSocialForTutorial=T.resolve('I ask Mara Venn about the bridge.');
   assert('A routine no-roll conversation advances the social tutorial step using detected intent',routineSocialForTutorial.noRoll===true&&routineSocialForTutorial.mode==='campaign'&&T.state.campaign.sr21.onboarding.step===2);
   const mainObjective=T.state.campaign.sr20.objectives.find(x=>x.type==='main');
