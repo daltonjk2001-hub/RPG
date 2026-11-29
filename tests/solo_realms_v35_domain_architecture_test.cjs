@@ -300,6 +300,31 @@ async function run(){
   compacted===true&&txLedger.transactions.length===2500&&txLedger.events.length===2500&&
   T35.ensureLedger().transactionArchive.length===2000&&archivedKeyRejected);
 
+ // Exhausted archives fail closed instead of deleting replay guards or event history.
+ txLedger.transactionArchive=Array.from({length:20000},(_,i)=>({
+  id:'archive-full-'+i,actionId:'archive-action-'+i,idempotencyKey:'permanent-key-'+i,
+  fingerprint:'archived-fingerprint-'+i,revision:i+1,commandTypes:['legacy.invoke']
+ }));
+ txLedger.transactions=Array.from({length:4500},(_,i)=>({id:'pending-'+i,actionId:'pending-action-'+i,
+  idempotencyKey:'pending-key-'+i,fingerprint:'pending-fingerprint-'+i,revision:i+1,commandTypes:['legacy.invoke']}));
+ txLedger.events=Array.from({length:4500},(_,i)=>({id:'pending-event-'+i,sequence:i+1,transactionId:'pending-'+i}));
+ const transactionsBeforeCapacity=txLedger.transactions.length,eventsBeforeCapacity=txLedger.events.length;
+ const blockedCompaction=T35.compactTransactions();
+ assert('Transaction compaction refuses to evict old idempotency guards when archive capacity is exhausted',
+  blockedCompaction===false&&txLedger.transactions.length===transactionsBeforeCapacity&&
+  txLedger.events.length===eventsBeforeCapacity&&txLedger.transactionArchive.length===20000);
+
+ install();
+ state=T34.state;
+ const boundedLedger=T35.ensureLedger();
+ boundedLedger.events=Array.from({length:5000},(_,i)=>({id:'active-event-'+i,sequence:i+1}));
+ boundedLedger.archive=Array.from({length:20000},(_,i)=>({id:'archived-event-'+i,sequence:i+5001}));
+ const noLossGold=state.character.gold,noLossRevision=T33.revision();
+ const blockedMutation=T35.buy('Healing potion',18);
+ assert('Domain-event ledger capacity rejects a mutation rather than discarding archived history',
+  blockedMutation===false&&state.character.gold===noLossGold&&T33.revision()===noLossRevision&&
+  boundedLedger.events.length===5000&&boundedLedger.archive.length===20000);
+
  for(const item of checks)console.log((item.pass?'PASS ':'FAIL ')+item.name+(item.detail?' — '+item.detail:''));
  console.log('\nRESULT '+checks.filter(item=>item.pass).length+'/'+checks.length+' V35 domain-architecture assertions passed');
  if(checks.some(item=>!item.pass))process.exitCode=1;
