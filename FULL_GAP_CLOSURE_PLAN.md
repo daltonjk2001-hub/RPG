@@ -183,3 +183,10 @@ The following targeted changes have been made on `feature/full-system-gap-closur
 
 - Extended the deterministic compound-action guard to recognize comma-only and conjunction-only action sequences when the next clause begins with a recognized independent action verb or explicit first-person intent. Risk filtering still decides whether each clause is consequential; the action detector does not split description lists, ordinary dialogue, quoted NPC speech, or a reported NPC action.
 - Added unexecuted regression cases for three comma-separated risky actions, two conjunction-separated exploration actions, descriptive commas, NPC continuations, and quoted NPC dialogue. Nested clauses and ambiguous/coreferential sequences remain open.
+
+
+### Alert eligibility and stale-request hardening
+
+- Matched Alert swap eligibility to the SRD: neither the Alert character nor the selected ally may be Incapacitated; neutral NPCs and hostile combatants are not selectable as allies.
+- Added stale-request pruning and revalidation when participants disconnect, become ineligible, or the pre-first-turn window closes. Duplicate pending requests are rejected.
+- Added unexecuted coverage for an Incapacitated Alert source, an Incapacitated ally, a neutral NPC, and selected-ally disconnect before consent.
