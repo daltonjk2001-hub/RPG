@@ -2161,6 +2161,48 @@ body {
 
 (()=>{
 'use strict';
+const SR31_EARLY_RANGED_WEAPONS=Object.freeze({
+  Longbow:[150,600],Stormbow:[150,600],Shortbow:[80,320],
+  LightCrossbow:[80,320],CrossbowLight:[80,320],
+  HeavyCrossbow:[100,400],CrossbowHeavy:[100,400],
+  HandCrossbow:[30,120],CrossbowHand:[30,120],
+  Sling:[30,120],Dart:[20,60],Blowgun:[25,100],Net:[5,15],
+  Musket:[40,120],Pistol:[30,90]
+});
+const SR31_EARLY_THROWN_WEAPONS=Object.freeze({
+  Dagger:[20,60],Handaxe:[20,60],Javelin:[30,120],
+  Spear:[20,60],Trident:[20,60],LightHammer:[20,60]
+});
+const SR31_EARLY_REACH_WEAPONS=new Set(['Glaive','Halberd','Pike','Whip','Lance']);
+function sr31WeaponName(actor){
+  const value=actor?.weapon??actor?.equipment?.weapon??actor?.equipment?.mainHand??'';
+  if(value&&typeof value==='object')return String(value.name??value.item??value.id??'');
+  return String(value||'');
+}
+function sr31WeaponProfile(actor,distance=0){
+  const name=sr31WeaponName(actor),weapon=WEAPONS?.[name]||{},item=actor?.equipment?.mainHand&&typeof actor.equipment.mainHand==='object'?actor.equipment.mainHand:{};
+  const props=[weapon.properties,item.properties].flatMap(value=>Array.isArray(value)?value:(value?[value]:[])).map(value=>String(value).toLowerCase()).join(' ');
+  const rangeValue=weapon.range??weapon.normalRange??item.range??item.normalRange??'';
+  let normal=0,long=0;
+  if(typeof rangeValue==='number')normal=rangeValue;
+  else{
+    const match=String(rangeValue||'').match(/(\d+)\s*(?:\/\s*(\d+))?/);
+    if(match){normal=Number(match[1]);long=Number(match[2]||0);}
+  }
+  const staticRanged=SR31_EARLY_RANGED_WEAPONS[name];
+  const thrown=!!SR31_EARLY_THROWN_WEAPONS[name]||/\bthrown\b/.test(props);
+  const thrownRange=SR31_EARLY_THROWN_WEAPONS[name];
+  const isAlwaysRanged=!!staticRanged||/^(ranged|ammunition)$/.test(String(weapon.category||weapon.type||item.category||'').toLowerCase())&&!thrown;
+  if(staticRanged){normal=staticRanged[0];long=staticRanged[1];}
+  if(thrown&&distance>5&&!isAlwaysRanged){
+    const r=thrownRange||[normal||20,long||60];normal=r[0];long=r[1];
+  }
+  const reach=Number(weapon.reach??item.reach)||((SR31_EARLY_REACH_WEAPONS.has(name)||/\breach\b/.test(props))?10:5);
+  const ranged=isAlwaysRanged||(thrown&&distance>5);
+  if(ranged){normal=Math.max(1,normal||60);long=Math.max(normal,long||normal);}
+  const maximum=ranged?long:reach;
+  return {name,ranged,thrown,normalRange:ranged?normal:0,longRange:ranged?long:0,reach,maximum,inRange:Number(distance)<=maximum};
+}
 const SAVE_KEY='solo-realms-save-v1';
 const ABILITIES=['STR','DEX','CON','INT','WIS','CHA'];
 const ABILITY_NAMES={STR:'Strength',DEX:'Dexterity',CON:'Constitution',INT:'Intelligence',WIS:'Wisdom',CHA:'Charisma'};
@@ -5649,7 +5691,7 @@ function sr11Line(a,b){let x=a.x,y=a.y,dx=Math.abs(b.x-a.x),sx=a.x<b.x?1:-1,dy=-
 function sr11HasLOS(a,b){return !sr11Line(a,b).some(p=>sr11Blocked(p.x,p.y));}
 function sr11Cover(pos,from){if(!from)return sr9Cover(pos)?2:0;const cells=sr11Line(from,pos).map(p=>sr9Cell(p.x,p.y)).filter(Boolean);if(cells.some(t=>['wall','blocking','obstacle','pillar'].includes(t.kind)))return 5;if(cells.some(t=>t.kind==='cover'))return 2;return 0;}
 function sr11RollAttack(base,actor,target,melee=false){let adv=false,dis=false;const cond=sr11Names(actor?.conditions),tcond=sr11Names(target?.conditions);if(cond.some(x=>['poisoned','restrained','blinded'].includes(x)))dis=true;if(cond.includes('prone'))dis=true;if(tcond.includes('prone')){if(melee)adv=true;else dis=true;}if(tcond.includes('restrained')||tcond.includes('stunned')||tcond.includes('paralyzed')||tcond.includes('unconscious'))adv=true;if(adv&&dis){adv=false;dis=false;}const r1=die(20),r2=(adv||dis)?die(20):r1,r=adv?Math.max(r1,r2):dis?Math.min(r1,r2):r1;return {r,r1,r2,adv,dis,total:r+base};}
-function sr11HeroAttack(){const b=state.combat,c=state.character,e=targetEnemy();if(!b||!e)return;const w=WEAPONS[c.weapon]||WEAPONS.Dagger,range=sr9WeaponRange(),dist=sr9Dist(b.heroPos,e.pos),ranged=range>5;if(dist>range){toast(`Target is ${dist} ft away; your weapon reaches ${range} ft.`);return;}if(!ranged&&dist>5){toast('Move adjacent to make a melee attack.');return;}if(!sr11HasLOS(b.heroPos,e.pos)){toast('A solid obstacle blocks line of sight.');return;}c.actionSpent=true;const ability=ranged?'DEX':(w.finesse&&mod(c.stats.DEX)>mod(c.stats.STR)?'DEX':'STR'),bonus=mod(c.stats[ability])+profBonus()+(w.bonus||0)+(c.attackBuff||0),threatened=ranged&&sr9Living().some(x=>sr9Dist(x.pos,b.heroPos)<=5),roll=sr11RollAttack(bonus,c,e,!ranged);if(threatened&&!roll.dis){if(roll.adv){roll.r=die(20);roll.r1=roll.r;roll.r2=roll.r;roll.total=roll.r+bonus;roll.adv=false;}else{const r2=die(20),r=Math.min(roll.r,r2);roll.r2=r2;roll.r=r;roll.total=r+bonus;roll.dis=true;}}const cover=sr11Cover(e.pos,b.heroPos),ac=e.ac+cover,hit=sr25AttackSuccess(roll,ac),automaticCritical=hit&&sr29CriticalOnHit(e,{hit,distance:dist}),critical=roll.r===20||automaticCritical;log(`Attack: ${roll.adv?'advantage ':roll.dis?'disadvantage ':''}d20 ${roll.r} + ${bonus} = ${roll.total} vs AC ${ac}${cover?' (cover)':''}. ${critical?'Critical hit':hit?'Hit':'Miss'}.`,hit?'goodlog':'badlog');if(hit){let dmg=rollDice(w.damage)+mod(c.stats[ability])+(w.bonus||0);const criticalDice=sr18CriticalExtraDice(w.damage);if(critical&&criticalDice)dmg+=rollDice(criticalDice);if(c.classId==='Rogue'&&!c.sneakAttackUsed&&((state.campaign.companions||[]).some(p=>p.hp>0)||roll.adv||c.hidden)){const n=Math.max(1,Math.ceil((Number(c.classLevels?.Rogue)||c.level)/2));const sneakDamage=rollDice(`${n}d6`);dmg+=critical?sneakDamage*2:sneakDamage;c.sneakAttackUsed=true;log(`Sneak Attack adds ${critical?'critical ':''}extra damage.`,'goodlog');}if(c.rageRounds>0)dmg+=2;if(c.wildShapeRounds>0)dmg+=2;if(c.markRounds>0){const markDamage=rollDice('1d6');dmg+=critical?markDamage*2:markDamage;}const appliedDamage=sr12ApplyDamage(e,dmg,w.damageType||'physical');log(`You deal ${appliedDamage} damage to ${e.name}.`,'goodlog');if(e.hp<=0)log(`${e.name} falls.`,'goodlog');}if(c.actionSurgeArmed){c.actionSurgeArmed=false;c.actionSpent=false;log('Action Surge: take your additional action now.','goodlog');render();save();return;}sr10Advance();}
+function sr11HeroAttack(){const b=state.combat,c=state.character,e=targetEnemy();if(!b||!e)return;const w=WEAPONS[c.weapon]||WEAPONS.Dagger,dist=sr9Dist(b.heroPos,e.pos),profile=sr31WeaponProfile(c,dist),ranged=profile.ranged,range=profile.maximum;if(!profile.inRange){toast('Target is '+dist+' ft away; your weapon reaches '+range+' ft.');return;}if(!sr11HasLOS(b.heroPos,e.pos)){toast('A solid obstacle blocks line of sight.');return;}c.actionSpent=true;const ability=ranged?'DEX':(w.finesse&&mod(c.stats.DEX)>mod(c.stats.STR)?'DEX':'STR'),bonus=mod(c.stats[ability])+profBonus()+(w.bonus||0)+(c.attackBuff||0);c._sr31RangedWeaponAttack=ranged;c._sr31LongRangeAttack=ranged&&dist>profile.normalRange;let roll;try{roll=sr11RollAttack(bonus,c,e,!ranged);}finally{delete c._sr31RangedWeaponAttack;delete c._sr31LongRangeAttack;}const cover=sr11Cover(e.pos,b.heroPos),ac=e.ac+cover,hit=sr25AttackSuccess(roll,ac),automaticCritical=hit&&sr29CriticalOnHit(e,{hit,distance:dist}),critical=roll.r===20||automaticCritical;log(`Attack: ${roll.adv?'advantage ':roll.dis?'disadvantage ':''}d20 ${roll.r} + ${bonus} = ${roll.total} vs AC ${ac}${cover?' (cover)':''}. ${critical?'Critical hit':hit?'Hit':'Miss'}.`,hit?'goodlog':'badlog');if(hit){let dmg=rollDice(w.damage)+mod(c.stats[ability])+(w.bonus||0);const criticalDice=sr18CriticalExtraDice(w.damage);if(critical&&criticalDice)dmg+=rollDice(criticalDice);if(c.classId==='Rogue'&&!c.sneakAttackUsed&&((state.campaign.companions||[]).some(p=>p.hp>0)||roll.adv||c.hidden)){const n=Math.max(1,Math.ceil((Number(c.classLevels?.Rogue)||c.level)/2));const sneakDamage=rollDice(`${n}d6`);dmg+=critical?sneakDamage*2:sneakDamage;c.sneakAttackUsed=true;log(`Sneak Attack adds ${critical?'critical ':''}extra damage.`,'goodlog');}if(c.rageRounds>0)dmg+=2;if(c.wildShapeRounds>0)dmg+=2;if(c.markRounds>0){const markDamage=rollDice('1d6');dmg+=critical?markDamage*2:markDamage;}const appliedDamage=sr12ApplyDamage(e,dmg,w.damageType||'physical');log(`You deal ${appliedDamage} damage to ${e.name}.`,'goodlog');if(e.hp<=0)log(`${e.name} falls.`,'goodlog');}if(c.actionSurgeArmed){c.actionSurgeArmed=false;c.actionSpent=false;log('Action Surge: take your additional action now.','goodlog');render();save();return;}sr10Advance();}
 const sr11OldAttack=sr9Attack;sr9Attack=function(){if(!state.combat)return sr11OldAttack();sr10Ensure();if(!sr10IsHeroTurn()){toast('It is not your turn yet.');return;}if(state.character.actionSpent){toast('You have already used your action this turn.');return;}const e=targetEnemy();if(!e){toast('Choose a living target first.');return;}sr11HeroAttack();};
 const sr11OldEnemyAttack=sr10EnemyAttack;sr10EnemyAttack=function(e){const c=state.character;if(!e||c.hp<=0&&!e.attackDownedHero)return;const dist=sr9Dist(e.pos,state.combat.heroPos),melee=dist<=5,base=Number(e.attack)||0,roll=sr11RollAttack(base,e,c,melee),ac=computeAC()+(c.buffRounds>0?2:0),total=roll.total,hit=sr25AttackSuccess({r:roll.r,total},ac),automaticCritical=hit&&sr29CriticalOnHit(c,{hit,distance:dist}),critical=roll.r===20||automaticCritical;log(`${e.name} ${roll.adv?'attacks with advantage':roll.dis?'attacks with disadvantage':'attacks'}: d20 ${roll.r} + ${base} = ${total} vs AC ${ac}. ${critical?'Critical hit.':hit?'Hit.':'Miss.'}`,hit?'badlog':'goodlog');if(hit){let dmg=rollDice(e.damage||'1d4');const criticalDice=sr18CriticalExtraDice(e.damage||'1d4');if(critical&&criticalDice)dmg+=rollDice(criticalDice);e._sr29AttackCriticalPending=critical;if(c.rageRounds>0)dmg=Math.ceil(dmg/2);const actual=damagePlayer(dmg);log(`${e.name} deals ${actual} damage.`,'badlog');if(c.hp<=0){c.unconscious=true;log('You are down. Your next turn will be a death saving throw.','badlog');}}};
 const sr11OldEnemyMove=sr10EnemyMove;sr10EnemyMove=function(e){if(!e||sr11Has(e,'restrained')||sr11Has(e,'grappled')||sr11Has(e,'incapacitated'))return sr9Dist(e.pos,state.combat.heroPos)<=5;return sr11OldEnemyMove(e);};
@@ -6105,12 +6147,9 @@ function sr12ApplyDamage(enemy,amount,type='physical'){
 function sr12HeroAttack(player,targetOverride=null,reaction=false){
   const b=state.combat,c=player.character,e=targetOverride||sr4Target();if(!e||e.hp<=0){toast('Choose a living target first.');return false;}
   if(c.hp<=0){toast('You are down; make a death save.');return false;}if(c.actionSpent&&!reaction){toast('Your action is already spent.');return false;}
-  const w=WEAPONS[c.weapon]||WEAPONS.Dagger,dist=sr12Distance(sr12PlayerPos(player.id),e.pos),longWeapons=['Longbow','Shortbow','LightCrossbow','HeavyCrossbow'];const ranged=longWeapons.includes(c.weapon)||(dist>5&&sr9WeaponRange()>5),range=ranged?sr9WeaponRange():5;
-  if(dist>range){toast(`Target is ${dist} ft away; this attack reaches ${range} ft.`);return false;}if(!sr11HasLOS(sr12PlayerPos(player.id),e.pos)){toast('A wall or solid obstacle blocks the attack.');return false;}
-  const ability=ranged?'DEX':(w.finesse&&mod(c.stats.DEX)>mod(c.stats.STR)?'DEX':'STR'),bonus=mod(c.stats[ability])+profBonus()+(w.bonus||0)+(c.attackBuff||0),threatened=ranged&&state.combat.enemies.some(x=>x.hp>0&&sr12Distance(x.pos,sr12PlayerPos(player.id))<=5),automaticCritical=sr29CriticalOnHit(e,{hit:true,distance:dist});
-  let roll=sr11RollAttack(bonus,c,e,!ranged);
-  if(b.helpedTarget===e.name){const second=die(20);if(roll.dis){roll={...roll,r:roll.r,total:roll.total,adv:false,dis:true};}else{roll={...roll,r:Math.max(roll.r,second),r2:second,total:Math.max(roll.r,second)+bonus,adv:true,dis:false};}delete b.helpedTarget;delete b.helpedBy;}
-  if(threatened&&!roll.dis){const second=die(20),a=roll.r,r=Math.min(a,second);roll={...roll,r,r2:second,total:r+bonus,adv:false,dis:true};}
+  const w=WEAPONS[c.weapon]||WEAPONS.Dagger,dist=sr12Distance(sr12PlayerPos(player.id),e.pos),profile=sr31WeaponProfile(c,dist),ranged=profile.ranged,range=profile.maximum;if(!profile.inRange){toast('Target is '+dist+' ft away; this attack reaches '+range+' ft.');return false;}if(!sr11HasLOS(sr12PlayerPos(player.id),e.pos)){toast('A wall or solid obstacle blocks the attack.');return false;}
+  const ability=ranged?'DEX':(w.finesse&&mod(c.stats.DEX)>mod(c.stats.STR)?'DEX':'STR'),bonus=mod(c.stats[ability])+profBonus()+(w.bonus||0)+(c.attackBuff||0),automaticCritical=sr29CriticalOnHit(e,{hit:true,distance:dist});
+  c._sr31RangedWeaponAttack=ranged;c._sr31LongRangeAttack=ranged&&dist>profile.normalRange;let roll;try{roll=sr11RollAttack(bonus,c,e,!ranged);}finally{delete c._sr31RangedWeaponAttack;delete c._sr31LongRangeAttack;}
   const cover=sr11Cover(e.pos,sr12PlayerPos(player.id)),ac=e.ac+cover,hit=sr25AttackSuccess(roll,ac);
   log(`${player.name} attacks ${e.name}: ${roll.adv?'advantage ':roll.dis?'disadvantage ':''}d20 ${roll.r} + ${bonus} = ${roll.total} vs AC ${ac}${cover?' (cover)':''}. ${hit&&(roll.r===20||automaticCritical)?'Critical hit':hit?'Hit':'Miss'}.`,hit?'goodlog':'badlog');
   if(hit){const critical=roll.r===20||automaticCritical;let dmg=rollDice(w.damage)+mod(c.stats[ability])+(w.bonus||0);const criticalDice=sr18CriticalExtraDice(w.damage);if(critical&&criticalDice)dmg+=rollDice(criticalDice);if(c.classId==='Rogue'&&!c.sneakAttackUsed&&(sr12AllHeroPositions().some(h=>h.id!==player.id&&sr12Distance(h.pos,e.pos)<=5)||roll.adv||c.hidden)){const dice=Math.max(1,Math.ceil((Number(c.classLevels?.Rogue)||c.level)/2)),sneak=rollDice(`${dice}d6`);dmg+=critical?sneak*2:sneak;c.sneakAttackUsed=true;log(`Sneak Attack adds ${critical?'critical ':''}extra damage.`,'goodlog');}if(c.rageRounds>0)dmg+=2;if(c.wildShapeRounds>0)dmg+=2;if(c.markRounds>0){const mark=rollDice('1d6');dmg+=critical?mark*2:mark;}const actual=sr12ApplyDamage(e,dmg,w.damageType||'physical');log(`${player.name} deals ${actual} ${w.damageType||'physical'} damage${critical?' (critical hit)':''} to ${e.name}.`,'goodlog');if(e.hp<=0)log(`${e.name} falls.`,'goodlog');}
@@ -7029,16 +7068,17 @@ sr11RollAttack=function(base,actor,target,melee=false){
   // The Dodge action imposes Disadvantage only when the dodging creature can see its attacker.
   const targetCanSeeActor=!actor?.invisible&&!actorConditions.includes('invisible')&&!actor?.hidden&&!actorConditions.includes('hidden')&&!targetConditions.includes('blinded')&&!target?.blinded;
   if(target?.dodging&&targetCanSeeActor)dis=true;
-  // A nearby, capable hostile creature makes ranged weapon and ranged spell attacks harder.
-  if(!melee&&state.combat?.mp){
-    const owner=(state.campaign?.multiplayer?.players||[]).find(p=>p.character===actor);
-    if(owner){
-      const pos=sr12PlayerPos(owner.id),threat=state.combat.enemies?.some(e=>e.hp>0&&sr12Distance(e.pos,pos)<=5&&!sr13HasCondition(e,'incapacitated')&&!sr13HasCondition(e,'stunned')&&!sr13HasCondition(e,'paralyzed')&&!sr13HasCondition(e,'unconscious')&&!sr13HasCondition(e,'blinded')&&!e.invisible);
-      if(threat)dis=true;
-    }
-  }
+  // V31 combines Advantage and Disadvantage sources before rolling.
+  if(actor?.vexTarget===target?.name&&actor?.vexAdvantage)adv=true;
+  if(globalThis.__SR31_FORCE_HELP_ADVANTAGE===true)adv=true;
+  if(typeof sr18ActiveEffect==='function'&&sr18ActiveEffect(actor).some(effect=>effect.attackAdvantage))adv=true;
+  if(actor?.sapRounds>0||actor?.attackMode==='disadvantage')dis=true;
+  if(!melee&&actor?._sr31ThreatenedRanged===true)dis=true;
+  if(!melee&&actor?._sr31LongRangeAttack===true)dis=true;
   if(adv&&dis){adv=false;dis=false;}
   const r1=die(20),r2=(adv||dis)?die(20):r1,r=adv?Math.max(r1,r2):dis?Math.min(r1,r2):r1;
+  const vexConsumed=actor?.vexTarget===target?.name&&actor?.vexAdvantage;
+  if(vexConsumed){actor.vexAdvantage=false;delete actor.vexTarget;delete actor.vexExpiresRound;}
   return {r,r1,r2,adv,dis,total:r+base};
 };
 
@@ -9883,8 +9923,8 @@ sr14SavingThrow=function(c,ability,dc,opts={}){
 };
 const sr18AttackBase=sr11RollAttack;
 sr11RollAttack=function(base,actor,target,melee=false){
- let extra=0,spellAdv=false;for(const e of sr18ActiveEffect(actor)){if(e.bonusType==='attack'||e.bonusType==='attackSave')extra+=Number(e.bonus||0)+(e.bonusDice?rollDice(e.bonusDice):0);if(e.attackAdvantage)spellAdv=true;}
- const out=sr18AttackBase(Number(base||0)+extra,actor,target,melee);if(spellAdv&&!out.adv&&!out.dis){const r2=die(20);out.r2=r2;out.r1=out.r;out.r=Math.max(out.r,r2);out.adv=true;out.total=out.r+Number(base||0)+extra;}if(actor&&typeof actor==='object')actor.lastAttackRoll=out;for(const x of sr18ActiveEffect(actor).filter(x=>x.once&&(x.bonusType==='attack'||x.bonusType==='attackSave'))){actor.activeEffects=actor.activeEffects.filter(y=>y!==x);if(actor.concentration?.spell===x.name)actor.concentration=null;}
+ let extra=0;for(const e of sr18ActiveEffect(actor)){if(e.bonusType==='attack'||e.bonusType==='attackSave')extra+=Number(e.bonus||0)+(e.bonusDice?rollDice(e.bonusDice):0);}
+ const out=sr18AttackBase(Number(base||0)+extra,actor,target,melee);if(actor&&typeof actor==='object')actor.lastAttackRoll=out;for(const x of sr18ActiveEffect(actor).filter(x=>x.once&&(x.bonusType==='attack'||x.bonusType==='attackSave'))){actor.activeEffects=actor.activeEffects.filter(y=>y!==x);if(actor.concentration?.spell===x.name)actor.concentration=null;}
  // A monster's Parry reaction can turn one otherwise-hit melee attack into a miss.
  if(target&&target.hp!==undefined&&target.reactions?.length&&target.reactionAvailable!==false&&sr18CanUseReaction(target)&&melee&&!target._sr18ParryUsed&&out.r!==1&&out.r!==20){
   const parry=target.reactions.find(x=>/parry|adds?\s+\d+\s+to its AC|increases? its AC/i.test(`${x.name} ${x.description}`));
@@ -18434,6 +18474,250 @@ globalThis.__SR30_TEST={
  legacyDeathSave:typeof sr3DeathSave==='function'?sr3DeathSave:null,
  usePower:typeof usePower==='function'?usePower:null,
  get state(){return state;},set state(value){state=value;}
+};
+
+/* SOLO REALMS V31 — unified Help, attack mode, range, cover and mastery integration. */
+const SR31_VERSION='31.0.0';
+
+function sr31CombatDistance(a,b){
+  if(!a||!b)return Infinity;
+  if(typeof sr9Dist==='function')return sr9Dist(a,b);
+  return (Math.abs(Number(a.x)-Number(b.x))+Math.abs(Number(a.y)-Number(b.y)))*5;
+}
+function sr31ActorPosition(actor){
+  const players=state?.campaign?.multiplayer?.players||[];
+  const owner=players.find(p=>p?.character===actor);
+  if(owner)return state?.combat?.mp?.heroPositions?.[owner.id]||sr12PlayerPos(owner.id)||actor?.pos||null;
+  if(actor===state?.character)return state?.combat?.heroPos||actor?.pos||null;
+  return actor?.pos||actor?.position||null;
+}
+function sr31ThreateningCreature(creature,pos){
+  if(!creature||Number(creature.hp)<=0||creature.mpDead)return false;
+  const where=creature.pos||creature.position||pos;
+  if(!where||sr31CombatDistance(where,pos)>5)return false;
+  const conditions=typeof sr11Names==='function'?sr11Names(creature.conditions):[];
+  return !['incapacitated','stunned','paralyzed','petrified','unconscious'].some(name=>conditions.includes(name));
+}
+function sr31HasRangedThreatenedActor(actor){
+  if(!state?.combat||!actor)return false;
+  const pos=sr31ActorPosition(actor);
+  if(!pos)return false;
+  const players=state?.campaign?.multiplayer?.players||[];
+  const owner=players.find(player=>player?.character===actor);
+  if(owner||actor===state.character){
+    return (state.combat.enemies||[]).some(enemy=>sr31ThreateningCreature(enemy,pos));
+  }
+  if(state.combat.mp){
+    return players.some(player=>{
+      if(!player?.connected||!player.character||player.character===actor)return false;
+      const heroPos=state.combat.mp.heroPositions?.[player.id]||sr12PlayerPos(player.id);
+      return sr31ThreateningCreature(player.character,heroPos);
+    });
+  }
+  return sr31ThreateningCreature(state.character,pos);
+}
+function sr31ClearHelp(b=state?.combat){
+  if(!b)return false;
+  const had=!!(b.helpedTarget||b.helpedBy||b.helpedById);
+  delete b.helpedTarget;delete b.helpedBy;delete b.helpedById;
+  return had;
+}
+function sr31ConsumeHelpAdvantage(actor,target){
+  const b=state?.combat;
+  if(!b?.helpedTarget||String(b.helpedTarget)!==String(target?.name||''))return false;
+  const helperId=String(b.helpedById||''),helperName=String(b.helpedBy||'');
+  const helper=(state?.campaign?.multiplayer?.players||[]).find(p=>
+    (helperId&&String(p?.id)===helperId)||(helperName&&String(p?.name||'')===helperName));
+  if(helper?.character===actor||(helperName&&String(actor?.name||'')===helperName))return false;
+  sr31ClearHelp(b);
+  return true;
+}
+function sr31IsLongRangeAttack(actor){
+  return actor?._sr31LongRangeAttack===true||
+    (actor?._sr31RangedWeaponAttack===true&&Number(actor._sr31AttackDistance)>0&&
+     Number(actor._sr31AttackDistance)>Number(actor._sr31NormalRange||Infinity));
+}
+function sr31ApplyWeaponMastery(target,actor,weapon,roll,hit,damage){
+  if(!target||!actor)return false;
+  const mastery=typeof sr29WeaponMasteryFor==='function'?sr29WeaponMasteryFor(actor,weapon):null;
+  if(!mastery||!hit)return mastery||false;
+  const priorCharacter=state.character;
+  try{
+    state.character=actor;
+    if(typeof sr7ApplyMastery==='function')sr7ApplyMastery(target,actor,weapon,true,roll,damage);
+    else if(mastery==='Vex'){
+      actor.vexTarget=target.name;actor.vexAdvantage=true;
+      log('Vex: your next attack against '+target.name+' has Advantage.','goodlog');
+    }
+    if(mastery==='Vex')actor.vexExpiresAtTurnCount=Math.max(0,Number(actor.sr31TurnCount)||0)+1;
+  }finally{state.character=priorCharacter;}
+  return mastery;
+}
+function sr31ClearExpiredVex(actor){
+  if(!actor||!actor.vexAdvantage)return false;
+  const expiry=Number(actor.vexExpiresAtTurnCount);
+  if(!Number.isFinite(expiry)||Number(actor.sr31TurnCount||0)<expiry)return false;
+  actor.vexAdvantage=false;delete actor.vexTarget;delete actor.vexExpiresRound;delete actor.vexExpiresAtTurnCount;
+  return true;
+}
+function sr31RollHit(actor,target,origin){
+  const roll=actor?.lastAttackRoll;
+  if(!roll||!Number.isFinite(Number(roll.total))||!Number.isFinite(Number(roll.r)))return null;
+  const cover=origin&&target?.pos&&typeof sr11Cover==='function'?sr11Cover(target.pos,origin):0;
+  return typeof sr25AttackSuccess==='function'?sr25AttackSuccess(roll,(Number(target?.ac)||10)+cover):(roll.r===20||(roll.r!==1&&roll.total>=(Number(target?.ac)||10)+cover));
+}
+function sr31WeaponAttackMastery(target,actor,weapon,roll,hit,damage){
+  const mastery=typeof sr29WeaponMasteryFor==='function'?sr29WeaponMasteryFor(actor,weapon):null;
+  if(!mastery||!target||!actor)return false;
+  if(hit)sr31ApplyWeaponMastery(target,actor,weapon,roll,true,damage);
+  else if(mastery==='Graze'){
+    const item=WEAPONS?.[weapon]||{},ability=item.finesse&&Number(actor.stats?.DEX)>Number(actor.stats?.STR)?'DEX':'STR';
+    const graze=Math.max(0,mod(actor.stats?.[ability]||10));
+    if(graze>0){sr12ApplyDamage(target,graze,'physical');log('Graze deals '+graze+' damage despite the miss.','goodlog');}
+  }
+  return mastery;
+}
+
+if(typeof sr11HeroAttack==='function'){
+  const sr31PriorSoloAttack=sr11HeroAttack;
+  sr11HeroAttack=function(...args){
+    const b=state?.combat,c=state?.character,e=typeof targetEnemy==='function'?targetEnemy():null,before=Number(e?.hp)||0,priorRoll=c?.lastAttackRoll;
+    const advance=sr10Advance;let advancePending=false;
+    // The legacy solo handler advances initiative before returning; defer that
+    // transition so a hit's weapon mastery is applied during the attacking turn.
+    if(typeof advance==='function')sr10Advance=function(...values){advancePending=true;return undefined;};
+    let result;
+    try{result=sr31PriorSoloAttack.apply(this,args);}
+    finally{if(typeof advance==='function')sr10Advance=advance;}
+    const madeRoll=!!c?.lastAttackRoll&&c.lastAttackRoll!==priorRoll;
+    const hit=madeRoll?sr31RollHit(c,e,b?.heroPos):false;
+    if(e&&madeRoll)sr31WeaponAttackMastery(e,c,c?.weapon,c.lastAttackRoll,hit,before-Number(e.hp));
+    if(advancePending&&typeof advance==='function'&&state?.combat===b)advance();
+    return result;
+  };
+}
+if(typeof sr12HeroAttack==='function'){
+  const sr31PriorMpAttack=sr12HeroAttack;
+  sr12HeroAttack=function(player,targetOverride=null,reaction=false){
+    const c=player?.character,e=targetOverride||(typeof sr4Target==='function'?sr4Target():null),before=Number(e?.hp)||0,priorRoll=c?.lastAttackRoll,origin=player?sr12PlayerPos(player.id):null;
+    const result=sr31PriorMpAttack.call(this,player,targetOverride,reaction);
+    if(result&&e&&c?.lastAttackRoll&&c.lastAttackRoll!==priorRoll){
+      const hit=sr31RollHit(c,e,origin);
+      sr31WeaponAttackMastery(e,c,c?.weapon,c.lastAttackRoll,hit,before-Number(e.hp));
+    }
+    return result;
+  };
+}
+if(typeof sr12HeroAction==='function'){
+  const sr31PriorHeroAction=sr12HeroAction;
+  sr12HeroAction=function(player,action,spellName,targetId,data={}){
+    const result=sr31PriorHeroAction.call(this,player,action,spellName,targetId,data);
+    if(action==='help'&&result&&state?.combat?.helpedTarget){
+      state.combat.helpedById=String(player?.id||'');
+      state.combat.helpedBy=String(player?.name||'');
+    }
+    return result;
+  };
+}
+if(typeof sr12BeginHeroTurn==='function'){
+  const sr31PriorBeginHeroTurn=sr12BeginHeroTurn;
+  sr12BeginHeroTurn=function(player,...args){
+    if(player?.character)player.character.sr31TurnCount=(Number(player.character.sr31TurnCount)||0)+1;
+    if(player&&state?.combat?.helpedById&&String(state.combat.helpedById)===String(player.id))sr31ClearHelp(state.combat);
+    else if(player&&state?.combat?.helpedBy&&!state.combat.helpedById&&String(state.combat.helpedBy)===String(player.name))sr31ClearHelp(state.combat);
+    return sr31PriorBeginHeroTurn.call(this,player,...args);
+  };
+}
+if(typeof sr12AdvanceIndex==='function'){
+  const sr31PriorAdvanceIndex=sr12AdvanceIndex;
+  sr12AdvanceIndex=function(...args){
+    const actor=typeof sr12TurnActor==='function'?sr12TurnActor():null;
+    if(actor?.kind==='hero'){
+      const player=typeof sr12PlayerById==='function'?sr12PlayerById(actor.id):null;
+      if(player?.character)sr31ClearExpiredVex(player.character);
+    }
+    return sr31PriorAdvanceIndex.apply(this,args);
+  };
+}
+if(typeof sr10ResetHeroTurn==='function'){
+  const sr31PriorSoloBeginTurn=sr10ResetHeroTurn;
+  sr10ResetHeroTurn=function(...args){
+    const result=sr31PriorSoloBeginTurn.apply(this,args);
+    state.character.sr31TurnCount=(Number(state.character.sr31TurnCount)||0)+1;
+    return result;
+  };
+}
+if(typeof sr10Advance==='function'){
+  const sr31PriorSoloAdvance=sr10Advance;
+  sr10Advance=function(...args){
+    if(typeof sr10IsHeroTurn==='function'&&sr10IsHeroTurn())sr31ClearExpiredVex(state?.character);
+    return sr31PriorSoloAdvance.apply(this,args);
+  };
+}
+if(typeof sr10EnemyAttack==='function'){
+  const sr31PriorSoloEnemyAttack=sr10EnemyAttack;
+  sr10EnemyAttack=function(enemy,...args){
+    if(!enemy||!state?.combat?.heroPos)return sr31PriorSoloEnemyAttack.call(this,enemy,...args);
+    const cover=typeof sr11Cover==='function'?sr11Cover(state.combat.heroPos,enemy.pos||enemy.position):0;
+    if(cover<=0)return sr31PriorSoloEnemyAttack.call(this,enemy,...args);
+    const priorAC=computeAC;
+    computeAC=function(...values){return priorAC.apply(this,values)+cover;};
+    try{return sr31PriorSoloEnemyAttack.call(this,enemy,...args);}
+    finally{computeAC=priorAC;}
+  };
+}
+if(typeof sr18ResolveMonsterAction==='function'){
+  const sr31PriorMonsterAction=sr18ResolveMonsterAction;
+  sr18ResolveMonsterAction=function(enemy,action,target){
+    const range=typeof sr18ParseActionRange==='function'?sr18ParseActionRange(action):null;
+    const from=enemy?.pos||enemy?.position,to=target?.pos||target?.player&&state?.combat?.mp?.heroPositions?.[target.player.id];
+    const distance=from&&to?sr31CombatDistance(from,to):null;
+    if(range?.ranged&&distance!==null){
+      const normal=Math.max(1,Number(range.normalRange)||Number(range.reach)||60);
+      const maximum=Math.max(normal,Number(range.longRange)||normal);
+      if(distance>maximum){
+        log((enemy?.name||'The creature')+' cannot use '+(action?.name||'that attack')+' beyond '+maximum+' feet.','muted');
+        return false;
+      }
+      const original=enemy._sr31LongRangeAttack,priorAC=computeAC;
+      enemy._sr31LongRangeAttack=distance>normal;
+      const cover=!state?.combat?.mp&&typeof sr11Cover==='function'&&to?sr11Cover(to,from):0;
+      if(cover>0)computeAC=function(...values){return priorAC.apply(this,values)+cover;};
+      try{return sr31PriorMonsterAction.call(this,enemy,action,target);}
+      finally{
+        if(original===undefined)delete enemy._sr31LongRangeAttack;else enemy._sr31LongRangeAttack=original;
+        if(cover>0)computeAC=priorAC;
+      }
+    }
+    const priorAC=computeAC,cover=!state?.combat?.mp&&typeof sr11Cover==='function'&&to?sr11Cover(to,from):0;
+    if(cover>0)computeAC=function(...values){return priorAC.apply(this,values)+cover;};
+    try{return sr31PriorMonsterAction.call(this,enemy,action,target);}
+    finally{if(cover>0)computeAC=priorAC;}
+  };
+}
+
+// Final roll boundary: attach table-only modifiers before legacy d20 selection.
+const sr31PriorFinalAttackRoll=sr11RollAttack;
+sr11RollAttack=function(base,actor,target,melee=false){
+  const helpAdvantage=sr31ConsumeHelpAdvantage(actor,target);
+  const threatened=!melee&&actor?._sr31RangedWeaponAttack===true&&sr31HasRangedThreatenedActor(actor);
+  const priorHelpFlag=globalThis.__SR31_FORCE_HELP_ADVANTAGE;
+  if(helpAdvantage)globalThis.__SR31_FORCE_HELP_ADVANTAGE=true;
+  if(threatened)actor._sr31ThreatenedRanged=true;
+  try{return sr31PriorFinalAttackRoll.call(this,base,actor,target,melee);}
+  finally{
+    if(priorHelpFlag===undefined)delete globalThis.__SR31_FORCE_HELP_ADVANTAGE;else globalThis.__SR31_FORCE_HELP_ADVANTAGE=priorHelpFlag;
+    if(actor)delete actor._sr31ThreatenedRanged;
+  }
+};
+globalThis.__SR31_TEST={
+  version:SR31_VERSION,distance:sr31CombatDistance,weaponProfile:sr31WeaponProfile,hasRangedThreat:sr31HasRangedThreatenedActor,
+  consumeHelp:sr31ConsumeHelpAdvantage,clearHelp:sr31ClearHelp,applyMastery:sr31WeaponAttackMastery,
+  clearExpiredVex:sr31ClearExpiredVex,rollHit:sr31RollHit,rollAttack:sr11RollAttack,
+  heroAttack:(...args)=>sr11HeroAttack(...args),mpHeroAttack:(...args)=>sr12HeroAttack(...args),
+  enemyAttack:(...args)=>sr10EnemyAttack(...args),monsterAction:(...args)=>sr18ResolveMonsterAction(...args),
+  beginHeroTurn:(...args)=>sr12BeginHeroTurn(...args),advanceIndex:(...args)=>sr12AdvanceIndex(...args),
+  get state(){return state;},set state(value){state=value;}
 };
 })();
 
