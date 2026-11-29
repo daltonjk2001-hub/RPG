@@ -464,3 +464,7 @@ Still incomplete: Reincarnate's complete species-specific trait automation and p
 ## V29.77 — Multiple Charmed sources
 
 Source-specific Charmed restrictions now evaluate every active Charmed instance rather than only the first one. A creature cannot harm any resolved charmer that currently applies Charmed to it, and every recorded charmer receives Advantage on social interaction checks against the affected creature. Unrelated targets and unrelated speakers remain unaffected. Regression coverage includes the pure helpers plus live multiplayer attack prevention and Director-resolved NPC social checks.
+
+## V29.78 — Step of the Wind Bonus Action gate
+
+Step of the Wind is explicitly classified as a Bonus Action by the shared V29 player-feature gate. The feature still uses its existing Focus resource and Exhaustion-adjusted movement logic, but repeated use in the same combat turn is rejected before a second Focus point can be spent. Regression coverage verifies the first use spends the Bonus Action and the second use is blocked without changing movement or Focus.
