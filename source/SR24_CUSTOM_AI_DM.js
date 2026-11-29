@@ -52,6 +52,75 @@ function sr24SaveEndpoint(endpoint) {
 }
 function sr24ConnectionAvailable() { return !!sr24StoredEndpoint(); }
 
+function sr24CapabilityList(value,limit=50){
+  const source=Array.isArray(value)?value:
+    value&&typeof value==='object'?Object.entries(value).filter(([,enabled])=>enabled===true).map(([key])=>key):[];
+  return source.slice(0,limit).map(item=>{
+    if(typeof item==='string'||typeof item==='number')return String(item).slice(0,100);
+    if(!item||typeof item!=='object')return '';
+    return String(item.name||item.id||item.key||'').slice(0,100);
+  }).filter(Boolean);
+}
+function sr24DirectorCapabilitySnapshot(character=state?.character){
+  if(!character||typeof character!=='object')return {available:false,reason:'No active character record was supplied.'};
+  const own=(key)=>Object.prototype.hasOwnProperty.call(character,key);
+  const stats=character.stats||character.abilityScores||null;
+  const statSnapshot={};
+  for(const key of ['STR','DEX','CON','INT','WIS','CHA']){
+    const value=Number(stats?.[key]??stats?.[key.toLowerCase()]);
+    statSnapshot[key]=Number.isFinite(value)?value:null;
+  }
+  const classLevels=character.classLevels&&typeof character.classLevels==='object'
+    ?Object.fromEntries(Object.entries(character.classLevels).filter(([,v])=>Number.isFinite(Number(v))).map(([k,v])=>[String(k),Math.max(0,Math.floor(Number(v)))]).slice(0,12))
+    :null;
+  const inventory=Array.isArray(character.inventory)
+    ?character.inventory.slice(0,100).map(item=>({name:String(item?.name||item?.id||item||'').slice(0,100),quantity:Number.isFinite(Number(item?.count??item?.quantity))?Math.max(0,Number(item.count??item.quantity)):null,equipped:item?.equipped===true||item?.isEquipped===true})).filter(item=>item.name)
+    :null;
+  const equipment=character.equipment&&typeof character.equipment==='object'
+    ?Object.fromEntries(Object.entries(character.equipment).slice(0,30).map(([slot,item])=>[slot,String(item?.name||item?.id||item||'').slice(0,100)]))
+    :null;
+  const spellSources=['spellsKnown','knownSpells','preparedSpells','spellbook','spells','spellList'];
+  const spellAccess={};
+  for(const key of spellSources)if(own(key))spellAccess[key]=sr24CapabilityList(character[key],100);
+  const featSources=['feats','featList','knownFeats'];
+  const features={};
+  for(const key of featSources)if(own(key))features[key]=sr24CapabilityList(character[key],100);
+  const proficiencySources=['proficiencies','skillProficiencies','toolProficiencies','expertise','expertiseSkills'];
+  const training={};
+  for(const key of proficiencySources)if(own(key))training[key]=sr24CapabilityList(character[key],100);
+  const resourceSources=['resources','classResources','spellSlots','pactMagic','uses'];
+  const resources={};
+  for(const key of resourceSources)if(own(key)){
+    const value=character[key];
+    if(Array.isArray(value))resources[key]=value.slice(0,60).map(item=>item&&typeof item==='object'?{
+      name:String(item.name||item.id||'').slice(0,100),current:Number.isFinite(Number(item.current??item.remaining))?Number(item.current??item.remaining):null,
+      maximum:Number.isFinite(Number(item.max??item.maximum))?Number(item.max??item.maximum):null
+    }:String(item).slice(0,100));
+    else if(value&&typeof value==='object')resources[key]=Object.fromEntries(Object.entries(value).slice(0,60).map(([name,item])=>[name,item&&typeof item==='object'?{
+      current:Number.isFinite(Number(item.current??item.remaining))?Number(item.current??item.remaining):null,
+      maximum:Number.isFinite(Number(item.max??item.maximum))?Number(item.max??item.maximum):null,
+      level:Number.isFinite(Number(item.level))?Number(item.level):null
+    }:Number.isFinite(Number(item))?Number(item):String(item).slice(0,100)]));
+  }
+  const conditions=typeof sr29ConditionEntries==='function'?sr29ConditionEntries(character).map(item=>({
+    name:String(item.name||'').slice(0,60),source:String(item.source||'').slice(0,100),
+    rounds:Number.isFinite(Number(item.rounds))?Number(item.rounds):null,permanent:item.permanent===true
+  })).slice(0,40):Array.isArray(character.conditions)?character.conditions.slice(0,40).map(item=>String(typeof item==='string'?item:item?.name||'unknown').slice(0,60)):[];
+  return {
+    available:true,
+    identity:{name:String(character.name||'').slice(0,100),class:String(character.classId||character.class||character.className||'').slice(0,80),
+      ancestry:String(character.ancestry||character.race||'').slice(0,80),background:String(character.background||'').slice(0,80)},
+    level:Number.isInteger(Number(character.level))&&Number(character.level)>=1&&Number(character.level)<=20?Number(character.level):null,
+    classLevels,abilities:statSnapshot,
+    hp:{current:Number.isFinite(Number(character.hp))?Number(character.hp):null,maximum:Number.isFinite(Number(character.maxHp??character.maxHP))?Number(character.maxHp??character.maxHP):null},
+    training,features,spellAccess,inventory,equipment,resources,conditions,
+    fieldAvailability:{
+      classLevels:!!classLevels,training:proficiencySources.some(own),feats:featSources.some(own),
+      spellAccess:spellSources.some(own),inventory:Array.isArray(character.inventory),equipment:!!equipment,resources:resourceSources.some(own)
+    },
+    interpretation:'Only listed values are confirmed. A null or absent field is unknown, not proof the character has or lacks a capability. Never infer ownership, proficiency, spell access, resource availability, or feat selection from player narration alone.'
+  };
+}
 function sr24BuildPlanPrompt(action, fallback, context, memories) {
   return [
     'TASK: ADJUDICATE ONE PLAYER-DECLARED ACTION for Solo Realms.',
@@ -73,6 +142,8 @@ function sr24BuildPlanPrompt(action, fallback, context, memories) {
       mode: fallback.mode, requiresCheck: fallback.requiresCheck, skill: fallback.skill, dc: fallback.dc, reason: fallback.reason
     }),
     'RELEVANT EVENT MEMORY: ' + JSON.stringify((memories || []).slice(0, 12)),
+    'VERIFIED CHARACTER CAPABILITY SNAPSHOT: ' + JSON.stringify(sr24DirectorCapabilitySnapshot()),
+    'CAPABILITY SAFETY: Use the active character snapshot to verify claimed skills, tools, equipment, feats, features, spell access, current resources, HP, and conditions. Do not assume an item or spell is available if it is not present. Do not treat an omitted/unknown field as an explicit negative. When the snapshot cannot establish a capability, ask the player or rely on the deterministic local fallback; do not fabricate ownership or eligibility.',
     'CANONICAL CAMPAIGN CONTEXT: ' + JSON.stringify(context || {})
   ].join('\n');
 }
@@ -358,6 +429,8 @@ function sr24NarrateResolvedOutcome(outcome, plan) {
     }),
     'DIRECTOR PLAN: ' + JSON.stringify(plan || {}),
     'RELEVANT EVENT MEMORY: ' + JSON.stringify(memory),
+    'VERIFIED CHARACTER CAPABILITY SNAPSHOT: ' + JSON.stringify(sr24DirectorCapabilitySnapshot()),
+    'CAPABILITY SAFETY: Narration must not claim that the character has an unrecorded item, spell, skill, feature, or resource.',
     'CANONICAL CAMPAIGN CONTEXT: ' + JSON.stringify(context)
   ].join('\n');
   Promise.resolve().then(() => sr24Call('narration', prompt)).then(raw => {
@@ -413,6 +486,7 @@ globalThis.__SR24_TEST = {
   version: SR24_VERSION,
   validateEndpoint: sr24ValidateEndpoint,
   buildPlanPrompt: sr24BuildPlanPrompt,
+  capabilitySnapshot: sr24DirectorCapabilitySnapshot,
   settingsForm: sr24SettingsForm,
   call: sr24Call,
   requestPlan: sr24RequestPlan,
