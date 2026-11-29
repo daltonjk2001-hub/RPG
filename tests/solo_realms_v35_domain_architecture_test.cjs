@@ -541,6 +541,7 @@ async function run(){
   ?checks.filter(item=>/inventory|shop|equipment|sell|selling|craft|material|supply|potion|spell component|long-cast material|magic-item/i.test(item.name))
   :scope==='content'?checks.filter(item=>/content|provenance|SHA-256|D20 outcomes|Committed transaction events/i.test(item.name))
   :scope==='handlers'?checks.filter(item=>/pure combat handler|pure handler|combat planning/i.test(item.name))
+  :scope==='multiplayer'?checks.filter(item=>/Host join|Host authorization|legacy client-generated|Disconnect preserves|valid host-issued|connected Adventurer|Authorized multiplayer|Host COMBAT route|Authenticated COMBAT packet|Leaving after reconnect/i.test(item.name))
   :checks;
  for(const item of selected)console.log((item.pass?'PASS ':'FAIL ')+item.name+(item.detail?' — '+item.detail:''));
  console.log('\nRESULT '+selected.filter(item=>item.pass).length+'/'+selected.length+' V35 '+scope+' assertions passed');
