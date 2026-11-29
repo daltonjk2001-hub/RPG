@@ -86,3 +86,7 @@ The V29.45–V29.47 passes extend the original V26 hit-resolution migration into
 ## V29 follow-up — Solo V11 weapon damage uses typed mitigation
 
 The active solo V11 grid weapon-attack path now sends its resolved post-critical, post-feature damage total through `sr12ApplyDamage` instead of directly subtracting enemy HP. This preserves one damage-resolution entry point for resistance, immunity, vulnerability, repeat-save hooks and post-damage processing. A seeded live solo regression compares otherwise identical hits against an unresistant target and a target resistant to all damage.
+
+## V29 follow-up — Standard solo Attack button joins the shared combat pipeline
+
+The normal single-player Attack button still uses the retained V7 combat handler. Its attack-vs-AC result now uses the V25 success resolver, and Paralyzed/Unconscious criticals are applied only after a successful hit. Its main weapon damage, Graze, Nick follow-up, and Cleave secondary damage now use `sr12ApplyDamage`; Nick and Cleave make their own V25 attack checks. Weapon, Sneak Attack, Divine Smite, and marked-target damage dice double on critical hits. Topple uses the target's Constitution save bonus through the V25 creature-save resolver and can be converted by Legendary Resistance. The legacy attack-mode adapter now derives Frightened Disadvantage from live mapped line of sight. The regression suite exercises the actual `playerAttack` route, not only the newer tactical-grid attack helper.
