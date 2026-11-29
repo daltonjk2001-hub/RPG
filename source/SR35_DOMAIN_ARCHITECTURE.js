@@ -62,7 +62,7 @@ const SR35_NON_GAMEPLAY_MUTATORS=Object.freeze([
  'sr9Dist','sr9Living','sr35ResourceState','sr25DCSource','sr25DCReference','sr35PlanResourceSpend',
  'sr35PlanResourceReset','sr35PlanPurchase','sr35PlanInventorySell','sr35PlanInventoryEquip','sr35PlanInventoryConsume',
  'sr35PlanMaterialSpend','sr35ValidateContentPack','sr35SafeContentValue','sr18ActiveEffect','sr20RunTests',
- 'sr29AttackDistance','sr29RepeatSaveTurnKey','sr29ActionEconomyGate','sr33ResourceAvailable','sr33ValidateCommand',
+ 'sr29AttackDistance','sr35DomainDiagnostics','sr29RepeatSaveTurnKey','sr29ActionEconomyGate','sr33ResourceAvailable','sr33ValidateCommand',
  'sr34ValidateSpecific','sr14NormalizeConditions','sr3LoadSlot','makeEnemy','sr9MonsterForLevel',
  'sr6RulesPage','sr7SkillCheck','sr15WithClass','sr11RunTests','sr16RunTests',
  'ensure','sr14FeaturePanel','sr14SubclassActions','sr133HeroSave','sr18InferSpellEffect','sr21EnsureLegacy','sr25LegendaryResistanceStatus',
