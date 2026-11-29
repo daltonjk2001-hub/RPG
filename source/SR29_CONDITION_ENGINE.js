@@ -288,8 +288,9 @@ function sr29FrightEffectSourceVisible(actor,effect,options={},snapshot=state) {
   // Frightened sources outside the active encounter (for example a named scene
   // threat) still need an explicit DM visibility fact; never guess their location.
   if(!source)return effect.sourceVisible===true;
-  const hidden=sr29Has(source.actor,'invisible')||source.actor?.invisible===true||source.actor?.hidden===true;
-  if(hidden&&!sr29CanSeeInvisible(actor))return false;
+  if(source.actor?.hidden===true)return false;
+  const invisible=sr29Has(source.actor,'invisible')||source.actor?.invisible===true;
+  if(invisible&&!sr29CanSeeInvisible(actor))return false;
   const actorRow=sr29CombatParticipants(snapshot).find(row=>row.actor===actor);
   const from=actorRow?.pos||actor?.pos||actor?.position;
   const to=source.pos||source.actor?.pos||source.actor?.position;
@@ -420,7 +421,6 @@ function sr29FrightenedMovementBlocked(actor,from,to,snapshot=state) {
   if(!actor||!from||!to)return false;
   const effects=sr29Entries(actor).filter(item=>item.name==='frightened');
   if(!effects.length)return false;
-  const participants=sr29CombatParticipants(snapshot);
   for(const effect of effects){
     if(!sr29FrightEffectSourceVisible(actor,effect,{},snapshot))continue;
     const source=sr29FrightSourceRow(actor,effect,snapshot);
