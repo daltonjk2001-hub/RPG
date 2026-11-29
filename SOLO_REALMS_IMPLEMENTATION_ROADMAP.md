@@ -1,7 +1,7 @@
 # Solo Realms — Full End-State Implementation Roadmap
 
 **Purpose:** Deliver the complete target described in SOLO_REALMS_COMPLETE_END_DESIGN.md.  
-**Starting point:** V29.78 is merged to main (baseline commit a47660ea9555165b2d70fd10230188b94a9fe7a1). The current game is the cumulative V19–V29.78 system; it is a substantial foundation, not completion.  
+**Starting point:** V34 typed-command migration is developed on a branch stacked on V33; the current game is the cumulative V19–V34 system. V33/V34 are implementation milestones pending merge, not completion.  
 **Policy:** Work in independently testable increments. Merge only after the phase gate is satisfied.
 
 The roadmap is dependency-ordered. The order matters: campaign state, rules authority, and memory must be reliable before autonomous NPCs, dynamic campaign generation, or expanded AI control are layered on top.
@@ -375,12 +375,18 @@ Some work can run in parallel after the required contracts exist. No later phase
 - V31: Help/Vex, Advantage/Disadvantage aggregation, threatened ranged attacks, solo cover, player/monster weapon range and reach, and supported weapon-mastery dispatch are repaired and covered by final-runtime regression tests.
 - Reproducible standalone/PWA/Pages builds, Node 20 hardening, Node 22 full regression, and main-branch Pages publication after regression.
 
-### V33 transaction milestone (this branch; CI/merge verification pending)
+### V33 transaction milestone
 - Adds a persisted revisioned transaction ledger, idempotency/replay checks, stale-revision rejection, snapshot rollback, nested-action aggregation, and post-commit save/render/sync/narration handling.
 - Places the V23 Director route and its V21 mechanics resolver behind one outer transaction so the Director continuity event is committed with the gameplay result.
 - Captures the campaign revision and action ID before the connected Director awaits a model plan, then rejects a stale proposal before gameplay mutation.
-- Records the current V33-covered entry points and uncompleted legacy call-site areas in V33_ACTIVE_SOURCE_INVENTORY.md.
-- Remaining work: migrate each feature/action family to complete typed commands and pure mechanics/state services; V33 still uses compatibility wrappers around several inherited handlers.
+- Documents covered V33 entry points in V33_ACTIVE_SOURCE_INVENTORY.md.
+
+### V34 typed-command milestone (this branch; CI/merge verification pending)
+- Replaces the V33 generic descriptor/validator/build bindings with V34 command-specific preconditions for active weapon attacks, spell casts, class resource spending, item/supply use, healing/damage, death saves, rests, movement and monster/companion actions.
+- Validates actual actor/target identifiers, action economy, resource keys/quantities, inventory stack ownership, available spell/slot/material data, range when tactical positions are available, death-save state, and rest conditions before the legacy resolver executes.
+- Brings nested effects such as potion item use plus healing and monster/spell damage into the same V33 transaction.
+- Records scope and uncompleted migration boundaries in V34_TYPED_COMMAND_MIGRATION.md and V34_ACTIVE_COMMAND_INVENTORY.md.
+- Remaining work: extract pure domain handlers, complete the entire resource/reset ledger, trace every legacy item/feature/monster path, add connected-user actor authorization, and close the separate ruleset/DC, house-rule and content-provenance P0 workstreams.
 
 These are implemented foundations with explicitly bounded scopes. They do not prove complete rules, world simulation, production AI deployment, full multiplayer reliability, balance, or human playability.
 
@@ -395,4 +401,4 @@ These are implemented foundations with explicitly bounded scopes. They do not pr
 - Verified production Worker deployment, campaign-scoped identity/authorization where required, usage/cost monitoring, and model evaluation.
 - Production-grade co-op authority, real two-device reconnect/concurrency validation, and human multi-session playtests.
 
-The V32 audit snapshot is recorded in [V32_REPOSITORY_AUDIT.md](V32_REPOSITORY_AUDIT.md). The V33 transaction design and covered source paths are recorded in [V33_ACTION_TRANSACTION_ARCHITECTURE.md](V33_ACTION_TRANSACTION_ARCHITECTURE.md) and [V33_ACTIVE_SOURCE_INVENTORY.md](V33_ACTIVE_SOURCE_INVENTORY.md). The next code work should advance Phase 1 and the P0/P1 workstreams in DND_IMPLEMENTATION_BACKLOG.md, not add another isolated feature. The design is the destination; the roadmap is the controlled path to reach it.
+The V32 audit snapshot is recorded in [V32_REPOSITORY_AUDIT.md](V32_REPOSITORY_AUDIT.md). The V33 transaction design is recorded in [V33_ACTION_TRANSACTION_ARCHITECTURE.md](V33_ACTION_TRANSACTION_ARCHITECTURE.md), and V34 typed-command scope is recorded in [V34_TYPED_COMMAND_MIGRATION.md](V34_TYPED_COMMAND_MIGRATION.md) and [V34_ACTIVE_COMMAND_INVENTORY.md](V34_ACTIVE_COMMAND_INVENTORY.md). The next code work should advance Phase 1 and the P0/P1 workstreams in DND_IMPLEMENTATION_BACKLOG.md, not add another isolated feature. The design is the destination; the roadmap is the controlled path to reach it.
