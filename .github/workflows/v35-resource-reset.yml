@@ -1,0 +1,31 @@
+name: Solo Realms V35 Resource Reset
+on:
+  push:
+    branches: [v35/complete-domain-architecture]
+  pull_request:
+    branches: [v34/typed-command-migration]
+    paths:
+      - "source/SR35_DOMAIN_ARCHITECTURE.js"
+      - "tests/solo_realms_v35_resource_reset_test.cjs"
+      - "tools/build_v18.py"
+      - ".github/workflows/v35-resource-reset.yml"
+permissions:
+  contents: read
+jobs:
+  resource-reset:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Build final runtime
+        run: python tools/build_v18.py
+      - name: Run focused resource and reset lifecycle tests
+        run: node tests/solo_realms_v35_resource_reset_test.cjs
