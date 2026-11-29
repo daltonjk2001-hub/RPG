@@ -260,14 +260,15 @@ function sr35AppendEvent(operation,trace,before,after,metadata={}){
 function sr35PlanResourceSpend(input={}){
  const current=Number(input.current),amount=Number(input.amount);
  if(!Number.isFinite(current)||current<0)return {ok:false,reason:'invalid-resource-balance'};
- if(!Number.isFinite(amount)||amount<=0||amount>1000000)return {ok:false,reason:'invalid-resource-amount'};
+ if(!Number.isSafeInteger(amount)||amount<=0||amount>1000000)return {ok:false,reason:'invalid-resource-amount'};
  if(current<amount)return {ok:false,reason:'insufficient-resource',available:current,required:amount};
  return {ok:true,before:current,amount,after:current-amount,resource:String(input.resource||'')};
 }
 function sr35PlanResourceReset(input={}){
- const rest=String(input.rest||'').toLowerCase();
+ const rest=String(input.rest||'').toLowerCase(),inCombat=input.inCombat===true;
  if(!Object.prototype.hasOwnProperty.call(SR35_RESET_POLICY,rest))return {ok:false,reason:'unknown-reset-boundary'};
- if((rest==='short'||rest==='long')&&input.inCombat===true)return {ok:false,reason:'cannot-rest-during-combat'};
+ if((rest==='short'||rest==='long')&&inCombat)return {ok:false,reason:'cannot-rest-during-combat'};
+ if((rest==='turn'||rest==='round')&&!inCombat)return {ok:false,reason:'combat-reset-requires-active-combat'};
  return {ok:true,rest,policy:sr35Copy(SR35_RESET_POLICY[rest])};
 }
 function sr35PlanPurchase(input={}){
@@ -1146,6 +1147,25 @@ function sr35DomainDiagnostics(){
 sr35InstallTransactionCompaction();
 sr35InstallRulesBoundary();
 sr35InstallMultiplayerAuthorization();
+/* The legacy solo initiative reset predates Bonus Actions and the
+ * once-per-turn spell-slot lock. Match the multiplayer hero-turn contract. */
+const sr35SoloTurnResetBase=sr10ResetHeroTurn;
+sr10ResetHeroTurn=function(...args){
+ const result=sr35SoloTurnResetBase.apply(this,args);
+ const c=state?.character;
+ if(c){
+  c.bonusActionSpent=false;
+  c.spellSlotSpentThisTurn=false;
+  c.sneakAttackUsed=false;
+  c.recklessAttackThisTurn=false;
+  c.hunterPreyUsed=false;
+  c.frenzyUsed=false;
+  c.steadyAim=false;
+  c.actionSurgeReady=false;
+  c.indomitableReady=false;
+ }
+ return result;
+};
 sr35InstallMutationBoundary();
 window.__SR35_TEST={
  version:SR35_VERSION,ledgerSchema:SR35_LEDGER_SCHEMA,
@@ -1166,6 +1186,12 @@ window.__SR35_TEST={
  sellItem:(...args)=>sellItem(...args),craft:(...args)=>srCraft(...args),
  spendMaterials:(...args)=>srSpendMaterials(...args),addMaterial:(...args)=>srAddMaterial(...args),
  longRest:(...args)=>longRest(...args),shortRest:(...args)=>shortRest(...args),
+ spendResource:(...args)=>sr14Spend(...args),
+ refreshResources:(...args)=>sr134RefreshResources(...args),
+ ensureCharacterResources:character=>sr15EnsureCharacter(character),
+ resetSoloTurn:(...args)=>sr10ResetHeroTurn(...args),
+ beginHeroTurn:player=>sr12BeginHeroTurn(player),
+ endRound:()=>sr12EndRound(),
  setRulesProfile:id=>sr25SetCampaignProfile(state.campaign,id),
  setHouseRule:(key,enabled)=>sr25SetHouseRule(state.campaign,key,enabled),
  resolveD20:input=>sr25ResolveD20(input),
