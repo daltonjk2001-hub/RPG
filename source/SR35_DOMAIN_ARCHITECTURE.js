@@ -641,6 +641,7 @@ function sr35WrapMutation(original,operation,actorResolver,validator,details){
    payload:{domain:'v35',operation,...(payload||{})},
    ruleRef:'solo-realms-v35/'+operation},execute);
   if(tx.status==='committed'||tx.status==='nested')return tx.result;
+  try{globalThis.__SR35_LAST_REJECTION={operation,reason:String(tx.reason||''),errors:sr35Copy(tx.errors||[]),actorId:sr35EntityId(actor)};}catch(error){}
   if(typeof toast==='function')toast('Action was not applied: '+String(tx.reason||tx.errors?.[0]||'transaction rejected'));
   return false;
  };
