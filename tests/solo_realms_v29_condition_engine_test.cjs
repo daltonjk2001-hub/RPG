@@ -1818,6 +1818,33 @@ for(const pattern of revivalCodePatterns){
  }
  console.log("REVIVAL_CODE "+pattern+" "+JSON.stringify({count:hits.length,hits}));
 }
+
+ const alertSource=actor({id:'alert-source',name:'Alert Source',feats:['Alert']});
+ const willingAlly=actor({id:'willing-ally',name:'Willing Ally',feats:[]});
+ const secondAlert=actor({id:'second-alert',name:'Second Alert',feats:['Alert']});
+ const alertSourcePlayer={id:'alert-source',name:'Alert Source',character:alertSource};
+ const willingAllyPlayer={id:'willing-ally',name:'Willing Ally',character:willingAlly};
+ const secondAlertPlayer={id:'second-alert',name:'Second Alert',character:secondAlert};
+ T18.state={character:alertSource,campaign:{multiplayer:{players:[alertSourcePlayer,willingAllyPlayer,secondAlertPlayer]},companions:[],npcs:[]},combat:{round:1,turnIndex:0,mp:{index:0,turnOrder:[{id:'alert-source',kind:'hero',faction:'hero',initiative:18},{id:'willing-ally',kind:'hero',faction:'hero',initiative:11},{id:'second-alert',kind:'hero',faction:'hero',initiative:7}]}},log:[]};
+ const alertTargets=T.gameplay.initiativeSwapTargets('alert-source');
+ assert('Alert can offer an initiative exchange only to another allied combatant with a recorded initiative',T.gameplay.initiativeSwapAvailable('alert-source')&&alertTargets.some(x=>x.id==='willing-ally')&&!alertTargets.some(x=>x.id==='alert-source'),JSON.stringify(alertTargets.map(x=>x.id)));
+ const alertOffer=T.gameplay.createInitiativeSwapOffer('alert-source','willing-ally');
+ const deniedWrongTarget=T.gameplay.resolveInitiativeSwapConsent('second-alert',true);
+ assert('Alert initiative swap waits for consent from the selected ally, not a different player',alertOffer.ok&&deniedWrongTarget.ok===false&&T18.state.combat.mp.pendingInitiativeSwap?.targetId==='willing-ally');
+ const alertSwap=T.gameplay.resolveInitiativeSwapConsent('willing-ally',true);
+ const alertOrder=T18.state.combat.mp.turnOrder;
+ assert('A willing ally exchanges the rolled initiative values without rerolling and the order is resorted',alertSwap.ok&&alertSwap.accepted&&alertOrder[0].id==='willing-ally'&&alertOrder[0].initiative===18&&alertOrder[1].id==='alert-source'&&alertOrder[1].initiative===11,JSON.stringify({alertSwap,order:alertOrder}));
+ assert('An Alert character cannot spend its Initiative Swap benefit twice',!T.gameplay.initiativeSwapAvailable('alert-source'));
+ const secondAlertOffer=T.gameplay.createInitiativeSwapOffer('second-alert','alert-source');
+ const secondAlertSwap=T.gameplay.resolveInitiativeSwapConsent('alert-source',true);
+ assert('A second Alert ally retains their own once-per-combat swap after another hero has used theirs',secondAlertOffer.ok&&secondAlertSwap.ok&&secondAlertSwap.sourceId==='second-alert');
+ T.gameplay.closeInitiativeSwapWindow();
+ assert('Alert Initiative Swap closes when the first combat turn begins',!T.gameplay.initiativeSwapAvailable('willing-ally')&&T.gameplay.createInitiativeSwapOffer('willing-ally','alert-source').ok===false);
+ const noAlertHero=actor({id:'no-alert',name:'No Alert',feats:[]});
+ const otherNoAlert=actor({id:'other-hero',name:'Other Hero',feats:[]});
+ T18.state={character:noAlertHero,campaign:{multiplayer:{players:[{id:'no-alert',character:noAlertHero},{id:'other-hero',character:otherNoAlert}]}},combat:{round:1,turnIndex:0,mp:{index:0,turnOrder:[{id:'no-alert',kind:'hero',initiative:14},{id:'other-hero',kind:'hero',initiative:10}]}},log:[]};
+ assert('A character without the Alert feat cannot request an initiative exchange',!T.gameplay.initiativeSwapAvailable('no-alert')&&T.gameplay.createInitiativeSwapOffer('no-alert','other-hero').ok===false);
+
 for(const check of checks)console.log((check.pass?'PASS ':'FAIL ')+check.name+(check.detail?' — '+check.detail:''));
 const passed=checks.filter(x=>x.pass).length;
 console.log('\nRESULT '+passed+'/'+checks.length+' V29 condition-engine assertions passed');
