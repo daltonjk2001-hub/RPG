@@ -78,6 +78,7 @@ try{
  T14.applyDerived(paladin);
  const channelBefore=Number(paladin.resourcesByClass?.Paladin?.channel)||0;
  const paladinPlayer=stateFor(paladin,[near,middle,far,beyond],{heroPositions:{'abjure-paladin':{x:1,y:1}}});
+ paladin.resourcesByClass.Paladin.channel=1;
  let abjureResult=false;
  if(typeof T14.runFeature==='function')abjureResult=withUniforms([0.4,0,0.9],()=>T14.runFeature(paladinPlayer,'abjureFoes','foe-near,foe-mid,foe-far'));
  assert('AS-02 Abjure Foes uses typed Wisdom saves and a CHA-limited 60-foot target set',
