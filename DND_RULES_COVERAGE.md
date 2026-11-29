@@ -297,7 +297,7 @@ This dashboard maps the D&D reference PDF's Parts I–III and Appendices A–B t
 
 - A narrow deterministic feasibility guard rejects clearly impossible physical attempts before rolling; it does not claim comprehensive capability or magic adjudication.
 - A connected Director response cannot downgrade a locally identified meaningful-risk check to no-roll. Invalid or unsafe plans fall back to the local deterministic plan.
-- Regression coverage verifies the guard and risk floor. The broader Phase 2 adjudication goals remain Partial: richer intent parsing and context-aware capabilities remain Partial; implicit comma/conjunction action detection is implemented on the gap-closure branch with final verification pending, while nested/ambiguous multi-step intent planning, broader negation/quotation robustness, and consequence-aware outcomes still require work.
+- Regression coverage verifies the guard and risk floor. The broader Phase 2 adjudication goals remain Partial: richer intent parsing remains Partial; the connected Director now receives an explicit, field-availability-aware character capability snapshot (level/class, abilities, training, feats, spell access, inventory/equipment, resources, HP, and conditions), but deterministic enforcement and call-site acceptance remain Partial; implicit comma/conjunction action detection is implemented on the gap-closure branch with final verification pending, while nested/ambiguous multi-step intent planning, broader negation/quotation robustness, and consequence-aware outcomes still require work.
 
 
 ## V23.2 — Capability-aware feasibility guard
