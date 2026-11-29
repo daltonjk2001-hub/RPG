@@ -756,6 +756,16 @@ function sr31WeaponProfile(actor,distance=0){
         raise SystemExit("Expected the V12 simulated network test boundary.")
     network_test = base[network_start:network_end]
     network_test = network_test.replace(
+        "c1.fire('close');",
+        "c1.fire('close');console.log('V35 JOIN close diagnostic',JSON.stringify({player:{id:player.id,connected:player.connected,name:player.character?.name,resume:!!player.resumeToken},players:state.campaign.multiplayer.players.map(x=>({id:x.id,connected:x.connected,name:x.character?.name,resume:!!x.resumeToken})),sessions:[...SR12.sessions.keys()]}));",
+        1,
+    )
+    network_test = network_test.replace(
+        "const welcome2=c2.sent.find(x=>x.type==='WELCOME');",
+        "const welcome2=c2.sent.find(x=>x.type==='WELCOME');console.log('V35 JOIN resume diagnostic',JSON.stringify({welcome:welcome2?.type,id:player.id,connected:player.connected,resume:!!player.resumeToken,players:state.campaign.multiplayer.players.map(x=>({id:x.id,connected:x.connected,name:x.character?.name,resume:!!x.resumeToken}))}));",
+        1,
+    )
+    network_test = network_test.replace(
         "const out=[],ok=(name,pass)=>out.push({name,pass:!!pass});",
         "const out=[],ok=(name,pass,detail='')=>out.push({name,pass:!!pass,detail});",
         1,
@@ -793,6 +803,8 @@ function sr31WeaponProfile(actor,distance=0){
          "ok('V13.7 cover adds its bonus to Dexterity saves',sv.cover===5&&sv.total===20+profBonus()+2+5,JSON.stringify({sv,last:globalThis.__SR35_LAST_REJECTION||null}));"),
         ("ok('Short Rest restores one Rage, Action Surge, Channel Divinity and Wild Shape use',samples.Barbarian.rageUses===1&&samples.Fighter.actionSurgeUses===1&&samples.Cleric.channelDivinityUses===1&&samples.Druid.wildShapeUses===1);",
          "ok('Short Rest restores one Rage, Action Surge, Channel Divinity and Wild Shape use',samples.Barbarian.rageUses===1&&samples.Fighter.actionSurgeUses===1&&samples.Cleric.channelDivinityUses===1&&samples.Druid.wildShapeUses===1,JSON.stringify(Object.fromEntries(['Barbarian','Fighter','Cleric','Druid'].map(k=>[k,{uses:samples[k].rageUses??samples[k].actionSurgeUses??samples[k].channelDivinityUses??samples[k].wildShapeUses}]))));"),
+        ("rogue.character.bonusActionSpent=false;state.combat.mp.index=0;const msgResult=sr12HandleCombat(rogue,{action:'cunning-dash'});",
+         "rogue.character.speed=30;rogue.character.movement=30;rogue.character.bonusActionSpent=false;state.combat.mp.index=0;const msgResult=sr12HandleCombat(rogue,{action:'cunning-dash'});"),
         ("ok('Host combat packet handler routes authenticated Rogue Cunning Action choices',msgResult!==false&&rogue.character.movement===60);",
          "ok('Host combat packet handler routes authenticated Rogue Cunning Action choices',msgResult!==false&&rogue.character.movement===60,JSON.stringify({msgResult,movement:rogue.character.movement,bonus:rogue.character.bonusActionSpent,action:rogue.character.actionSpent,turn:state.combat?.mp?.turnOrder?.[state.combat?.mp?.index],role:SR4.role,connection:SR4.conns.has(rogue.id),cunningLogs:state.log?.filter(x=>/Cunning Action/.test(x.msg||x.message||''))}));"),
     ]
