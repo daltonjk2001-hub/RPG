@@ -31,7 +31,12 @@ const checks=[];
 function assert(name,value,detail=''){checks.push({name,pass:!!value,detail:String(detail||'')});}
 function withUniforms(values,fn){
  const prior=math.random,queue=values.slice();
- math.random=()=>queue.length?queue.shift():prior();
+ math.random=()=>{
+  if(!queue.length)return prior();
+  const value=Number(queue.shift());
+  if(!Number.isFinite(value)||value<1||value>20) return value;
+  return (value-0.5)/20;
+ };
  try{return fn();}finally{math.random=prior;}
 }
 function hero(classId='Rogue',extra={}){
