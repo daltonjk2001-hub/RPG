@@ -2,7 +2,7 @@
 
 Solo Realms is an offline-first, browser-based D&D campaign game with an optional connected AI Dungeon Master and multiplayer mode.
 
-The repository retains the V18 standalone/PWA build structure for compatibility, but the current game is the cumulative V19–V29 system. The V18 filenames are build-entry names, not a statement that the game is still at V18.
+The repository retains the V18 standalone/PWA build structure for compatibility, but the current game is the cumulative V19–V31 system. The V18 filenames are build-entry names, not a statement that the game is still at V18.
 
 ## Start playing
 
@@ -22,8 +22,10 @@ To install the free rules reference library, open **More → Rules & Settings �
 - **V25:** persisted campaign rules profiles, the 2024 SRD 5.2.1 baseline, selectable Solo Realms house rules, and deterministic typed d20 resolution.
 - **V26–V28:** shared attack and saving-throw resolution, voluntary save failure, and tracked Legendary Resistance.
 - **V29:** canonical condition instances, duration/expiry handling, condition-driven combat effects, and Exhaustion rules.
+- **V30:** attack/save source audit and repair of seven P1 and two P2 findings, including typed direct-total critical results and complete save-options forwarding.
+- **V31:** Help/Vex, Advantage/Disadvantage aggregation, threatened ranged attacks, cover, weapon range/reach and supported weapon-mastery integration.
 
-The six-pillar D&D implementation backlog maps the current V29.78 codebase to unfinished systems, cross-system workstreams, dependency gates, and acceptance criteria: see [DND_IMPLEMENTATION_BACKLOG.md](DND_IMPLEMENTATION_BACKLOG.md). The rules-coverage dashboard remains the detailed ledger for core mechanics: see [`DND_RULES_COVERAGE.md`](DND_RULES_COVERAGE.md) and [`V29_CONDITION_ENGINE.md`](V29_CONDITION_ENGINE.md).
+The six-pillar D&D implementation backlog maps the current V31 codebase to unfinished systems, cross-system workstreams, dependency gates, and acceptance criteria: see [DND_IMPLEMENTATION_BACKLOG.md](DND_IMPLEMENTATION_BACKLOG.md). The [V32 repository audit](V32_REPOSITORY_AUDIT.md) reconciles the latest fixes and remaining work. The rules-coverage dashboard remains the detailed ledger for core mechanics: see [`DND_RULES_COVERAGE.md`](DND_RULES_COVERAGE.md) and [`V29_CONDITION_ENGINE.md`](V29_CONDITION_ENGINE.md).
 
 ## Repository map
 
@@ -49,7 +51,7 @@ Requirements: Python 3 and Node.js. From the repository root:
 bash tests/run_v18.sh
 ```
 
-The runner rebuilds the tracked release outputs, synchronizes `docs/` from `pwa/`, checks JavaScript syntax, and runs the V18 compatibility suites plus the V20–V29 gameplay, Director, rules, save-integrity, layout, and release-integrity tests.
+The runner rebuilds the tracked release outputs, synchronizes `docs/` from `pwa/`, checks JavaScript syntax and the generated-runtime d20 inventory, and runs the V18 compatibility suites plus the V20–V31 gameplay, Director, rules, save-integrity, layout, and release-integrity tests.
 
 GitHub Actions runs the complete suite on Node.js 20 and Node.js 22. The Pages publication workflow rebuilds and deploys from `main` only after the full main-branch regression succeeds. Generated release files are committed by automation; do not edit the standalone HTML, assembled runtime, or `docs/` mirror by hand. Change the canonical source and run the build instead.
 
@@ -58,7 +60,8 @@ GitHub Actions runs the complete suite on Node.js 20 and Node.js 22. The Pages p
 - [Complete end-state design](SOLO_REALMS_COMPLETE_END_DESIGN.md)
 - [Target technical architecture](SOLO_REALMS_TARGET_TECHNICAL_ARCHITECTURE.md)
 - [Implementation roadmap](SOLO_REALMS_IMPLEMENTATION_ROADMAP.md)
-- [D&D reference-to-implementation backlog](DND_IMPLEMENTATION_BACKLOG.md) — current V29.78 audit, six-pillar mapping, implementation workstreams, and acceptance gates.
+- [D&D reference-to-implementation backlog](DND_IMPLEMENTATION_BACKLOG.md) — current V31 baseline, six-pillar mapping, implementation workstreams, and acceptance gates.
+- [V32 repository audit](V32_REPOSITORY_AUDIT.md) — completed V30/V31 findings, verified CI evidence, remaining priorities, and audit boundaries.
 - [V22 save architecture](ARCHITECTURE_V22.md)
 - [The Chronicler AI DM design](CUSTOM_AI_DUNGEON_MASTER.md)
 - [V23 Director-first design](V23_DM_DESIGN.md)
