@@ -13,18 +13,30 @@ function sr31ActorPosition(actor){
   if(actor===state?.character)return state?.combat?.heroPos||actor?.pos||null;
   return actor?.pos||actor?.position||null;
 }
+function sr31ThreateningCreature(creature,pos){
+  if(!creature||Number(creature.hp)<=0||creature.mpDead)return false;
+  const where=creature.pos||creature.position||pos;
+  if(!where||sr31CombatDistance(where,pos)>5)return false;
+  const conditions=typeof sr11Names==='function'?sr11Names(creature.conditions):[];
+  return !['incapacitated','stunned','paralyzed','petrified','unconscious'].some(name=>conditions.includes(name));
+}
 function sr31HasRangedThreatenedActor(actor){
   if(!state?.combat||!actor)return false;
   const pos=sr31ActorPosition(actor);
   if(!pos)return false;
-  return (state.combat.enemies||[]).some(enemy=>{
-    if(!enemy||enemy===actor||Number(enemy.hp)<=0||enemy.mpDead)return false;
-    const enemyPos=enemy.pos||enemy.position;
-    if(!enemyPos||sr31CombatDistance(enemyPos,pos)>5)return false;
-    const conditions=typeof sr11Names==='function'?sr11Names(enemy.conditions):[];
-    if(['incapacitated','stunned','paralyzed','petrified','unconscious'].some(name=>conditions.includes(name)))return false;
-    return true;
-  });
+  const players=state?.campaign?.multiplayer?.players||[];
+  const owner=players.find(player=>player?.character===actor);
+  if(owner||actor===state.character){
+    return (state.combat.enemies||[]).some(enemy=>sr31ThreateningCreature(enemy,pos));
+  }
+  if(state.combat.mp){
+    return players.some(player=>{
+      if(!player?.connected||!player.character||player.character===actor)return false;
+      const heroPos=state.combat.mp.heroPositions?.[player.id]||sr12PlayerPos(player.id);
+      return sr31ThreateningCreature(player.character,heroPos);
+    });
+  }
+  return sr31ThreateningCreature(state.character,state.combat.heroPos);
 }
 function sr31ClearHelp(b=state?.combat){
   if(!b)return false;
@@ -94,9 +106,9 @@ function sr31IsLongRangeAttack(actor){
      Number(actor._sr31AttackDistance)>Number(actor._sr31NormalRange||Infinity));
 }
 function sr31ApplyWeaponMastery(target,actor,weapon,roll,hit,damage){
-  if(!target||!actor||!hit)return false;
+  if(!target||!actor)return false;
   const mastery=typeof sr29WeaponMasteryFor==='function'?sr29WeaponMasteryFor(actor,weapon):null;
-  if(!mastery)return false;
+  if(!mastery||!hit)return mastery||false;
   const priorCharacter=state.character;
   try{
     state.character=actor;
@@ -116,15 +128,13 @@ function sr31ClearExpiredVex(actor,round){
   return true;
 }
 function sr31WeaponAttackMastery(target,actor,weapon,roll,hit,damage){
-  const mastery=sr31ApplyWeaponMastery(target,actor,weapon,roll,hit,damage);
-  if(!hit&&typeof mastery==='string'&&mastery==='Graze'){
+  const mastery=typeof sr29WeaponMasteryFor==='function'?sr29WeaponMasteryFor(actor,weapon):null;
+  if(!mastery||!target||!actor)return false;
+  if(hit)sr31ApplyWeaponMastery(target,actor,weapon,roll,true,damage);
+  else if(mastery==='Graze'){
     const item=WEAPONS?.[weapon]||{},ability=item.finesse&&Number(actor.stats?.DEX)>Number(actor.stats?.STR)?'DEX':'STR';
     const graze=Math.max(0,mod(actor.stats?.[ability]||10));
-    if(graze>0){
-      if(state.combat?.mp)sr12ApplyDamage(target,graze,'physical');
-      else sr12ApplyDamage(target,graze,'physical');
-      log('Graze deals '+graze+' damage despite the miss.','goodlog');
-    }
+    if(graze>0){sr12ApplyDamage(target,graze,'physical');log('Graze deals '+graze+' damage despite the miss.','goodlog');}
   }
   return mastery;
 }
