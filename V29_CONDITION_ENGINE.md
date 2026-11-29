@@ -461,3 +461,8 @@ Still incomplete: Reincarnate's complete species-specific trait automation and p
 - If either traveler's intended arrival space is occupied by a creature or completely filled by objects, the spell is still cast and consumes its normal Action and spell slot, but neither traveler moves. The caster and any selected companion each take a separate 4d6 Force damage roll.
 - Player damage flows through the normal hero damage pipeline after applying Force resistance/immunity/vulnerability; companion damage uses the normal typed creature-damage pipeline. The creature or object occupying the arrival square is not damaged.
 - Regression coverage verifies the warning label, blocked companion arrival damage to both travelers, caster-only collision damage, no movement on failure, unchanged blocker HP, and exactly one slot/Action committed.
+
+
+## Full-gap-closure branch — Alert Initiative Swap
+
+The branch adds the 2024 Alert Initiative Swap benefit to the multiplayer/solo combat page. The Alert character selects an ally after initiative is rolled; a remote player must consent through the host-routed combat protocol, while a campaign companion requires explicit local confirmation. The two existing initiative scores are exchanged without a reroll and the active order is resorted. Each Alert character may use the benefit once; the opportunity closes when the first combatant's turn begins. Regression scenarios have been added for eligibility, target ownership/consent, score exchange, multiple Alert characters, duplicate use, and the timing cutoff. They have not yet been executed.
