@@ -181,6 +181,12 @@ try{
  const malformedSave=clone(saved);
  malformedSave.campaign.sr33.transactions='not-a-transaction-list';
  assert('Save import rejects a malformed V33 transaction journal',!T18.validateSave(malformedSave).ok);
+ const duplicateKeySave=clone(saved);
+ duplicateKeySave.campaign.sr33.transactions.push({...duplicateKeySave.campaign.sr33.transactions[0],id:'duplicate-tx',eventId:'duplicate-event'});
+ assert('Save import rejects duplicate idempotency keys in the V33 journal',!T18.validateSave(duplicateKeySave).ok);
+ const brokenProvenanceSave=clone(saved);
+ brokenProvenanceSave.campaign.sr33.transactions[0].eventId='missing-event';
+ assert('Save import rejects a transaction whose committed event provenance does not match',!T18.validateSave(brokenProvenanceSave).ok);
 
  // Exercise the actual player-facing SR21 action entry point, not just the transaction service.
  T33.state=state();
