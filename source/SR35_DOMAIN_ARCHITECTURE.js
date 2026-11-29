@@ -40,7 +40,13 @@ const SR35_AUDITED_MUTATORS=Object.freeze([
  'sr14AwardXP','sr14RollChapterChoice','sr15SpendHitDice','sr3EnemyStrike','sr4EnemyPhase','sr4StartCombat',
  'sr5ApplyCondition','sr5ApplyMastery','sr5ChooseSubclass','sr5ExhaustionChange','sr5FeatAdd','sr5SetConcentration',
  'sr6Apply','sr6ConcentrationDamage','sr6Expire','sr6PlayerAttack','sr7ApplyCondition','sr7ApplyMastery',
- 'sr7ConsumeAnySlot','sr7ExpireConditions','sr7PlayerAttack','sr8ResolveCombatIntent','sr9Attack'
+ 'sr7ConsumeAnySlot','sr7ExpireConditions','sr7PlayerAttack','sr8ResolveCombatIntent','sr9Attack',
+ 'sr14LegendaryActionsAfterTurn','sr18ApplySpellUtility','sr18RunLegendaryAction','sr21AwardLegacyXP',
+ 'sr25ConsumeLegendaryResistance','sr25ResetLegendaryResistance','sr29ApplyLongRestPenaltyRecovery',
+ 'sr29ApplyReincarnateSpecies','sr29ApplyTrueResurrectionEffects','sr29ChangeExhaustion',
+ 'sr29ClearRevivedState','sr29MultiplayerAdvanceStableTime','sr29SetDraconicAncestry',
+ 'sr29SoloAdvanceStableTime','sr29SoloClearDowned','sr29SoloDamageAtZero','sr29SoloMarkDowned',
+ 'sr29TeleportApplyForceDamage','sr30ApplyIndomitable'
 ]);
 const SR35_NON_GAMEPLAY_MUTATORS=Object.freeze([
  'srEnsureState','sr4NormalizeJoinedHero','sr5Ensure','sr5MapMax','sr5MaxSpellLevel',
@@ -58,7 +64,9 @@ const SR35_NON_GAMEPLAY_MUTATORS=Object.freeze([
  'sr35PlanMaterialSpend','sr35ValidateContentPack','sr35SafeContentValue','sr18ActiveEffect','sr20RunTests',
  'sr29AttackDistance','sr29RepeatSaveTurnKey','sr29ActionEconomyGate','sr33ResourceAvailable','sr33ValidateCommand',
  'sr34ValidateSpecific','sr14NormalizeConditions','sr3LoadSlot','makeEnemy','sr9MonsterForLevel',
- 'sr6RulesPage','sr7SkillCheck','sr15WithClass','sr11RunTests','sr16RunTests'
+ 'sr6RulesPage','sr7SkillCheck','sr15WithClass','sr11RunTests','sr16RunTests',
+ 'ensure','sr14FeaturePanel','sr18InferSpellEffect','sr21EnsureLegacy','sr25LegendaryResistanceStatus',
+ 'sr29CanonicalAbilityCheck','sr30InitIndomitable','sr7RefreshProgression'
 ]);
 const SR35_RESET_POLICY=Object.freeze({
  turn:Object.freeze({action:true,bonusAction:true,reaction:true,movement:true}),
@@ -917,6 +925,25 @@ function sr35InstallMutationBoundary(){
  sr7PlayerAttack=wrap('player-attack.v7',sr7PlayerAttack,()=>state?.character);
  sr8ResolveCombatIntent=wrap('combat.intent.resolve',sr8ResolveCombatIntent,()=>state?.character,args=>({intent:String(args[0]||'').slice(0,120)}));
  sr9Attack=wrap('grid.attack.resolve',sr9Attack,()=>state?.character);
+ sr14LegendaryActionsAfterTurn=wrap('legendary.actions.after-hero',sr14LegendaryActionsAfterTurn,()=>state?.character);
+ sr18ApplySpellUtility=wrap('spell.utility.apply',sr18ApplySpellUtility,args=>args[0],args=>({spell:String(args[1]||'')}));
+ sr18RunLegendaryAction=wrap('monster.legendary-action',sr18RunLegendaryAction,args=>args[0],args=>({enemy:String(args[0]?.name||'')}));
+ sr21AwardLegacyXP=wrap('progression.legacy-xp.award',sr21AwardLegacyXP,()=>state?.character,args=>({amount:Number(args[0])||0,reason:String(args[1]||'')}));
+ sr25ConsumeLegendaryResistance=wrap('resource.legendary-resistance.spend',sr25ConsumeLegendaryResistance,args=>args[0],args=>({source:String(args[1]?.source||'')}));
+ sr25ResetLegendaryResistance=wrap('resource.legendary-resistance.reset',sr25ResetLegendaryResistance,args=>args[0]);
+ sr29ApplyLongRestPenaltyRecovery=wrap('rest.resurrection-penalty-recovery',sr29ApplyLongRestPenaltyRecovery,args=>args[1]||state?.character);
+ sr29ApplyReincarnateSpecies=wrap('spell.reincarnate.species',sr29ApplyReincarnateSpecies,args=>args[0],args=>({species:String(args[2]||'')}));
+ sr29ApplyTrueResurrectionEffects=wrap('spell.true-resurrection.effects',sr29ApplyTrueResurrectionEffects,args=>args[0]);
+ sr29ChangeExhaustion=wrap('condition.exhaustion.change',sr29ChangeExhaustion,args=>args[0],args=>({delta:Number(args[1])||0}));
+ sr29ClearRevivedState=wrap('death.recovery.clear-revived',sr29ClearRevivedState,args=>args[0]);
+ sr29MultiplayerAdvanceStableTime=wrap('death.recovery.multiplayer-stable-time',sr29MultiplayerAdvanceStableTime,()=>state?.character,args=>({hours:Number(args[0])||0}));
+ sr29SetDraconicAncestry=wrap('species.draconic-ancestry.select',sr29SetDraconicAncestry,args=>args[0],args=>({choice:String(args[1]||'')}));
+ sr29SoloAdvanceStableTime=wrap('death.recovery.solo-stable-time',sr29SoloAdvanceStableTime,()=>state?.character,args=>({hours:Number(args[0])||0}));
+ sr29SoloClearDowned=wrap('death.recovery.solo-clear-downed',sr29SoloClearDowned,args=>args[0]);
+ sr29SoloDamageAtZero=wrap('death.damage-at-zero',sr29SoloDamageAtZero,()=>state?.character,args=>({amount:Number(args[0])||0}));
+ sr29SoloMarkDowned=wrap('death.mark-downed',sr29SoloMarkDowned,()=>state?.character);
+ sr29TeleportApplyForceDamage=wrap('spell.teleport.force-damage',sr29TeleportApplyForceDamage,args=>args[0]?.character||args[0],args=>({amount:Number(args[1])||0,asHero:args[2]===true}));
+ sr30ApplyIndomitable=wrap('class-feature.indomitable.reroll',sr30ApplyIndomitable,args=>args[1],args=>({ability:String(args[2]||'')}));
 }
 function sr35InstallRulesBoundary(){
  if(typeof sr25EnsureCampaignRules==='function'){
