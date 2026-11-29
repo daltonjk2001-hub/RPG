@@ -789,6 +789,7 @@ function sr35Wrap(name,operation,validator,details,actorResolver){
    case'sr29SoloDeathSave':sr29SoloDeathSave=wrapped;break;case'sr12DeathSave':sr12DeathSave=wrapped;break;
    case'sr10CompanionTurn':sr10CompanionTurn=wrapped;break;
   }
+ }
 }
 function sr35WrapCore(name,operation,validator,details){
  const resolver=args=>args?.[0]?.character||args?.[0]||state?.character;
