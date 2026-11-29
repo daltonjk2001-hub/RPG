@@ -221,12 +221,12 @@ try{
    {id:'scout',name:'Scout',modifier:4,roll:14},
    {id:'sentinel',name:'Sentinel',modifier:3,roll:14}
  );
- assert('Opposed ability checks compare final typed totals and identify the higher result',opposed.firstTotal===18&&opposed.secondTotal===17&&opposed.winner==='scout'&&!opposed.tie,JSON.stringify(opposed));
+ assert('Opposed ability checks compare final typed totals and identify the higher result',opposed.firstTotal===18&&opposed.secondTotal===17&&opposed.winner==='scout'&&!opposed.tie&&opposed.checks.every(x=>x.success===null&&x.resolution.targetNumber===null),JSON.stringify(opposed));
  const opposedTie=T25.resolveOpposedAbilityChecks(
    {id:'scout',name:'Scout',modifier:4,roll:14},
    {id:'sentinel',name:'Sentinel',modifier:4,roll:14}
  );
- assert('An opposed-check tie produces no winner rather than silently favoring the first participant',opposedTie.tie&&opposedTie.winner===null&&opposedTie.firstTotal===opposedTie.secondTotal,JSON.stringify(opposedTie));
+ assert('An opposed-check tie produces no winner rather than silently favoring the first participant',opposedTie.tie&&opposedTie.winner===null&&opposedTie.firstTotal===opposedTie.secondTotal&&opposedTie.checks.every(x=>x.success===null),JSON.stringify(opposedTie));
  assert('Group and opposed check resolvers reject malformed participant input',(()=>{try{T25.resolveGroupAbilityCheck([], 'Stealth', 12);return false;}catch(error){return true;}})()&&(()=>{try{T25.resolveOpposedAbilityChecks({modifier:1,roll:10},null);return false;}catch(error){return true;}})());
  const directorContext=T25.directorContext();
  assert('Director context receives the active ruleset and persisted house-rule flags',directorContext.campaign.ruleset?.id==='solo-realms-v24-enhanced'&&directorContext.campaign.ruleset.houseRules.coverACBonus===true);
