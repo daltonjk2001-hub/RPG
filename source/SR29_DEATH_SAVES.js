@@ -154,6 +154,7 @@ function sr29ApplyLongRestPenaltyRecovery(campaign=state?.campaign,character=sta
   for(const target of targets){
     if(!target||typeof target!=='object'||seen.has(target))continue;
     seen.add(target);
+    if(typeof sr29ApplyLongRestRecovery==='function')sr29ApplyLongRestRecovery(target);
     const before=sr29RevivalD20Penalty(target),after=sr29ReduceRevivalPenaltyAfterLongRest(target);
     if(after<before)reduced++;
     sr29ClearResurrectionCasterTax(target);
