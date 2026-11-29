@@ -346,9 +346,13 @@ function sr25ResolveGroupAbilityCheck(participants,skill,dc,options={}){
     requiredSuccesses:required,success:successes>=required,checks};
 }
 function sr25ResolveOpposedAbilityChecks(first,second,options={}){
-  const entries=[first,second];
   if(!sr25IsRecord(first)||!sr25IsRecord(second))throw new Error('An opposed check requires exactly two participant records.');
-  const checks=entries.map(entry=>sr25AbilityCheckParticipant(entry,0,options));
+  const checks=[first,second].map(entry=>{
+    const check=sr25AbilityCheckParticipant(entry,0,options);
+    check.success=null;
+    check.resolution={...check.resolution,targetNumber:null,targetType:'opposed-check',success:null};
+    return check;
+  });
   const firstTotal=checks[0].total,secondTotal=checks[1].total;
   const tie=firstTotal===secondTotal;
   return {mechanic:'opposed-ability-check',checks,firstTotal,secondTotal,tie,
