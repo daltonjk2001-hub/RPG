@@ -323,7 +323,7 @@ async function run(){
  const blockedMutation=T35.buy('Healing potion',18);
  assert('Domain-event ledger capacity rejects a mutation rather than discarding archived history',
   blockedMutation===false&&state.character.gold===noLossGold&&T33.revision()===noLossRevision&&
-  boundedLedger.events.length===5000&&boundedLedger.archive.length===20000);
+  T35.ensureLedger().events.length===5000&&T35.ensureLedger().archive.length===20000);
 
  for(const item of checks)console.log((item.pass?'PASS ':'FAIL ')+item.name+(item.detail?' — '+item.detail:''));
  console.log('\nRESULT '+checks.filter(item=>item.pass).length+'/'+checks.length+' V35 domain-architecture assertions passed');
