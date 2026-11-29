@@ -109,3 +109,10 @@ These helpers are not yet wired into every social, group stealth, grapple, chase
 ## Multiclass level derivation
 
 The gap-closure branch adds `sr25CharacterLevel(character)`. A valid explicit total `character.level` remains authoritative; when it is absent/invalid, the resolver sums numeric `classLevels` entries (clamped to the supported level 1–20 range) before calculating proficiency bonus. `sr25SkillBonus` now uses that derived level. This corrects the skill proficiency/Expertise path only; full multiclass feature, spell-slot, and class-progression parity remains open. Tests have been authored but not executed.
+
+
+## Structured check requests and trusted actor resolution
+
+The gap-closure branch adds `group-ability-check` and `opposed-ability-check` as explicit validated mechanic request types. A group request must contain a DC and 1–20 uniquely identified participants; an opposed request must contain exactly two. Each participant must name a skill or ability. The validation contract rejects client/Director supplied dice, numeric modifiers, Advantage, and Disadvantage.
+
+`sr25ResolveStructuredAbilityCheckRequest(request, actorResolver, options)` resolves each participant ID against trusted campaign state, derives their skill or ability modifier from the character record, and generates the d20 locally. The model may request the mechanic and describe the relevant participants, but it cannot inject a roll or modify a character's bonus. This is an available contract/service; wiring every group stealth, social contest, grapple, chase, and Director gameplay caller remains open. Acceptance cases are authored and unexecuted.
