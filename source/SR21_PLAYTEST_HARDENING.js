@@ -231,6 +231,23 @@ function sr21RecordTutorial(mode){
  const g=sr21EnsureCampaign();if(!g?.onboarding||g.onboarding.hidden||g.onboarding.complete)return;
  const step=SR21_TUTORIAL_STEPS[g.onboarding.step];if(step&&mode===step.mode){g.onboarding.step++;if(g.onboarding.step>=SR21_TUTORIAL_STEPS.length)g.onboarding.complete=true;try{save();}catch(e){}}
 }
+function sr21CurrentWorldMinute(){
+ const campaign=state?.campaign||{},clock=campaign?.sr18?.clock||{};
+ const day=Math.max(1,Number(clock.day)||Number(campaign.day)||1);
+ const minute=Number.isFinite(Number(clock.minuteOfDay))?Math.max(0,Math.min(1439,Number(clock.minuteOfDay))):((Math.max(1,Number(clock.watch)||1)-1)*240);
+ return (day-1)*1440+minute;
+}
+function sr21RestPreflight(character,minutes){
+ if(!character||Number(character.hp)<=0||character.mpDead===true||character.dead===true)return {ok:false,reason:'A rest requires at least 1 Hit Point.'};
+ if(state?.combat&&(state.combat.active!==false)&&(state.combat.mp||Number(state.combat.round)>0||Array.isArray(state.combat.turnOrder)&&state.combat.turnOrder.length)){
+  return {ok:false,reason:'You cannot begin a rest while combat is active.'};
+ }
+ if(Number(minutes)>=480){
+  const now=sr21CurrentWorldMinute(),last=Number(character?._sr29RestLedger?.lastLongRestWorldMinute);
+  if(Number.isFinite(last)&&now-last<960)return {ok:false,reason:'A Long Rest cannot begin until at least 16 in-game hours after the previous Long Rest finishes.'};
+ }
+ return {ok:true};
+}
 function sr21RestDurationMinutes(action){
  const text=String(action||'').toLowerCase();
  if(/\bshort rest\b/.test(text))return 60;
@@ -267,6 +284,12 @@ function sr21ResolvePlayerAction(text,options={}){
  const presetDC=sr21ExplicitDifficulty(opts.difficulty);
  const baseDC=Number.isFinite(Number(opts.dc))&&Number(opts.dc)>=5&&Number(opts.dc)<=30?Number(opts.dc):(Number(decision?.dc)||sr21SituationDC(action,mode,decision));
  const dc=presetDC??sr20ChallengeDC(baseDC,opts.challenge||'standard');
+ const restIntent=mode==='survival'&&/\b(rest|camp|sleep)\b/i.test(action);
+ const restMinutes=restIntent?sr21RestDurationMinutes(action):0,isLongRest=restIntent&&restMinutes>=480;
+ if(restIntent){
+  const preflight=sr21RestPreflight(ch,restMinutes);
+  if(!preflight.ok)return {id:sr20Id(),mode,action,success:false,noRoll:true,invalidRest:true,reason:preflight.reason,narrative:preflight.reason,createdAt:new Date().toISOString()};
+ }
  const noRoll=opts.noRoll===true||(mode==='survival'&&/\b(make camp|camp|rest|sleep|short rest|long rest|take a rest|sleep for the night)\b/i.test(action));
  const fatiguePenalty=(typeof sr25HouseRuleEnabled!=='function'||sr25HouseRuleEnabled('travelFatiguePenalty'))&&g.survival.fatigue>=4&&(mode==='travel'||mode==='survival')?-2:0;
  const check=noRoll?null:sr21CanonicalCheck(ch,skill,dc,opts,fatiguePenalty);
@@ -285,13 +308,25 @@ function sr21ResolvePlayerAction(text,options={}){
    g.survival.exposure++;
   }
   try{if(typeof sr18AdvanceWorld==='function')for(let i=0;i<watches;i++)sr18AdvanceWorld('travel',0);}catch(e){}
- }else if(mode==='survival'&&/\b(rest|camp|sleep)\b/i.test(action)){
-  const restMinutes=sr21RestDurationMinutes(action),isLongRest=restMinutes>=480;
+ }else if(restIntent){
   const meal=isLongRest?sr20ConsumeSupply(/\b(rations?|food|trail meals?|provisions?)\b/i):false;
   g.survival.fatigue=sr20Clamp(g.survival.fatigue-(isLongRest?(meal?2:1):1),0,6);
   if(isLongRest)g.survival.exposure=Math.max(0,g.survival.exposure-1);
   const restClock=sr21AdvanceRestClock(restMinutes);
   g.clock.watch=Math.max(1,Math.min(6,Number(restClock?.watch)||Number(state.campaign.sr18?.clock?.watch)||beforeWatch));
+  if(isLongRest){
+    const finishedAt=sr21CurrentWorldMinute();
+    const targets=[ch,...(state.campaign?.multiplayer?.players||[]).map(player=>player?.character),...(state.campaign?.companions||[])];
+    const seen=new Set();
+    for(const actor of targets){
+      if(!actor||typeof actor!=='object'||seen.has(actor))continue;seen.add(actor);
+      actor._sr29RestLedger=actor._sr29RestLedger&&typeof actor._sr29RestLedger==='object'?actor._sr29RestLedger:{version:1};
+      actor._sr29RestLedger.lastLongRestWorldMinute=finishedAt;
+    }
+    if(typeof sr29ApplyLongRestPenaltyRecovery==='function')sr29ApplyLongRestPenaltyRecovery(state.campaign,ch);
+  }else if(typeof sr29StartShortRest==='function'){
+    sr29StartShortRest(ch,state.campaign?.sr18?.clock||null);
+  }
  }else{g.clock.watch=beforeWatch;try{if(typeof sr18AdvanceWorld==='function')sr18AdvanceWorld('action',0);}catch(e){}}
  if(mode==='survival'&&success&&/\b(forage|hunt|fish|gather|refill|collect|purify|boil)\b/i.test(action)){
   if(/\b(water|stream|river|spring|waterskin|canteen)\b/i.test(action))sr20AddSupply('Waterskin','A filled waterskin.');
@@ -429,4 +464,4 @@ app.addEventListener('click',function(e){
  if(b.dataset.sr21Action==='skip-tutorial'){const g=sr21EnsureCampaign();if(g?.onboarding){g.onboarding.hidden=true;save();render();}return;}
  if(b.dataset.sr21Action==='archive')sr21ArchiveCampaign();
 },true);
-globalThis.__SR21_TEST={restDurationMinutes:sr21RestDurationMinutes,advanceRestClock:sr21AdvanceRestClock,version:SR21_VERSION,ensure:sr21EnsureCampaign,legacy:sr21EnsureLegacy,awardLegacy:sr21AwardLegacyXP,archive:sr21ArchiveCampaign,inferMode:sr21InferMode,skillBonus:sr21SkillBonus,situationDC:sr21SituationDC,explicitDifficulty:sr21ExplicitDifficulty,playerStage:sr21PlayerStage,setPlayerExperience:sr21SetPlayerExperience,resolve:sr21ResolvePlayerAction,resolveOptions:sr21ResolveOptions,setObjective:sr21SetObjective,tutorial:sr21TutorialPanel,panel:sr21GameplayPanel,objectiveOptions:sr21ObjectiveOptions,directorContext:srAIContext,get state(){return state;},set state(v){state=v;}};
+globalThis.__SR21_TEST={restDurationMinutes:sr21RestDurationMinutes,restPreflight:sr21RestPreflight,currentWorldMinute:sr21CurrentWorldMinute,advanceRestClock:sr21AdvanceRestClock,version:SR21_VERSION,ensure:sr21EnsureCampaign,legacy:sr21EnsureLegacy,awardLegacy:sr21AwardLegacyXP,archive:sr21ArchiveCampaign,inferMode:sr21InferMode,skillBonus:sr21SkillBonus,situationDC:sr21SituationDC,explicitDifficulty:sr21ExplicitDifficulty,playerStage:sr21PlayerStage,setPlayerExperience:sr21SetPlayerExperience,resolve:sr21ResolvePlayerAction,resolveOptions:sr21ResolveOptions,setObjective:sr21SetObjective,tutorial:sr21TutorialPanel,panel:sr21GameplayPanel,objectiveOptions:sr21ObjectiveOptions,directorContext:srAIContext,get state(){return state;},set state(v){state=v;}};
