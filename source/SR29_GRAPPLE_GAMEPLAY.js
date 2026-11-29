@@ -1826,17 +1826,16 @@ function sr29InitiativeSwapStorage(snapshot=state){
   const combat=snapshot?.combat;if(!combat)return null;
   return combat.mp||combat;
 }
-function sr29InitiativeSwapWindowOpen(snapshot=state){
+function sr29InitiativeSwapWindowOpen(snapshot=state,allowPending=false){
   const combat=snapshot?.combat;if(!combat||combat.initiativeSwapClosed===true||Number(combat.round||1)>1)return false;
   const storage=sr29InitiativeSwapStorage(snapshot);
-  if(storage?.initiativeSwapClosed===true||storage?.pendingInitiativeSwap)return false;
+  if(storage?.initiativeSwapClosed===true||(!allowPending&&storage?.pendingInitiativeSwap))return false;
   const index=Number(storage?.index??combat.turnIndex??combat.index??0);
   if(Number.isFinite(index)&&index>0)return false;
-  if(combat.initiativeSwapResolved===true||storage?.initiativeSwapResolved===true)return false;
   return true;
 }
-function sr29InitiativeSwapAvailable(sourceId,snapshot=state){
-  if(!sr29InitiativeSwapWindowOpen(snapshot))return false;
+function sr29InitiativeSwapAvailable(sourceId,snapshot=state,allowPending=false){
+  if(!sr29InitiativeSwapWindowOpen(snapshot,allowPending))return false;
   const order=sr29InitiativeOrder(snapshot);if(!order)return false;
   const entry=order.find((item,index)=>sr29InitiativeEntryId(item,index)===String(sourceId||''));
   const actor=sr29InitiativeActor(entry,snapshot),storage=sr29InitiativeSwapStorage(snapshot);
@@ -1865,7 +1864,7 @@ function sr29ResolveInitiativeSwapConsent(targetId,accepted,snapshot=state){
   const storage=sr29InitiativeSwapStorage(snapshot),pending=storage?.pendingInitiativeSwap;
   if(!pending||String(pending.targetId)!==String(targetId||''))return {ok:false,reason:'no-matching-consent-request'};
   if(!accepted){delete storage.pendingInitiativeSwap;return {ok:true,accepted:false};}
-  if(!sr29InitiativeSwapWindowOpen(snapshot)||!sr29InitiativeSwapAvailable(pending.sourceId,snapshot)){
+  if(!sr29InitiativeSwapWindowOpen(snapshot,true)||!sr29InitiativeSwapAvailable(pending.sourceId,snapshot,true)){
     delete storage.pendingInitiativeSwap;return {ok:false,reason:'initiative-window-closed'};
   }
   const order=sr29InitiativeOrder(snapshot)||[];
