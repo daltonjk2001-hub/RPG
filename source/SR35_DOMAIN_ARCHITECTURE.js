@@ -393,6 +393,152 @@ function sr35AuthorizationDecision(player,message,campaign=state?.campaign){
     !(Array.isArray(SR7_RECIPES)&&SR7_RECIPES.some(recipe=>recipe.id===message.data?.id)))return {ok:false,reason:'recipe-not-available'};
  return {ok:true,actorId:player.id,role:host?'Host':'Adventurer'};
 }
+function sr35PlanRulesProvenance(input={}){
+ const profile=input.profile&&typeof input.profile==='object'?input.profile:{};
+ const rulesetId=String(profile.id||'dnd-2024-srd-5.2.1');
+ const strict=rulesetId==='dnd-2024-srd-5.2.1';
+ const houseRules={};
+ const keys=Array.isArray(input.houseRuleKeys)?input.houseRuleKeys:[];
+ for(const key of keys)houseRules[String(key)]=!strict&&input.houseRules?.[key]===true;
+ return {rulesetId,sourceVersion:String(profile.sourceVersion||'5.2.1'),
+  profileSchema:String(profile.schema||'solo-realms-campaign-rules-v1'),
+  dcSource:String(input.dcSource||'2024-typical-or-director'),
+  dc:input.dc??null,houseRules};
+}
+function sr35PlanDomainCommand(input={}){
+ const type=String(input.type||''),actor=input.actor&&typeof input.actor==='object'?input.actor:{};
+ const target=input.target&&typeof input.target==='object'?input.target:{};
+ const payload=input.payload&&typeof input.payload==='object'?input.payload:{};
+ const rejected=reason=>({ok:false,type,reason,effectsApplied:false});
+ const accepted=plan=>({ok:true,type,plan:sr35Copy(plan),effectsApplied:false});
+ const action=String(payload.actionCost||'action');
+ const spentKey=action==='bonusAction'?'bonusActionSpent':action==='reaction'?'reactionSpent':'actionSpent';
+ const actionAllowed=payload.ignoreActionCost===true||actor[spentKey]!==true;
+ if(type==='resource.spend'){
+  const plan=sr35PlanResourceSpend({current:payload.current,amount:payload.amount,resource:payload.resource});
+  return plan.ok?accepted(plan):rejected(plan.reason);
+ }
+ if(type==='inventory.purchase'){
+  const plan=sr35PlanPurchase({name:payload.name,price:payload.price,gold:actor.gold});
+  return plan.ok?accepted(plan):rejected(plan.reason);
+ }
+ if(type==='inventory.sell'){
+  const plan=sr35PlanInventorySell({inventory:actor.inventory,index:payload.index,weapon:actor.weapon,armor:actor.armor,basePrice:payload.basePrice});
+  return plan.ok?accepted(plan):rejected(plan.reason);
+ }
+ if(type==='inventory.equip'){
+  const plan=sr35PlanInventoryEquip({inventory:actor.inventory,index:payload.index});
+  return plan.ok?accepted(plan):rejected(plan.reason);
+ }
+ if(type==='item.consume'){
+  const plan=sr35PlanInventoryConsume({inventory:actor.inventory,index:payload.index});
+  return plan.ok?accepted(plan):rejected(plan.reason);
+ }
+ if(type==='materials.spend'){
+  const plan=sr35PlanMaterialSpend({available:payload.available,cost:payload.cost});
+  return plan.ok?accepted(plan):rejected(plan.reason);
+ }
+ if(type==='rest.complete'){
+  const plan=sr35PlanResourceReset({rest:payload.rest,inCombat:payload.inCombat===true});
+  return plan.ok?accepted(plan):rejected(plan.reason);
+ }
+ if(type==='attack.resolve'){
+  if(!target.id)return rejected('target-required');
+  if(target.dead===true||Number(target.hp??1)<=0)return rejected('target-not-living');
+  if(!actionAllowed)return rejected('action-cost-unavailable');
+  const distance=Number(payload.distanceFt),range=Number(payload.rangeFt);
+  if(Number.isFinite(distance)&&Number.isFinite(range)&&distance>range)return rejected('target-out-of-range');
+  return accepted({actorId:String(actor.id||''),targetId:String(target.id),
+   actionCost:action,rangeChecked:Number.isFinite(distance)&&Number.isFinite(range),
+   distanceFt:Number.isFinite(distance)?distance:null,rangeFt:Number.isFinite(range)?range:null});
+ }
+ if(type==='spell.cast'){
+  if(payload.known!==true||payload.classAccess===false)return rejected('spell-not-accessible');
+  if(!actionAllowed)return rejected('action-cost-unavailable');
+  const level=Math.max(0,Number(payload.spellLevel)||0),slot=Number(payload.slotLevel);
+  if(level>0&&(!Number.isFinite(slot)||slot<level||Number(payload.availableSlots)<1))return rejected('spell-slot-unavailable');
+  if(payload.materialCost>0&&Number(payload.materialValue)<Number(payload.materialCost))return rejected('material-component-unavailable');
+  if(payload.targetRequired===true&&!target.id)return rejected('spell-target-required');
+  if(Number.isFinite(Number(payload.distanceFt))&&Number.isFinite(Number(payload.rangeFt))&&Number(payload.distanceFt)>Number(payload.rangeFt))return rejected('spell-target-out-of-range');
+  return accepted({spellId:String(payload.spellId||payload.spell?.id||''),slotLevel:level>0?slot:0,actionCost:action});
+ }
+ if(type==='damage.apply'){
+  const amount=Number(payload.amount),damageType=String(payload.damageType||'').toLowerCase();
+  const damageTypes=new Set(['acid','bludgeoning','cold','fire','force','lightning','necrotic','piercing','poison','psychic','radiant','slashing','thunder']);
+  if(!target.id)return rejected('damage-target-required');
+  if(!Number.isFinite(amount)||amount<0)return rejected('invalid-damage-amount');
+  if(!damageTypes.has(damageType))return rejected('unrecognized-damage-type');
+  return accepted({targetId:String(target.id),amount,damageType});
+ }
+ if(type==='healing.apply'){
+  const amount=Number(payload.amount);
+  if(!target.id)return rejected('healing-target-required');
+  if(target.dead===true||target.mpDead===true)return rejected('dead-target-cannot-be-healed');
+  if(!Number.isFinite(amount)||amount<=0)return rejected('invalid-healing-amount');
+  return accepted({targetId:String(target.id),amount});
+ }
+ if(type==='death_save.resolve'){
+  if(!payload.inCombat||Number(actor.hp)>0||actor.mpDead===true||actor.mpStable===true)return rejected('actor-not-eligible-for-death-save');
+  return accepted({actorId:String(actor.id||''),successes:Number(actor.deathSuccess)||0,failures:Number(actor.deathFailure)||0});
+ }
+ if(type==='movement.apply'){
+  const distance=Number(payload.distanceFt),remaining=Number(payload.remainingMovementFt);
+  if(!Number.isFinite(distance)||distance<0||!Number.isFinite(remaining)||remaining<0)return rejected('invalid-movement-budget');
+  if(distance>remaining)return rejected('movement-budget-exceeded');
+  return accepted({actorId:String(actor.id||''),distanceFt:distance,remainingMovementFt:remaining});
+ }
+ if(type==='content.import'){
+  const plan=sr35PlanContentImport(payload.pack||{});
+  return plan.ok?accepted({pack:plan.pack}):rejected(plan.reason);
+ }
+ return rejected('unsupported-domain-command');
+}
+function sr35EvaluateAuthorization(input={}){
+ const player=input.player,players=Array.isArray(input.players)?input.players:[];
+ const message=input.message,expected=String(input.expectedSession||'');
+ if(!input.multiplayerActive)return {ok:false,reason:'multiplayer-session-inactive'};
+ if(!player||typeof player.id!=='string'||!player.id)return {ok:false,reason:'connection-actor-required'};
+ const owner=players.find(candidate=>candidate?.id===player.id&&candidate.connected===true);
+ if(!owner||owner!==player)return {ok:false,reason:'connection-does-not-own-actor'};
+ if(!message||typeof message!=='object'||Array.isArray(message))return {ok:false,reason:'invalid-command-envelope'};
+ if(!expected||message.session!==expected)return {ok:false,reason:'session-capability-mismatch'};
+ const host=String(input.hostPeerId||'')===player.id||String(player.role||'')==='Host';
+ const hostOnly=new Set(['AI_ACTION','AI_SETTINGS','AI_SETTING','AI_CHAT_CLEAR','AI_PRESET']);
+ if(hostOnly.has(String(message.type||''))&&!host)return {ok:false,reason:'host-permission-required'};
+ const allowed=new Set(['CHAT','COMBAT','PLAYER_ACTION','CHOICE','CUSTOM','WORLD','V7_ACTION','V5_ACTION','AI_ACTION','AI_CHAT','AI_CHAT_CLEAR','AI_SETTINGS','AI_SETTING','AI_PRESET']);
+ if(!allowed.has(String(message.type||'')))return {ok:false,reason:'message-type-not-authorized'};
+ if(message.type==='PLAYER_ACTION'){
+  const action=String(message.action||''),value=message.value;
+  if(['equip','use-item','sell-item'].includes(action)){
+   const index=Number(value),inventory=player.character?.inventory||[];
+   if(!Number.isInteger(index)||index<0||index>=inventory.length||!inventory[index])return {ok:false,reason:'inventory-index-not-owned'};
+   const item=inventory[index];
+   if(action==='equip'&&!['weapon','armor'].includes(String(item.type)))return {ok:false,reason:'item-not-equippable'};
+   if(action==='use-item'&&(String(item.type)!=='potion'||Number(item.count??1)<1))return {ok:false,reason:'item-not-consumable'};
+   if(action==='sell-item'&&(Number(item.count??1)<1||item.name===player.character.weapon||item.name===player.character.armor))return {ok:false,reason:'item-cannot-be-sold'};
+  }
+  if(action==='buy'){
+   const plan=sr35PlanPurchase({name:value,price:message.price,gold:player.character?.gold});
+   if(!plan.ok)return {ok:false,reason:plan.reason};
+  }
+  if(action==='craft'){
+   const recipe=(Array.isArray(input.recipes)?input.recipes:[]).find(item=>item.id===value);
+   if(!recipe)return {ok:false,reason:'recipe-not-available'};
+   const plan=sr35PlanMaterialSpend({available:player.character?.materials,cost:recipe.cost||{}});
+   if(!plan.ok)return {ok:false,reason:plan.reason};
+  }
+ }
+ if(message.type==='V7_ACTION'&&String(message.action||'')==='craft'&&
+    !(Array.isArray(input.recipes)?input.recipes:[]).some(recipe=>recipe.id===message.data?.id))return {ok:false,reason:'recipe-not-available'};
+ return {ok:true,actorId:player.id,role:host?'Host':'Adventurer'};
+}
+function sr35AuthorizationDecision(player,message,campaign=state?.campaign){
+ const mp=campaign?.multiplayer;
+ if(!(SR12?.sessions instanceof Map))return {ok:false,reason:'session-authority-unavailable'};
+ return sr35EvaluateAuthorization({player,players:mp?.players,multiplayerActive:mp?.active===true,
+  message,expectedSession:SR12.sessions.get(player?.id),hostPeerId:mp?.hostPeerId,
+  recipes:typeof SR_RECIPES!=='undefined'?SR_RECIPES:[]});
+}
 function sr35NotifyAuthorizationFailure(player,reason){
  const conn=SR4?.conns?.get?.(player?.id);
  try{if(conn?.open)conn.send({type:'NOTICE',text:'Action denied: '+String(reason||'not authorized').slice(0,120)});}catch(error){}
