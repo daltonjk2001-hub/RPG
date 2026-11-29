@@ -65,7 +65,7 @@ This dashboard maps the D&D reference PDF's Parts I–III and Appendices A–B t
 
 | Reference area | Status | Primary code owner | Next criterion |
 |---|---|---|---|
-| Player-facing rules quick reference | Partial | V17 Rules Guide / Rules Library | Generate the quick reference from the same versioned rules registry used by the resolver |
+| Player-facing rules quick reference | Partial | V17 Rules Guide / Rules Library, `SR25_RULES_CONTRACT.js`, `SR29_CONDITION_ENGINE.js` | Gap-closure branch adds an expandable Adventure quick reference generated from the V25 DC ladder and current V29 condition registry; includes group/opposed checks, concentration, and in-game rest-duration notes | Finish complete spell/class/feat/weapon rules coverage, contextual links and update/version provenance; this is a summary, not an exhaustive rules reference |
 | Rules glossary | Partial | V17 Rules Library | Version terminology and link every term to its authoritative mechanic or condition |
 | Unsupported-mechanics explanations | Partial | `SR23_DUNGEON_MASTER.js`, `SR25_RULES_CONTRACT.js` | Show a clear clarification/unsupported response for every unmapped mechanic rather than approximating silently |
 
