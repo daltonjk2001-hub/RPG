@@ -375,12 +375,19 @@ Some work can run in parallel after the required contracts exist. No later phase
 - V31: Help/Vex, Advantage/Disadvantage aggregation, threatened ranged attacks, solo cover, player/monster weapon range and reach, and supported weapon-mastery dispatch are repaired and covered by final-runtime regression tests.
 - Reproducible standalone/PWA/Pages builds, Node 20 hardening, Node 22 full regression, and main-branch Pages publication after regression.
 
+### V33 transaction milestone (this branch; CI/merge verification pending)
+- Adds a persisted revisioned transaction ledger, idempotency/replay checks, stale-revision rejection, snapshot rollback, nested-action aggregation, and post-commit save/render/sync/narration handling.
+- Places the V23 Director route and its V21 mechanics resolver behind one outer transaction so the Director continuity event is committed with the gameplay result.
+- Captures the campaign revision and action ID before the connected Director awaits a model plan, then rejects a stale proposal before gameplay mutation.
+- Records the current V33-covered entry points and uncompleted legacy call-site areas in V33_ACTIVE_SOURCE_INVENTORY.md.
+- Remaining work: migrate each feature/action family to complete typed commands and pure mechanics/state services; V33 still uses compatibility wrappers around several inherited handlers.
+
 These are implemented foundations with explicitly bounded scopes. They do not prove complete rules, world simulation, production AI deployment, full multiplayer reliability, balance, or human playability.
 
 ### Not yet complete
-- Exhaustive active and legacy attack/save/feature call-site inventory beyond the repaired V30/V31 matrix, plus one transaction boundary for consequential mechanics.
+- Exhaustive active and legacy attack/save/feature call-site inventory beyond the repaired V30/V31 matrix.
 - Complete action economy, damage/mitigation, spell, class/subclass, feat, multiclass, rest, and resource parity across supported paths.
-- Fully extracted domain/transaction architecture and idempotent campaign event pipeline.
+- Per-feature typed-command/domain extraction, complete resource/target/authority metadata, and safe transaction-journal archival beyond the V33 compatibility boundary.
 - Canonical campaign facts, provenance, entity knowledge boundaries, and long-horizon memory.
 - Rich NPC autonomy, companion arcs, rival parties, and deterministic faction/settlement simulation.
 - Validated situation/clue graphs, dynamic campaign generation, and robust dungeon/environment systems.
@@ -388,4 +395,4 @@ These are implemented foundations with explicitly bounded scopes. They do not pr
 - Verified production Worker deployment, campaign-scoped identity/authorization where required, usage/cost monitoring, and model evaluation.
 - Production-grade co-op authority, real two-device reconnect/concurrency validation, and human multi-session playtests.
 
-The V32 audit snapshot is recorded in [V32_REPOSITORY_AUDIT.md](V32_REPOSITORY_AUDIT.md). The next code work should advance Phase 1 and the P0/P1 workstreams in DND_IMPLEMENTATION_BACKLOG.md, not add another isolated feature. The design is the destination; the roadmap is the controlled path to reach it.
+The V32 audit snapshot is recorded in [V32_REPOSITORY_AUDIT.md](V32_REPOSITORY_AUDIT.md). The V33 transaction design and covered source paths are recorded in [V33_ACTION_TRANSACTION_ARCHITECTURE.md](V33_ACTION_TRANSACTION_ARCHITECTURE.md) and [V33_ACTIVE_SOURCE_INVENTORY.md](V33_ACTIVE_SOURCE_INVENTORY.md). The next code work should advance Phase 1 and the P0/P1 workstreams in DND_IMPLEMENTATION_BACKLOG.md, not add another isolated feature. The design is the destination; the roadmap is the controlled path to reach it.
