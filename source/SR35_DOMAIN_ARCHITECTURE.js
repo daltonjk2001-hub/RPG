@@ -31,7 +31,10 @@ const SR35_AUDITED_MUTATORS=Object.freeze([
  'sr20ConsumeSupply','sr29SoloDeathSave','sr12DeathSave','sr10CompanionTurn','sr7Move',
  'addItem','sr7EnemyTurn','sr7RecalcSlots','sr7RefreshResources','sr7UpdateSlotTotals',
  'sr7ChooseClassForLevel','sr9Move','sr9EnemyPhase','sr10Disengage','sr10Dodge',
- 'checkLevelUp','usePower','sr131ClearDowned'
+ 'checkLevelUp','usePower','sr131ClearDowned','sr18MonsterMorale','sr18PrepareMonsterTurn',
+ 'sr18LegendaryActionsAfterHero','sr29SoloShove','sr29MpStartGrapple','sr29MpEscapeGrapple','sr29ReconcileAbstractGrapples',
+ 'sr29ApplyPlayerSpellDisplacement','sr29BeginEnemyTurn','sr29FinalizeCastResources','sr29DragonbornBreath','sr29CommitLongCastSpellSlot',
+ 'sr29AdvancePendingLongCast','sr29ContinueLongCastCombatTurn','sr30ResolveAbjureFoes'
 ]);
 const SR35_NON_GAMEPLAY_MUTATORS=Object.freeze([
  'srEnsureState','sr4NormalizeJoinedHero','sr5Ensure','sr5MapMax','sr5MaxSpellLevel',
@@ -46,7 +49,9 @@ const SR35_NON_GAMEPLAY_MUTATORS=Object.freeze([
  'sr15ClassLevel','sr14ClassLevel','sr134Levels','sr10IsHeroTurn','sr131Solid',
  'sr9Dist','sr9Living','sr25DCSource','sr25DCReference','sr35PlanResourceSpend',
  'sr35PlanResourceReset','sr35PlanPurchase','sr35PlanInventorySell','sr35PlanInventoryEquip','sr35PlanInventoryConsume',
- 'sr35PlanMaterialSpend','sr35ValidateContentPack','sr35SafeContentValue'
+ 'sr35PlanMaterialSpend','sr35ValidateContentPack','sr35SafeContentValue','sr18ActiveEffect','sr20RunTests',
+ 'sr29AttackDistance','sr29RepeatSaveTurnKey','sr29ActionEconomyGate','sr33ResourceAvailable','sr33ValidateCommand',
+ 'sr34ValidateSpecific'
 ]);
 const SR35_RESET_POLICY=Object.freeze({
  turn:Object.freeze({action:true,bonusAction:true,reaction:true,movement:true}),
@@ -827,6 +832,21 @@ function sr35InstallMutationBoundary(){
  if(typeof sr7ChooseClassForLevel==='function')sr7ChooseClassForLevel=sr35WrapMutation(sr7ChooseClassForLevel,'progression.multiclass.level',()=>state?.character,null,args=>({classId:String(args[0]||'')}));
  if(typeof sr9Move==='function')sr9Move=sr35WrapMutation(sr9Move,'combat.grid.movement',()=>state?.character,null,args=>({dx:Number(args[0])||0,dy:Number(args[1])||0}));
  if(typeof sr9EnemyPhase==='function')sr9EnemyPhase=sr35WrapMutation(sr9EnemyPhase,'combat.enemy-phase.grid',()=>state?.character,null,()=>({phase:'enemy'}));
+ if(typeof sr18MonsterMorale==='function')sr18MonsterMorale=sr35WrapMutation(sr18MonsterMorale,'combat.monster.morale',args=>args[0],null,()=>({resolution:'morale'}));
+ if(typeof sr18PrepareMonsterTurn==='function')sr18PrepareMonsterTurn=sr35WrapMutation(sr18PrepareMonsterTurn,'combat.monster.turn.prepare',args=>args[0],null,()=>({reset:'monster-turn'}));
+ if(typeof sr18LegendaryActionsAfterHero==='function')sr18LegendaryActionsAfterHero=sr35WrapMutation(sr18LegendaryActionsAfterHero,'combat.legendary-actions.after-hero',()=>state?.character,null,()=>({phase:'legendary'}));
+ if(typeof sr29SoloShove==='function')sr29SoloShove=sr35WrapMutation(sr29SoloShove,'combat.maneuver.shove',()=>state?.character,null,args=>({mode:String(args[0]||'push')}));
+ if(typeof sr29MpStartGrapple==='function')sr29MpStartGrapple=sr35WrapMutation(sr29MpStartGrapple,'combat.grapple.start',args=>args[0]?.character,null,args=>({targetId:String(args[1]||'')}));
+ if(typeof sr29MpEscapeGrapple==='function')sr29MpEscapeGrapple=sr35WrapMutation(sr29MpEscapeGrapple,'combat.grapple.escape',args=>args[0]?.character,null,args=>({ability:String(args[1]||'Athletics')}));
+ if(typeof sr29ReconcileAbstractGrapples==='function')sr29ReconcileAbstractGrapples=sr35WrapMutation(sr29ReconcileAbstractGrapples,'combat.grapple.reconcile',()=>state?.character,null,()=>({source:'abstract-distance'}));
+ if(typeof sr29ApplyPlayerSpellDisplacement==='function')sr29ApplyPlayerSpellDisplacement=sr35WrapMutation(sr29ApplyPlayerSpellDisplacement,'spell.forced-movement.apply',args=>args[1]||state?.character,null,args=>({mode:String(args[2]||''),feet:Number(args[3])||0}));
+ if(typeof sr29BeginEnemyTurn==='function')sr29BeginEnemyTurn=sr35WrapMutation(sr29BeginEnemyTurn,'combat.enemy.turn.begin',args=>args[0],null,()=>({reset:'enemy-reaction'}));
+ if(typeof sr29FinalizeCastResources==='function')sr29FinalizeCastResources=sr35WrapMutation(sr29FinalizeCastResources,'spell.resource.finalize',args=>args[0],null,args=>({kind:String(args[1]||''),result:!!args[2]}));
+ if(typeof sr29DragonbornBreath==='function')sr29DragonbornBreath=sr35WrapMutation(sr29DragonbornBreath,'class-feature.dragonborn-breath',()=>state?.character,null,args=>({mode:String(args[0]||'cone')}));
+ if(typeof sr29CommitLongCastSpellSlot==='function')sr29CommitLongCastSpellSlot=sr35WrapMutation(sr29CommitLongCastSpellSlot,'spell.long-cast.slot.commit',args=>args[1],null,args=>({slotLevel:Number(args[0]?.slotLevel)||0}));
+ if(typeof sr29AdvancePendingLongCast==='function')sr29AdvancePendingLongCast=sr35WrapMutation(sr29AdvancePendingLongCast,'spell.long-cast.advance',()=>state?.character,null,args=>({minutes:Number(args[0])||0,seconds:Number(args[1]?.seconds)||0}));
+ if(typeof sr29ContinueLongCastCombatTurn==='function')sr29ContinueLongCastCombatTurn=sr35WrapMutation(sr29ContinueLongCastCombatTurn,'spell.long-cast.combat-turn',args=>args[0]?.character||state?.character,null,args=>({playerId:String(args[0]?.id||''),advanceTurn:args[1]?.advanceTurn!==false}));
+ if(typeof sr30ResolveAbjureFoes==='function')sr30ResolveAbjureFoes=sr35WrapMutation(sr30ResolveAbjureFoes,'paladin.abjure-foes.resolve',args=>args[0]?.character||state?.character,null,args=>({selection:sr35Copy(args[1])}));
 }
 function sr35InstallRulesBoundary(){
  if(typeof sr25EnsureCampaignRules==='function'){
