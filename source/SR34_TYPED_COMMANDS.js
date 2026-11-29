@@ -569,6 +569,7 @@ globalThis.__SR34_TEST={
  useItem:(...args)=>useItem(...args),heal:(...args)=>heal(...args),
  damageEnemy:(...args)=>sr12ApplyDamage(...args),damageHero:(...args)=>damagePlayer(...args),
  castSpell:(...args)=>sr14CastSpellComplete(...args),heroAttack:(...args)=>sr11HeroAttack(...args),
+ shortRest:(...args)=>shortRest(...args),longRest:(...args)=>longRest(...args),
  deathSave:()=>sr29SoloDeathSave(),multiplayerDeathSave:(...args)=>sr12DeathSave(...args),
  get state(){return state;},set state(value){state=value;}
 };
