@@ -71,7 +71,7 @@ function sr30ApplyIndomitable(result,character,ability,rerollFactory){
     result?.autoFail===true||typeof rerollFactory!=='function')return result;
  const level=sr30ClassLevel(character,'Fighter');
  if(level<9)return result;
- const reroll=sr30EnhanceSaveResult(rerollFactory(),character,ability);
+ const reroll=rerollFactory();
  if(!reroll||reroll.chosenToFail===true)return result;
  const dc=Number(reroll.dc??result.dc??result.targetNumber??0);
  const baseTotal=Number(reroll.total);
@@ -284,7 +284,7 @@ if(typeof sr14SavingThrow==='function'){
 const sr30PriorHeroSave=sr133HeroSave;
 if(typeof sr133HeroSave==='function'){
  sr133HeroSave=function(character,ability,player,attacker,options={}){
-  const dcOption=options?.dc===undefined?undefined:Number(options.dc);
+  const explicitDC=options?.dc??options?.saveDC;const dcOption=explicitDC===undefined?undefined:Number(explicitDC);
   const effectiveAttacker=dcOption===undefined?attacker:{...(attacker||{}),saveDC:dcOption};
   const run=()=>sr30EnhanceSaveResult(sr30PriorHeroSave.call(this,character,ability,player,effectiveAttacker,options),character,ability);
   const initial=run();
@@ -391,7 +391,7 @@ if(typeof sr18ResolveMonsterAction==='function'){
  sr18ResolveMonsterAction=function(enemy,...args){
   if(!sr30AbjureCanUse(enemy,'action'))return false;
   const result=sr30PriorResolveMonsterAction.call(this,enemy,...args);
-  if(result&&!enemy?._sr30AbjureChoice)sr30AbjureClaimChoice(enemy,'action');
+  if(result&&!(enemy?._sr30AbjureChoice))sr30AbjureClaimChoice(enemy,'action');
   return result;
  };
  if(globalThis.__SR18_TEST)globalThis.__SR18_TEST.resolveMonsterAction=sr18ResolveMonsterAction;
@@ -401,7 +401,7 @@ if(typeof sr10EnemyAttack==='function'){
  sr10EnemyAttack=function(enemy,...args){
   if(!sr30AbjureCanUse(enemy,'action'))return false;
   const result=sr30PriorEnemyAttack.call(this,enemy,...args);
-  if(!enemy?._sr30AbjureChoice)sr30AbjureClaimChoice(enemy,'action');
+  if(!(enemy?._sr30AbjureChoice))sr30AbjureClaimChoice(enemy,'action');
   return result;
  };
 }
@@ -420,12 +420,14 @@ if(typeof sr12EnemyTurn==='function'){
   return sr30PriorMultiplayerEnemyTurn.call(this,enemy,...args);
  };
 }
-if(typeof sr14LongRest==='function'){
- const sr30PriorLongRest=sr14LongRest;
- sr14LongRest=function(...args){
-  const result=sr30PriorLongRest.apply(this,args);
+if(typeof longRest==='function'){
+ const sr30PriorLongRest=longRest;
+ longRest=function(...args){
   const targets=[state?.character,...(state?.campaign?.multiplayer?.players||[]).map(player=>player?.character)];
   for(const character of targets)if(character){sr30InitIndomitable(character);character.indomitableUses=character.indomitableUsesMax;character.indomitableReady=false;}
+  const result=sr30PriorLongRest.apply(this,args);
+  for(const character of targets)if(character){sr30InitIndomitable(character);character.indomitableUses=character.indomitableUsesMax;character.indomitableReady=false;}
+  if(typeof save==='function')save();
   return result;
  };
 }
