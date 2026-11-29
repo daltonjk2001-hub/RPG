@@ -109,6 +109,19 @@ function sr34ResourceAmount(actor,classId,resource){
  if(normalized==='gold')return Math.max(0,Number(actor?.gold)||0);
  return typeof sr33ResourceAvailable==='function'?sr33ResourceAvailable(actor,key):null;
 }
+function sr34TargetReference(value){
+ const entity=sr34TargetEntity(value),character=sr34Character(entity);
+ const id=sr34EntityId(entity)||sr34EntityId(character);
+ if(!id||!character)return null;
+ const hp=Number(character.hp);
+ return {id,hp:Number.isFinite(hp)?hp:null,dead:character.dead===true,mpDead:character.mpDead===true,stable:character.stable===true};
+}
+function sr34CommandTarget(command,id){
+ const found=sr34Lookup(id);
+ if(found)return found;
+ const references=Array.isArray(command?.targetRefs)?command.targetRefs:[];
+ return references.find(reference=>String(reference?.id||'')===String(id))||null;
+}
 function sr34FindInventoryItem(actor,itemId){
  const inventory=Array.isArray(actor?.inventory)?actor.inventory:[];
  const key=String(itemId??'');
@@ -146,16 +159,17 @@ function sr34ValidateSpecific(command,actor,errors){
  const payload=command.payload||{};
  const add=message=>errors.push(message);
  const targets=Array.isArray(command.targetIds)?command.targetIds:[];
+ const targetFor=id=>sr34CommandTarget(command,id);
  const requireTargets=payload.targetRequired===true;
  if(requireTargets&&!targets.length)add('target-required');
  if(payload.targetMustBeAlive===true){
   for(const id of targets){
-   const found=sr34Lookup(id);
+   const found=targetFor(id);
    if(!found)add('target-not-found:'+id);
    else if(Number(found.hp)<=0||found.mpDead===true||found.dead===true)add('target-not-living:'+id);
   }
  }else if(payload.targetRequired===true){
-  for(const id of targets)if(!sr33FindTarget(id))add('target-not-found:'+id);
+  for(const id of targets)if(!targetFor(id))add('target-not-found:'+id);
  }
  if(payload.actionCost&&payload.inCombat===true&&actor){
   const cost=String(payload.actionCost).toLowerCase();
@@ -222,7 +236,7 @@ function sr34ValidateSpecific(command,actor,errors){
   if(payload.targetRequired===true&&!targets.length)add('target-required');
   if(payload.targetMustBeAlive===true){
    for(const id of targets){
-    const found=sr34Lookup(id);
+    const found=targetFor(id);
     if(!found||Number(found.hp)<=0||found.dead===true||found.mpDead===true)add('target-not-living:'+id);
    }
   }
@@ -238,14 +252,14 @@ function sr34ValidateSpecific(command,actor,errors){
   const kind=String(payload.damageType||'physical').toLowerCase();
   if(!SR34_DAMAGE_TYPES.has(kind))add('invalid-damage-type');
   if(payload.targetRequired===true&&!targets.length)add('damage-target-required');
-  for(const id of targets)if(!sr33FindTarget(id))add('damage-target-not-found:'+id);
+  for(const id of targets)if(!targetFor(id))add('damage-target-not-found:'+id);
  }
  if(command.type==='healing.apply'){
   const amount=Number(payload.amount);
   if(!Number.isFinite(amount)||amount<0||amount>1000000)add('invalid-healing-amount');
   if(payload.targetRequired!==false&&!targets.length)add('healing-target-required');
   for(const id of targets){
-   const found=sr34Lookup(id);
+   const found=targetFor(id);
    if(!found)add('healing-target-not-found:'+id);
    else if(found.mpDead===true||found.dead===true)add('cannot-heal-dead-target:'+id);
   }
@@ -309,8 +323,11 @@ function sr34BuildCommand(actionType,details={}){
   else if(actionType==='feature_use')type=payload.entryPoint==='sr14Spend'?'resource.spend':'action.resolve';
   else if(actionType==='campaign_update')type='campaign.fact.record';
  }
+ const targetRefs=(Array.isArray(details.targets)?details.targets:[])
+  .slice(0,20).map(sr34TargetReference).filter(Boolean);
  return {
   type,actorId:details.actorId||undefined,targetIds:(details.targetIds||[]).slice(0,20),
+  targetRefs,
   strictActor:!!details.actorId&&!!sr33FindActor(details.actorId),
   strictTargets:details.strictTargets===true,payload,ruleRef:details.ruleRef||undefined
  };
