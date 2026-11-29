@@ -379,6 +379,80 @@ def build_runtime() -> str:
             )
         base = base.replace(old_check, new_check)
 
+    # Normalize the standard solo-combat Attack button, which still routes
+    # through the retained V7 handler. Keep its player-facing action flow, but
+    # use the canonical hit, critical, save, and damage services.
+    legacy_combat_checks = [
+        (
+            "if(['blinded','frightened','poisoned','prone','restrained','stunned','exhaustion'].some(n=>sr7HasCondition(attacker,n)))dis=true;",
+            "if(['blinded','poisoned','prone','restrained','stunned','exhaustion'].some(n=>sr7HasCondition(attacker,n)))dis=true;if(sr7HasCondition(attacker,'frightened')&&sr29FrightSourceVisible(attacker,{}))dis=true;",
+            1,
+        ),
+        (
+            "let target=targetEnemy();if(!target)return;",
+            "let target=targetEnemy();if(!target)return;if(sr29CannotHarm(c,target)){toast('The Charmed condition prevents you from harming its source.');return;}",
+            1,
+        ),
+        (
+            "const r=sr7RollD20(mode),total=r+bonus,crit=r===20||(!ranged&&(e.distance||5)<=5&&(sr7HasCondition(e,'paralyzed')||sr7HasCondition(e,'unconscious'))),hit=crit||(r!==1&&total>=e.ac);",
+            "const r=sr7RollD20(mode),total=r+bonus,hit=sr25AttackSuccess({r,total},e.ac),crit=hit&&(r===20||sr29CriticalOnHit(e,{hit,distance:Number(e.distance||5)}));",
+            1,
+        ),
+        (
+            "const sd=Math.max(1,Math.floor(((sr7ClassLevels(c).Rogue||1)+1)/2));dmg+=rollDice(\u0060\u007b\u007bsd\u007d\u007dd6\u0060);log(\u0060Sneak Attack adds \u007b\u007bsd\u007d\u007dd6 damage.\u0060,'goodlog');",
+            "const sd=Math.max(1,Math.floor(((sr7ClassLevels(c).Rogue||1)+1)/2)),sneakDiceCount=sd*(crit?2:1);dmg+=rollDice(\u0060\u007b\u007bsneakDiceCount\u007d\u007dd6\u0060);log(\u0060Sneak Attack adds \u007b\u007bsneakDiceCount\u007d\u007dd6 damage\u007bcrit?' (critical)':''\u007d\u007d.\u0060,'goodlog');",
+            1,
+        ),
+        (
+            "const diceCount=Math.min(6,2+Math.max(0,slot-1));const smite=rollDice(\u0060\u007b\u007bdiceCount\u007d\u007dd8\u0060);dmg+=smite;c.smiteArmed=false;log(\u0060Divine Smite adds \u007b\u007bsmite\u007d\u007d radiant damage using a level \u007b\u007bslot\u007d\u007d spell slot.\u0060,'goodlog');",
+            "const diceCount=Math.min(6,2+Math.max(0,slot-1)),smiteDiceCount=diceCount*(crit?2:1);const smite=rollDice(\u0060\u007b\u007bsmiteDiceCount\u007d\u007dd8\u0060);dmg+=smite;c.smiteArmed=false;log(\u0060Divine Smite adds \u007b\u007bsmite\u007d\u007d radiant damage using a level \u007b\u007bslot\u007d\u007d spell slot.\u0060,'goodlog');",
+            1,
+        ),
+        (
+            "if(c.markTarget===e.name&&c.markRounds>0)dmg+=rollDice('1d6');",
+            "if(c.markTarget===e.name&&c.markRounds>0)dmg+=rollDice(crit?'2d6':'1d6');",
+            1,
+        ),
+        (
+            "if(sr7HasCondition(e,'petrified'))dmg=Math.floor(dmg/2);e.hp=Math.max(0,e.hp-dmg);log(\u0060\u007b\u007bc.weapon\u007d\u007d deals \u007b\u007bdmg\u007d\u007d damage to \u007b\u007be.name\u007d\u007d.\u0060,'goodlog');sr7ApplyMastery(e,c,c.weapon,true,r,dmg);",
+            "const appliedDamage=sr12ApplyDamage(e,dmg,w.damageType||c.weaponDamageType||'physical');log(\u0060\u007b\u007bc.weapon\u007d\u007d deals \u007b\u007bappliedDamage\u007d\u007d damage to \u007b\u007be.name\u007d\u007d.\u0060,'goodlog');sr7ApplyMastery(e,c,c.weapon,true,r,dmg,ability);",
+            1,
+        ),
+        (
+            "if(graze){e.hp=Math.max(0,e.hp-graze);log(\u0060Graze deals \u007b\u007bgraze\u007d\u007d damage on the miss.\u0060,'goodlog');}",
+            "if(graze){const actualGraze=sr12ApplyDamage(e,graze,w.damageType||c.weaponDamageType||'physical');log(\u0060Graze deals \u007b\u007bactualGraze\u007d\u007d damage on the miss.\u0060,'goodlog');}",
+            1,
+        ),
+        (
+            "function sr7ApplyMastery(e,c,weapon,hit,roll,damage){",
+            "function sr7ApplyMastery(e,c,weapon,hit,roll,damage,attackAbility=null){",
+            1,
+        ),
+        (
+            "case'Topple':{const dc=8+profBonus()+mod(c.stats[CLASSES[c.classId].primary]||10),r=die(20)+(mod(e.stats?.CON||e.stats?.STR||10));if(r<dc){sr7ApplyCondition(e,'prone',1,'Topple');log(\u0060Topple: \u007b\u007be.name\u007d\u007d falls prone (save \u007b\u007br\u007d\u007d vs DC \u007b\u007bdc\u007d\u007d).\u0060,'goodlog');}else log(\u0060\u007b\u007be.name\u007d\u007d resists Topple (\u007b\u007br\u007d\u007d vs DC \u007b\u007bdc\u007d\u007d).\u0060,'muted');break;}",
+            "case'Topple':{const ability=String(attackAbility||((WEAPONS[weapon]?.finesse&&mod(c.stats.DEX)>mod(c.stats.STR))?'DEX':(CLASSES[c.classId]?.primary||'STR'))),dc=8+profBonus()+mod(c.stats[ability]||10),saveRoll=die(20),saveBonus=sr12SaveBonus(e,'CON'),save=saveRoll+saveBonus,saveResult=sr25ResolveCreatureSavingThrow(e,'CON',[saveRoll],saveBonus,dc,{useLegendaryResistance:true});if(!saveResult.success){sr7ApplyCondition(e,'prone',1,'Topple');log(\u0060Topple: \u007b\u007be.name\u007d\u007d falls prone (CON save \u007b\u007bsave\u007d\u007d vs DC \u007b\u007bdc\u007d\u007d\u007b\u007bsaveResult.legendaryResistanceUsed?' — Legendary Resistance':''\u007d\u007d).\u0060,'goodlog');}else log(\u0060\u007b\u007be.name\u007d\u007d resists Topple (CON save \u007b\u007bsave\u007d\u007d vs DC \u007b\u007bdc\u007d\u007d).\u0060,'muted');break;}",
+            1,
+        ),
+        (
+            "case'Cleave':{if(c.cleaveUsed)break;const other=state.combat?.enemies?.find(x=>x!==e&&x.hp>0&&(x.distance||5)<=5);if(other){c.cleaveUsed=true;const ability=WEAPONS[weapon]?.finesse&&c.stats.DEX>c.stats.STR?'DEX':'STR',attack=die(20)+mod(c.stats[ability])+profBonus()+(WEAPONS[weapon]?.bonus||0)+(c.attackBuff||0);if(attack===20||(attack!==1&&attack>=other.ac)){let extra=rollDice(WEAPONS[weapon]?.damage||'1d6')+mod(c.stats[ability]);if(attack===20)extra+=rollDice(WEAPONS[weapon]?.damage||'1d6');if(sr7HasCondition(other,'petrified'))extra=Math.floor(extra/2);other.hp=Math.max(0,other.hp-extra);log(\u0060Cleave's second attack hits \u007b\u007bother.name\u007d\u007d for \u007b\u007bextra\u007d\u007d damage.\u0060,'goodlog');}else log(\u0060Cleave's second attack misses \u007b\u007bother.name\u007d\u007d.\u0060,'muted');}break;}",
+            "case'Cleave':{if(c.cleaveUsed)break;const other=state.combat?.enemies?.find(x=>x!==e&&x.hp>0&&(x.distance||5)<=5);if(other){c.cleaveUsed=true;const ability=String(attackAbility||((WEAPONS[weapon]?.finesse&&mod(c.stats.DEX)>mod(c.stats.STR))?'DEX':'STR')),attackBonus=mod(c.stats[ability])+profBonus()+(WEAPONS[weapon]?.bonus||0)+(c.attackBuff||0),attackRoll=die(20),attackTotal=attackRoll+attackBonus,attackHit=sr25AttackSuccess({r:attackRoll,total:attackTotal},other.ac),critical=attackHit&&(attackRoll===20||sr29CriticalOnHit(other,{hit:true,distance:Number(other.distance||5)}));if(attackHit){let extra=rollDice(WEAPONS[weapon]?.damage||'1d6')+mod(c.stats[ability]);if(critical)extra+=rollDice(WEAPONS[weapon]?.damage||'1d6');const applied=sr12ApplyDamage(other,extra,WEAPONS[weapon]?.damageType||c.weaponDamageType||'physical');log(\u0060Cleave's second attack hits \u007b\u007bother.name\u007d\u007d for \u007b\u007bapplied\u007d\u007d damage\u007bcritical?' (critical)':''\u007d\u007d.\u0060,'goodlog');}else log(\u0060Cleave's second attack misses \u007b\u007bother.name\u007d\u007d.\u0060,'muted');}break;}",
+            1,
+        ),
+        (
+            "case'Nick':if(c.offhandWeapon&&c.offhandWeaponLight&&!c.nickUsed){const off=WEAPONS[c.offhandWeapon]||WEAPONS.Dagger;const n=rollDice(off.damage)+Math.max(0,mod(c.stats.DEX));e.hp=Math.max(0,e.hp-n);c.nickUsed=true;log(\u0060Nick follow-up deals \u007b\u007bn\u007d\u007d damage to \u007b\u007be.name\u007d\u007d.\u0060,'goodlog');}break;",
+            "case'Nick':if(c.offhandWeapon&&c.offhandWeaponLight&&!c.nickUsed){const off=WEAPONS[c.offhandWeapon]||WEAPONS.Dagger,offAbility=off.finesse&&mod(c.stats.DEX)>mod(c.stats.STR)?'DEX':'STR',offBonus=mod(c.stats[offAbility])+profBonus()+(off.bonus||0)+(c.attackBuff||0),offMode=sr7AttackMode(c,e),offRoll=sr7RollD20(offMode),offTotal=offRoll+offBonus,offHit=sr25AttackSuccess({r:offRoll,total:offTotal},e.ac);c.nickUsed=true;if(offHit){const offCritical=offRoll===20||sr29CriticalOnHit(e,{hit:true,distance:Number(e.distance||5)});let n=rollDice(off.damage)+Math.max(0,mod(c.stats.DEX));if(offCritical)n+=rollDice(off.damage);const actual=sr12ApplyDamage(e,n,off.damageType||c.weaponDamageType||'physical');log(\u0060Nick follow-up hits \u007b\u007be.name\u007d\u007d for \u007b\u007bactual\u007d\u007d damage\u007boffCritical?' (critical)':''\u007d\u007d.\u0060,'goodlog');}else log(\u0060Nick follow-up misses \u007b\u007be.name\u007d\u007d.\u0060,'muted');}break;",
+            1,
+        ),
+    ]
+    for old_check, new_check, expected_count in legacy_combat_checks:
+        actual_count = base.count(old_check)
+        if actual_count != expected_count:
+            raise SystemExit(
+                f"Expected {expected_count} legacy solo-combat migrations for {old_check!r}, "
+                f"found {actual_count}; inspect the active Attack handler before rebuilding."
+            )
+        base = base.replace(old_check, new_check)
+
     # A monster can attack an Unconscious hero at 0 HP. Do not stop the
     # active V11 monster action or turn dispatcher merely because the hero is down.
     solo_v11_attack_guard = "const c=state.character;if(!e||c.hp<=0)return;"
