@@ -26,7 +26,7 @@ Trait discovery checks structured and text stat-block locations, including \`spe
 
 The creature receives a persisted \`_sr25LegendaryResistance\` state containing maximum, remaining, and used uses. A failed save spends exactly one use and changes the outcome to success. Successful saves, voluntary failures, disabled policy, and exhausted resources do not spend a use. The status helper reports the current counter. The reset helper restores the full allotment when a creature completes a Long Rest.
 
-The reset operation is exposed as a deterministic service. Solo Realms does not yet have a complete persistent lifecycle for monsters taking Long Rests between encounters; callers that model such a rest must invoke the reset helper. The current game AI uses the resistance automatically for failed saves at the explicitly enabled monster call sites; nuanced Director tactics for deciding which failures justify spending a scarce use remain future work.
+The reset operation is exposed as a deterministic service. The full-gap-closure branch also exposes the parsed counter and an explicit per-creature 'Mark Long Rest completed' control in Condition Management. This avoids silently resetting an enemy because the party rested, but it still relies on the DM/player to record an enemy's completed rest; a complete persistent encounter/world lifecycle for monsters taking Long Rests between encounters remains open. The current game AI uses the resistance automatically for failed saves at the explicitly enabled monster call sites; nuanced Director tactics for deciding which failures justify spending a scarce use remain future work.
 
 ## Regression evidence
 
@@ -36,4 +36,4 @@ Run the complete regression suite with \`bash tests/run_v18.sh\`.
 
 ## Remaining acceptance criteria
 
-V28 does not claim complete saving-throw parity. The one-shot Adventure-page voluntary-failure control has been added on the gap-closure branch but still needs final automated and live UI acceptance; contextual save-time prompting, creature Long Rest lifecycle integration, tactical Legendary Resistance selection, and the remaining saving-throw call-site/feature audit are still open.
+V28 does not claim complete saving-throw parity. The one-shot Adventure-page voluntary-failure control and explicit per-creature Legendary Resistance reset control have been added on the gap-closure branch but still need final automated and live UI acceptance; contextual save-time prompting, automatic encounter/world Long Rest lifecycle integration, tactical Legendary Resistance selection, and the remaining saving-throw call-site/feature audit are still open.
