@@ -312,11 +312,12 @@ function sr29CriticalOnHit(target,options={}) {
     (sr29Has(target,'paralyzed')||sr29Has(target,'unconscious'));
 }
 function sr29CanMoveToward(actor,target) {
-  if (!sr29Has(actor,'frightened') || !sr29FrightSourceVisible(actor,{})) return true;
-  const effect=sr29Entries(actor).find(x=>x.name==='frightened');
-  const source=String(effect?.sourceId||effect?.sourceName||'');
-  const targetId=String(target?.id||target?.name||'');
-  return !source || source!==targetId;
+  const targetIds=[target?.id,target?.name].filter(value=>value!==undefined&&value!==null&&String(value).trim()).map(String);
+  if(!targetIds.length)return true;
+  return !sr29Entries(actor).filter(item=>item.name==='frightened').some(effect=>{
+    const sourceIds=[effect.sourceId,effect.sourceName].filter(value=>value!==undefined&&value!==null&&String(value).trim()).map(String);
+    return sourceIds.some(sourceId=>targetIds.includes(sourceId));
+  });
 }
 function sr29CannotHarm(actor,target) {
   if (!sr29Has(actor,'charmed')) return false;
@@ -392,7 +393,7 @@ function sr29DistanceBetween(a,b,options={}) {
 }
 function sr29FrightenedMovementBlocked(actor,from,to,snapshot=state) {
   if(!actor||!from||!to)return false;
-  const effects=sr29Entries(actor).filter(item=>item.name==='frightened'&&item.sourceVisible===true);
+  const effects=sr29Entries(actor).filter(item=>item.name==='frightened');
   if(!effects.length)return false;
   const participants=sr29CombatParticipants(snapshot);
   for(const effect of effects){
@@ -876,7 +877,7 @@ if(typeof sr10EnemyMove==='function'){
     if(!sr29CanMove(actor))return false;
     const goal=state?.combat?.heroPos;
     if(goal&&actor?.pos&&sr29FrightenedMovementBlocked(actor,actor.pos,goal,state)){
-      log((actor.name||'The creature')+' cannot willingly move closer to the visible source of its Fear.','muted');return false;
+      log((actor.name||'The creature')+' cannot willingly move closer to the source of its Fear.','muted');return false;
     }
     const base=Number(actor?.baseSpeed||actor?.speed||30),exhaustion=Math.max(0,Math.min(6,Math.floor(Number(actor?.exhaustion)||0)));
     const otherSpeedPenalty=Math.max(0,Number(actor?.speedPenalty)||0);
@@ -895,7 +896,7 @@ if(typeof sr12EnemyStep==='function'){
       actor.speed=Math.max(0,base-5*exhaustion-Math.max(0,Number(actor.speedPenalty)||0));
     }
     if(actor?.pos&&goal&&sr29FrightenedMovementBlocked(actor,actor.pos,goal,state)){
-      log((actor.name||'The creature')+' cannot willingly move closer to the visible source of its Fear.','muted');return false;
+      log((actor.name||'The creature')+' cannot willingly move closer to the source of its Fear.','muted');return false;
     }
     const result=sr29PriorEnemyStep.apply(this,args);
     sr29ReconcileCombatGrapples();
