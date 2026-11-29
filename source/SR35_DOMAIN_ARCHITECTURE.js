@@ -230,18 +230,23 @@ function sr35AppendEvent(operation,trace,before,after,metadata={}){
  if(!difference)return null;
  const ledger=sr35EnsureLedger();
  if(!ledger)throw new Error('V35 domain ledger is malformed; mutation cannot be committed.');
- const sequence=ledger.nextSequence++;
+ if(ledger.events.length>=SR35_MAX_EVENTS&&ledger.archive.length>=SR35_MAX_ARCHIVE)
+  throw new Error('domain-ledger-capacity-reached: event archive is full; refusing to discard history.');
+ const sequence=ledger.nextSequence;
  const rules=sr35RulesSnapshot(metadata);
  const event={
-  id:'domain-event:'+sequence,sequence,ledgerRevision:++ledger.revision,
+  id:'domain-event:'+sequence,sequence,ledgerRevision:ledger.revision+1,
   operation:String(operation).slice(0,100),operationPath:(trace||[]).slice(0,24).map(x=>String(x).slice(0,100)),
   transactionId:typeof SR33_ACTIVE_TX!=='undefined'&&SR33_ACTIVE_TX?String(SR33_ACTIVE_TX.id||''):null,
   recordedAt:new Date().toISOString(),rules,
   actorChanges:difference.actors,campaignChanges:difference.campaign
  };
+ ledger.nextSequence=sequence+1;ledger.revision++;
  ledger.events.push(event);
- while(ledger.events.length>SR35_MAX_EVENTS)ledger.archive.push(ledger.events.shift());
- while(ledger.archive.length>SR35_MAX_ARCHIVE)ledger.archive.shift();
+ if(ledger.events.length>SR35_MAX_EVENTS){
+  if(ledger.archive.length>=SR35_MAX_ARCHIVE)throw new Error('domain-ledger-capacity-reached: event archive is full; refusing to discard history.');
+  ledger.archive.push(ledger.events.shift());
+ }
  return event;
 }
 function sr35PlanResourceSpend(input={}){
@@ -574,16 +579,18 @@ function sr35CompactTransactions(){
  if(!ledger||!Array.isArray(ledger.transactions)||!Array.isArray(ledger.events))return false;
  if(ledger.transactions.length<4500&&ledger.events.length<4500)return false;
  const count=Math.max(0,ledger.transactions.length-2500);if(!count)return false;
+ const archive=sr35EnsureLedger()?.transactionArchive;if(!Array.isArray(archive))throw new Error('V35 transaction archive is unavailable.');
+ // Never evict idempotency tombstones. When the archive is full, leave the active
+ // V33 journal intact; V33 will stop accepting writes at its configured capacity.
+ if(archive.length+count>SR35_MAX_ARCHIVE)return false;
  const removed=ledger.transactions.splice(0,count),ids=new Set(removed.map(tx=>String(tx.id||'')));
  const removedEvents=ledger.events.filter(event=>ids.has(String(event.transactionId||'')));
  ledger.events=ledger.events.filter(event=>!ids.has(String(event.transactionId||'')));
- const archive=sr35EnsureLedger()?.transactionArchive;if(!Array.isArray(archive))throw new Error('V35 transaction archive is unavailable.');
  for(const tx of removed){
   const event=removedEvents.find(item=>String(item.transactionId||'')===String(tx.id||''))||null;
   archive.push({id:String(tx.id||''),actionId:String(tx.actionId||''),idempotencyKey:String(tx.idempotencyKey||''),
    fingerprint:String(tx.fingerprint||''),revision:Number(tx.revision)||0,commandTypes:sr35Copy(tx.commandTypes||[]),event:sr35Copy(event)});
  }
- while(archive.length>SR35_MAX_ARCHIVE)archive.shift();
  return true;
 }
 function sr35InstallTransactionCompaction(){
