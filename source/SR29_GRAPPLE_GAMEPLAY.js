@@ -1860,8 +1860,7 @@ function sr29InitiativeIsAlly(item,snapshot=state){
   const entry=item?.entry,actor=item?.actor;
   if(!entry||!actor)return false;
   const faction=String(entry.faction||entry.side||actor.faction||actor.side||'').trim().toLowerCase();
-  if(['enemy','hostile','monster','opponent'].includes(faction))return false;
-  if(['ally','allies','friendly','hero','heroes','party','player','players','companion'].includes(faction))return true;
+  if(faction)return ['ally','allies','friendly','hero','heroes','party','player','players','companion'].includes(faction);
   const kind=String(entry.kind||'').toLowerCase();
   if(['hero','player','companion','ally','friendly'].includes(kind))return true;
   const id=item.id;
