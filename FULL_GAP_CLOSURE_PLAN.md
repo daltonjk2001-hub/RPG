@@ -226,3 +226,9 @@ The following targeted changes have been made on `feature/full-system-gap-closur
 - Added `sr25ResolveGroupAbilityCheck`: each participant resolves through the shared typed V25 ability-check resolver with their own skill/ability/modifier and Advantage/Disadvantage; the group succeeds when at least half succeed.
 - Added `sr25ResolveOpposedAbilityChecks`: two typed ability-check totals are compared, and a tie returns no winner rather than silently favoring either side.
 - Added unexecuted scenarios for 2-of-3 success, 1-of-3 failure, participant Advantage/Disadvantage, opposed winner/tie, and malformed input. The helpers are not yet connected to every group stealth, social contest, chase, grapple, or Director call site, so ability-check coverage remains Partial.
+
+
+### Multiclass proficiency derivation increment
+
+- Added `sr25CharacterLevel`: uses a valid explicit total character level, otherwise sums `classLevels` entries. Skill proficiency/Expertise now uses that derived total when the cached `level` field is missing. Added unexecuted tests for a 2 Fighter / 3 Rogue character deriving level 5 and for a valid explicit total level taking precedence over stale class-level values.
+- This does not complete multiclass class features, spell-slot progression, or every level-dependent consumer; those remain open.
