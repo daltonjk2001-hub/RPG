@@ -321,39 +321,57 @@ function sr33Restore(snapshot){
 }
 function sr33FlushEffects(){
  const stats={persisted:false,rendered:false,broadcast:false,synced:false,narrated:false};
- const queued=kind=>Array.isArray(SR33_ACTIVE_TX?.effects?.[kind])?SR33_ACTIVE_TX.effects[kind]:[];
+ const effects=SR33_ACTIVE_TX?.effects;
+ if(!effects)return stats;
  const invoke=(kind,call)=>{
   SR33_FLUSHING_KIND=kind;
   try{return (call?.fn||SR33_SIDE_EFFECTS[kind])?.apply(call?.receiver,call?.args||[]);}
   finally{SR33_FLUSHING_KIND='';}
  };
+ const persist=()=>{
+  const calls=effects.save.splice(0);
+  const call=calls[calls.length-1]||{fn:SR33_SIDE_EFFECTS.save,args:[],receiver:null};
+  if(typeof call.fn!=='function')return;
+  try{invoke('save',call);stats.persisted=true;SR33_EFFECT_STATS.savesFlushed++;}
+  catch(error){
+   stats.saveError=String(error?.message||error);
+   throw new Error('transaction-persistence-failed: '+stats.saveError);
+  }
+ };
  SR33_FLUSHING=true;
  try{
-  if(typeof SR33_SIDE_EFFECTS.save==='function'){
+  let saveRequired=typeof SR33_SIDE_EFFECTS.save==='function';
+  let steps=0;
+  while(saveRequired||effects.save.length||effects.calls.length||effects.render.length){
+   if(++steps>1000){stats.effectQueueTruncated=true;break;}
+   if(saveRequired||effects.save.length){
+    persist();
+    saveRequired=false;
+    continue;
+   }
+   if(effects.calls.length){
+    const call=effects.calls.shift();
+    try{
+     invoke(call.kind,call);
+     if(call.kind==='sync'){stats.synced=true;SR33_EFFECT_STATS.syncsFlushed++;}
+     else if(call.kind==='broadcast'){stats.broadcast=true;SR33_EFFECT_STATS.broadcastsFlushed++;}
+    }catch(error){
+     const key=call.kind==='sync'?'sync':call.kind==='broadcast'?'broadcast':'effect';
+     stats[key+'Error']=String(error?.message||error);
+    }
+    continue;
+   }
+   if(effects.render.length){
+    const calls=effects.render.splice(0);
+    const call=calls[calls.length-1];
+    try{invoke('render',call);stats.rendered=true;SR33_EFFECT_STATS.rendersFlushed++;}
+    catch(error){stats.renderError=String(error?.message||error);}
+    continue;
+   }
+  }
+  if(effects.narration){
    try{
-    const calls=queued('save');
-    invoke('save',calls[calls.length-1]||{fn:SR33_SIDE_EFFECTS.save,args:[],receiver:null});
-    stats.persisted=true;SR33_EFFECT_STATS.savesFlushed++;
-   }catch(error){stats.saveError=String(error?.message||error);throw new Error('transaction-persistence-failed: '+stats.saveError);}
-  }
-  const syncCalls=queued('sync');
-  if(syncCalls.length){
-   try{for(const call of syncCalls)invoke('sync',call);stats.synced=true;SR33_EFFECT_STATS.syncsFlushed+=syncCalls.length;}
-   catch(error){stats.syncError=String(error?.message||error);}
-  }
-  const broadcastCalls=queued('broadcast');
-  if(broadcastCalls.length){
-   try{for(const call of broadcastCalls)invoke('broadcast',call);stats.broadcast=true;SR33_EFFECT_STATS.broadcastsFlushed+=broadcastCalls.length;}
-   catch(error){stats.broadcastError=String(error?.message||error);}
-  }
-  const renderCalls=queued('render');
-  if(renderCalls.length){
-   try{invoke('render',renderCalls[renderCalls.length-1]);stats.rendered=true;SR33_EFFECT_STATS.rendersFlushed++;}
-   catch(error){stats.renderError=String(error?.message||error);}
-  }
-  if(SR33_ACTIVE_TX?.effects?.narration){
-   try{
-    const deferred=SR33_ACTIVE_TX.effects.narration;
+    const deferred=effects.narration;
     deferred.original.apply(null,deferred.args);
     stats.narrated=true;
    }catch(error){stats.narrationError=String(error?.message||error);}
@@ -364,8 +382,18 @@ function sr33FlushEffects(){
 function sr33DeferEffect(kind,prior,args,receiver){
  if(typeof prior!=='function')return undefined;
  if(SR33_ACTIVE_TX&&(!SR33_FLUSHING||SR33_FLUSHING_KIND!==kind)){
-  if(!Array.isArray(SR33_ACTIVE_TX.effects[kind]))SR33_ACTIVE_TX.effects[kind]=[];
-  SR33_ACTIVE_TX.effects[kind].push({fn:prior,args:Array.isArray(args)?args:[],receiver});
+  const effects=SR33_ACTIVE_TX.effects;
+  const call={kind,fn:prior,args:Array.isArray(args)?args:[],receiver};
+  if(kind==='save'){
+   if(!Array.isArray(effects.save))effects.save=[];
+   effects.save.push(call);
+  }else if(kind==='render'){
+   if(!Array.isArray(effects.render))effects.render=[];
+   effects.render.push(call);
+  }else{
+   if(!Array.isArray(effects.calls))effects.calls=[];
+   effects.calls.push(call);
+  }
   return true;
  }
  return prior.apply(receiver,args);
@@ -409,7 +437,7 @@ function sr33RunTransaction(requestInput,planInput,execute){
  const previousRevision=ledger.revision;
  const tx={
   id:sr33Id('transaction'),request,commands:plan.commands.map(sr33Clone),
-  nestedCalls:0,effects:{save:[],render:[],broadcast:[],sync:[],narration:null}
+  nestedCalls:0,effects:{save:[],render:[],calls:[],narration:null}
  };
  SR33_ACTIVE_TX=tx;
  let result;
