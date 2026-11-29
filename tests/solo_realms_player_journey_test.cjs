@@ -33,8 +33,7 @@ function restore(snapshot,label){
 try{
  // Journey A: a genuinely new player, low-level character, connected multi-scene campaign.
  let main=reset(1,'new'),g=T.state.campaign.sr20;
- main.detail='Ask Mara Venn about the cistern, inspect the old watchtower, ask Mara Venn for the iron gate key, unlock the iron gate';
- main.goal=4;main.progress=0;main.status='active';main.progressKeys=[];
+ main.detail='Ask Mara Venn about the cistern, travel to the old watchtower, inspect the old watchtower, ask Mara Venn for the iron gate key, unlock the iron gate';main.goal=5;main.progress=0;main.status='active';main.progressKeys=[];
  assert('A first-level new player receives the new-player guidance profile',T21.playerStage()==='new'&&T21.directorContext().campaign.gameplayV21.playerExperience==='new');
  assert('The first-session guide is available before the first action',T21.tutorial().includes('First-session guide'));
  const firstTalk=T.resolve('I ask Mara Venn about the cistern.');
@@ -43,27 +42,28 @@ try{
  const watchBefore=g.clock.watch,foodBefore=T.state.character.inventory.find(x=>x.name==='Rations').count,waterBefore=T.state.character.inventory.find(x=>x.name==='Waterskin').count;
  const travel=T.resolve('We travel onward one watch to the old watchtower.');
  assert('Safe travel moves the campaign clock without demanding a check',travel.noRoll===true&&g.clock.watch===watchBefore+1);
+ assert('Travel to the named watchtower counts as a meaningful objective step',main.progress===2&&main.status==='active');
  assert('A journey consumes carried food and water consistently',T.state.character.inventory.find(x=>x.name==='Rations').count===foodBefore-1&&T.state.character.inventory.find(x=>x.name==='Waterskin').count===waterBefore-1);
  T.state.campaign.location='Old Watchtower';
  const inspection=T.resolve('I inspect the old watchtower for a concealed cistern entrance.',{roll:18});
- assert('A meaningful exploration scene uses a check and can advance the connected objective',inspection.noRoll===false&&inspection.success===true&&inspection.mode==='exploration'&&main.progress===2);
+ assert('A meaningful exploration scene uses a check and can advance the connected objective',inspection.noRoll===false&&inspection.success===true&&inspection.mode==='exploration'&&main.progress===3);
  assert('A successful discovery becomes a persistent lead',g.leads.some(x=>x.status==='unresolved'&&/watchtower|cistern/i.test(x.text)));
  const failedGate=T.resolve('I pick the locked iron cistern gate without the key.',{roll:1,dc:25});
  const failure=g.consequences.find(x=>x.status==='unresolved');
  assert('A failed risky approach creates a recorded complication',failedGate.noRoll===false&&failedGate.success===false&&!!failure);
- assert('A failed attempt does not falsely advance the main objective',main.progress===2&&main.status==='active');
+ assert('A failed attempt does not falsely advance the main objective',main.progress===3&&main.status==='active');
  assert('The player can see the failed approach and its recovery route',T.panel().includes('Outstanding complications')&&T.panel().includes('Mark addressed'));
  const sessionOne=T18.snapshot('Player journey · end of session one');
- assert('Session-one save retains objective, travel, NPC, event and failure state',restore(sessionOne,'Session-one journey save')&&T.state.campaign.sr20.objectives.find(x=>x.type==='main')?.progress===2&&T.state.campaign.sr20.consequences.some(x=>x.id===failure.id&&x.status==='unresolved')&&T.state.campaign.sr23.events.length>=4&&T.state.campaign.sr21.onboarding.playerExperience==='new');
+ assert('Session-one save retains objective, travel, NPC, event and failure state',restore(sessionOne,'Session-one journey save')&&T.state.campaign.sr20.objectives.find(x=>x.type==='main')?.progress===3&&T.state.campaign.sr20.consequences.some(x=>x.id===failure.id&&x.status==='unresolved')&&T.state.campaign.sr23.events.length>=4&&T.state.campaign.sr21.onboarding.playerExperience==='new');
  main=T.state.campaign.sr20.objectives.find(x=>x.type==='main');g=T.state.campaign.sr20;
  const address=T20.closeItem(failure.id,'consequences');
  assert('The next session can explicitly address the previous session complication',address===true&&g.consequences.find(x=>x.id===failure.id)?.status==='resolved');
  const keyQuestion=T.resolve('I ask Mara Venn for the iron key to the cistern gate.');
- assert('A distinct routine conversation advances the next objective step in session two',keyQuestion.noRoll===true&&main.progress===3&&main.status==='active');
+ assert('A distinct routine conversation advances the next objective step in session two',keyQuestion.noRoll===true&&main.progress===4&&main.status==='active');
  const unlock=T.resolve('I use Mara Venn’s iron key to unlock the cistern gate.',{roll:18,dc:15});
- assert('The recovered approach completes the main objective through normal action resolution',unlock.noRoll===false&&unlock.success===true&&main.progress===4&&main.status==='completed');
- assert('Main-quest state and campaign milestone state agree after completion',T.state.campaign.mainQuest.progress===4&&T.state.campaign.flags?.sr20MainObjectiveCompleted===true&&g.legacy.completedObjectives===1&&g.legacy.renown===10);
- const continuation=T20.setObjective('Map the underground channels','Inspect the remaining underground channels and mark their water flow.',2);
+ assert('The recovered approach completes the main objective through normal action resolution',unlock.noRoll===false&&unlock.success===true&&main.progress===5&&main.status==='completed');
+ assert('Main-quest state and campaign milestone state agree after completion',T.state.campaign.mainQuest.progress===5&&T.state.campaign.flags?.sr20MainObjectiveCompleted===true&&g.legacy.completedObjectives===1&&g.legacy.renown===10);
+ const continuation=T21.setObjective('Map the underground channels','Inspect the remaining underground channels and mark their water flow.',2);
  const sessionTwoPanel=T.panel();
  assert('A player can define the next campaign objective without a forced quest transition',continuation.status==='active'&&sessionTwoPanel.includes('Session direction')&&sessionTwoPanel.includes('Map the underground channels'));
  const firstChannel=T.resolve('I inspect the first underground channel and its water flow.',{roll:18,dc:15});
