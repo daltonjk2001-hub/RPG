@@ -212,6 +212,20 @@ def build_runtime() -> str:
         "const roll=sr11RollAttack(base+(pack?2:0),enemy,c,true),cover=sr11Cover(target.pos,enemy.pos),ac=sr4WithCharRead(player,computeAC)+(c.buffRounds>0?2:0)+cover,hit=sr25AttackSuccess(roll,ac),critical=roll.r===20||(hit&&sr29CriticalOnHit(c,{hit,distance}));enemy._sr29LastAttackAdvantage=roll.adv===true;enemy._sr29LastAttackCritical=critical;",
     )
 
+    # Do not consume the hero Action until the active V11 attack has passed
+    # target, weapon-range, melee-reach, and line-of-sight validation.
+    grid_attack_action_commit = "state.character.actionSpent=true;sr11HeroAttack();"
+    if base.count(grid_attack_action_commit) != 1:
+        raise SystemExit("Expected one Action commit in the active V11 grid attack wrapper.")
+    base = base.replace(grid_attack_action_commit, "sr11HeroAttack();")
+    grid_attack_validation = "if(!sr11HasLOS(b.heroPos,e.pos)){toast('A solid obstacle blocks line of sight.');return;}const ability="
+    if base.count(grid_attack_validation) != 1:
+        raise SystemExit("Expected one active V11 attack line-of-sight validation point.")
+    base = base.replace(
+        grid_attack_validation,
+        "if(!sr11HasLOS(b.heroPos,e.pos)){toast('A solid obstacle blocks line of sight.');return;}c.actionSpent=true;const ability=",
+    )
+
     # Bring the active V11/V13.7 attack-mode wrapper into condition parity
     # with V29. Keep its Dodge, invisibility, ranged-threat, outline and Bardic
     # Inspiration integrations, while adding source-aware Frightened and the
