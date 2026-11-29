@@ -191,7 +191,7 @@ function sr31WeaponProfile(actor,distance=0){
 }"""
     if base.count("(()=>{\n'use strict';\n") != 1:
         raise SystemExit("Expected one V17 application-scope opening for the V31 range-profile prelude.")
-    base = base.replace("(()=>{\n'use strict';\n", "(()=>{\n'use strict';\n" + v31_weapon_profile_prelude + "\\n", 1)
+    base = base.replace("(()=>{\n'use strict';\n", "(()=>{\n'use strict';\n" + v31_weapon_profile_prelude + "\n", 1)
 
 
     # V29: retain each condition application independently and expire it through
