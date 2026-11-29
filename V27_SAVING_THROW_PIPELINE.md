@@ -78,7 +78,7 @@ The V18 active-effect wrapper was corrected so adding a temporary saving-throw b
 ## Still partial / not claimed complete
 
 1. Legendary Resistance and other monster-specific save exceptions do not yet have a complete structured resource/effect transaction.
-2. The player-facing option to voluntarily fail a saving throw is not yet wired through the UI/Director request contract.
+2. A one-shot Adventure-page voluntary-failure control has now been added on the full-gap-closure branch and feeds the existing V28 save-choice contract. Contextual save-time prompting and final automated/live acceptance remain open.
 3. The exhaustive V17 direct-save inventory is limited to the six identified manual paths plus the `sr133HeroSave` and `sr14SavingThrow` service paths. New or obscure feature-specific saves may still exist.
 4. Damage-on-save ordering, half-damage rounding, resistance/vulnerability/immunity, temporary HP and condition expiry need a single end-to-end effect pipeline.
 5. Real browser/device, solo campaign, and two-device multiplayer playtests remain release requirements.
