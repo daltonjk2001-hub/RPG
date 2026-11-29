@@ -25,6 +25,7 @@ Solo Realms is a free, offline-first D&D-inspired campaign game. V18.1 remains t
 - `V27_SAVING_THROW_PIPELINE.md` — the migrated ordinary save paths, missing-ability and condition auto-failure rules, and death-save boundary.
 - `V25_D20_RULES_AUDIT.md` — known d20 discrepancy inventory and active/legacy call-path audit.
 - `DND_RULES_COVERAGE.md` — status dashboard mapping core D&D rules to code owners, tests and outstanding acceptance criteria.
+- `FULL_GAP_CLOSURE_PLAN.md` — full-system implementation program and completion gates before final testing.
 - `V23_DM_DESIGN.md` — adjudication policy, design rationale, research references, and explicit limitations.
 - `source/SR20_GAMEPLAY_ENGINE.js` — additive V20 gameplay implementation.
 - `V18_CHANGELOG.md` — V18 and V18.1 changes.
