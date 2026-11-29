@@ -48,6 +48,7 @@ The new suites are wired into `bash tests/run_v18.sh`. The release-integrity sui
 The latest end-to-end playability pass adds three player-facing safeguards:
 
 - New-player onboarding remains available regardless of the character's level, advances using the player's detected intent even when routine dialogue resolves without a roll, and can still be dismissed.
+- Player experience is now stored separately from character level. The Adventure screen offers an editable preference from new player through expert/10+ years; the Director uses it for guidance while retaining the transparent character-level estimate until the player chooses. The preference is included in campaign context and Save Center persistence.
 - A story objective can advance through a meaningful routine action that does not require a check. Common action paraphrases are normalized for same-day duplicate protection; merely mentioning objective-related words, unrelated actions, and rests do not advance it.
 - Failed actions remain visible in the Adventure screen as unresolved complications, with a control to mark them addressed. The active story goal or an explicit open-ended direction is surfaced as the session focus; completing the main goal presents a clear next step without forcing a new quest.
 - Context words such as “hidden” or “secret” no longer force a roll by themselves during ordinary dialogue; risk is determined by the attempted action and its actual stakes. Exploration and other risky attempts retain their check requirements.

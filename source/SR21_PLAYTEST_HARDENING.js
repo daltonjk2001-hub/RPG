@@ -5,6 +5,7 @@ const SR21_VERSION='21.0.0';
 const SR21_WORLD_CLOCK_CONTRACT='four-hour-watches-v1';
 const SR21_DIFFICULTIES={trivial:5,routine:8,standard:12,hard:16,expert:20,legendary:25};
 const SR21_SKILLS=['Acrobatics','Animal Handling','Arcana','Athletics','Deception','History','Insight','Intimidation','Investigation','Medicine','Nature','Perception','Performance','Persuasion','Religion','Sleight of Hand','Stealth','Survival'];
+const SR21_PLAYER_EXPERIENCES=['auto','new','learning','developing','experienced','veteran','expert'];
 const SR21_TUTORIAL_STEPS=[
  {mode:'exploration',title:'Look closely',hint:'Search the area, inspect a clue, or follow tracks. Describe the action naturally.'},
  {mode:'social',title:'Speak with someone',hint:'Talk to an NPC, ask a question, negotiate, or read their motives.'},
@@ -25,7 +26,7 @@ function sr21EnsureCampaign(){
  g.reputation=g.reputation&&typeof g.reputation==='object'?g.reputation:{};
  g.milestones=Array.isArray(g.milestones)?g.milestones:[];g.archived=!!g.archived;
  const prior=g.onboarding&&typeof g.onboarding==='object'?g.onboarding:{};
- g.onboarding={step:Number.isInteger(prior.step)?prior.step:0,complete:prior.complete===undefined?!!prior.completed:!!prior.complete,hidden:!!prior.hidden};
+ g.onboarding={step:Number.isInteger(prior.step)?prior.step:0,complete:prior.complete===undefined?!!prior.completed:!!prior.complete,hidden:!!prior.hidden,playerExperience:SR21_PLAYER_EXPERIENCES.includes(prior.playerExperience)?prior.playerExperience:'auto'};
  g.onboarding.step=Math.max(0,Math.min(SR21_TUTORIAL_STEPS.length,g.onboarding.step));
  sr21EnsureLegacy();
  return g;
@@ -329,7 +330,9 @@ function sr21GameplayPanel(){
   const start=html.indexOf('<div class="field"><label for="'+id+'">');
   if(start>=0){const end=html.indexOf('</div>',start);if(end>=0)html=html.slice(0,start)+html.slice(end+6);}
  }
- const controls='<div class="two-col"><div class="field"><label for="sr21-skill">Skill check</label><select id="sr21-skill"><option value="auto" selected>Director chooses</option>'+SR21_SKILLS.map(x=>'<option value="'+x+'">'+x+'</option>').join('')+'</select></div><div class="field"><label for="sr21-difficulty">Challenge</label><select id="sr21-difficulty">'+sr21DifficultyOptions()+'</select></div><div class="field"><label for="sr21-roll-mode">Roll conditions</label><select id="sr21-roll-mode"><option value="normal" selected>Normal roll</option><option value="advantage">Advantage</option><option value="disadvantage">Disadvantage</option></select></div><div class="field"><label for="sr21-objective">Objective focus</label><select id="sr21-objective">'+sr21ObjectiveOptions()+'</select></div></div>';
+ const g=sr21EnsureCampaign(),experience=String(g?.onboarding?.playerExperience||'auto');
+ const experienceOptions=[['auto','Choose experience · automatic estimate'],['new','New to tabletop RPGs'],['learning','Learning the basics'],['developing','Comfortable with core play'],['experienced','Experienced player'],['veteran','Veteran · many years of play'],['expert','Expert · 10+ years / game master']].map(([value,label])=>'<option value="'+value+'"'+(experience===value?' selected':'')+'>'+label+'</option>').join('');
+ const controls='<div class="two-col"><div class="field"><label for="sr21-player-experience">Your tabletop experience</label><select id="sr21-player-experience">'+experienceOptions+'</select><p class="muted smalltext">This describes you, not your character’s level. It changes how much guidance the Director provides.</p></div><div class="field"><label for="sr21-skill">Skill check</label><select id="sr21-skill"><option value="auto" selected>Director chooses</option>'+SR21_SKILLS.map(x=>'<option value="'+x+'">'+x+'</option>').join('')+'</select></div><div class="field"><label for="sr21-difficulty">Challenge</label><select id="sr21-difficulty">'+sr21DifficultyOptions()+'</select></div><div class="field"><label for="sr21-roll-mode">Roll conditions</label><select id="sr21-roll-mode"><option value="normal" selected>Normal roll</option><option value="advantage">Advantage</option><option value="disadvantage">Disadvantage</option></select></div><div class="field"><label for="sr21-objective">Objective focus</label><select id="sr21-objective">'+sr21ObjectiveOptions()+'</select></div></div>';
  const marker='<div class="field"><label for="sr20-action-text">';if(html.includes(marker))html=html.replace(marker,controls+marker);
  const goalMarker='<button class="btn" type="submit">Add objective</button>';
  if(html.includes(goalMarker))html=html.replace(goalMarker,'<div class="field"><label for="sr21-objective-goal">Progress steps</label><input id="sr21-objective-goal" type="number" min="1" max="10" value="2"></div>'+goalMarker);
@@ -340,7 +343,16 @@ function sr21TutorialPanel(){
  const step=SR21_TUTORIAL_STEPS[g.onboarding.step];if(!step)return '';
  return '<section class="card" id="sr21-first-session"><div class="eyebrow">First-session guide · '+(g.onboarding.step+1)+' of '+SR21_TUTORIAL_STEPS.length+'</div><h3>'+esc(step.title)+'</h3><p>'+esc(step.hint)+'</p><div class="item-actions"><button class="btn" type="button" data-sr21-action="skip-tutorial">I know the basics · hide guide</button></div></section>';
 }
+function sr21SetPlayerExperience(value){
+ const stage=String(value||'auto').trim().toLowerCase();
+ if(!SR21_PLAYER_EXPERIENCES.includes(stage))throw new Error('Choose a valid player-experience level.');
+ const g=sr21EnsureCampaign();if(!g)throw new Error('Start a campaign before changing player guidance.');
+ g.onboarding.playerExperience=stage;try{save();}catch(error){}
+ return stage;
+}
 function sr21PlayerStage(ch=state?.character){
+ const selected=String(state?.campaign?.sr21?.onboarding?.playerExperience||'auto');
+ if(selected!=='auto'&&SR21_PLAYER_EXPERIENCES.includes(selected))return selected;
  const level=Math.max(1,Number(ch?.level)||1);
  if(level>=20)return Number(ch?.sr21Legacy?.xp)>0?'legacy':'expert';
  if(level>=15)return 'veteran';
@@ -375,12 +387,17 @@ const sr21ContextBase=srAIContext;
 srAIContext=function(){
  const x=sr21ContextBase(),g=sr21EnsureCampaign(),l=sr21EnsureLegacy();
  x.campaign=x.campaign||{};
- x.campaign.gameplayV21={version:SR21_VERSION,playerStage:sr21PlayerStage(state.character),reputation:g?.reputation||{},legacy:{xp:l?.xp||0,rank:l?.rank||0,title:l?.title||'Unrecorded',archives:l?.archivedCampaigns?.slice(0,10)||[]},onboarding:g?.onboarding||null};
+ x.campaign.gameplayV21={version:SR21_VERSION,playerStage:sr21PlayerStage(state.character),playerExperience:g?.onboarding?.playerExperience||'auto',reputation:g?.reputation||{},legacy:{xp:l?.xp||0,rank:l?.rank||0,title:l?.title||'Unrecorded',archives:l?.archivedCampaigns?.slice(0,10)||[]},onboarding:g?.onboarding||null};
  return x;
 };
+app.addEventListener('change',function(e){
+ const field=e.target?.closest?.('#sr21-player-experience');if(!field)return;
+ try{sr21SetPlayerExperience(field.value);if(typeof toast==='function')toast('Director guidance updated.');}
+ catch(error){if(typeof toast==='function')toast(error.message||'Could not update player guidance.');}
+},true);
 app.addEventListener('click',function(e){
  const b=e.target?.closest?.('[data-sr21-action]');if(!b)return;
  if(b.dataset.sr21Action==='skip-tutorial'){const g=sr21EnsureCampaign();if(g?.onboarding){g.onboarding.hidden=true;save();render();}return;}
  if(b.dataset.sr21Action==='archive')sr21ArchiveCampaign();
 },true);
-globalThis.__SR21_TEST={version:SR21_VERSION,ensure:sr21EnsureCampaign,legacy:sr21EnsureLegacy,awardLegacy:sr21AwardLegacyXP,archive:sr21ArchiveCampaign,inferMode:sr21InferMode,skillBonus:sr21SkillBonus,situationDC:sr21SituationDC,explicitDifficulty:sr21ExplicitDifficulty,playerStage:sr21PlayerStage,resolve:sr21ResolvePlayerAction,resolveOptions:sr21ResolveOptions,setObjective:sr21SetObjective,tutorial:sr21TutorialPanel,panel:sr21GameplayPanel,objectiveOptions:sr21ObjectiveOptions,directorContext:srAIContext,get state(){return state;},set state(v){state=v;}};
+globalThis.__SR21_TEST={version:SR21_VERSION,ensure:sr21EnsureCampaign,legacy:sr21EnsureLegacy,awardLegacy:sr21AwardLegacyXP,archive:sr21ArchiveCampaign,inferMode:sr21InferMode,skillBonus:sr21SkillBonus,situationDC:sr21SituationDC,explicitDifficulty:sr21ExplicitDifficulty,playerStage:sr21PlayerStage,setPlayerExperience:sr21SetPlayerExperience,resolve:sr21ResolvePlayerAction,resolveOptions:sr21ResolveOptions,setObjective:sr21SetObjective,tutorial:sr21TutorialPanel,panel:sr21GameplayPanel,objectiveOptions:sr21ObjectiveOptions,directorContext:srAIContext,get state(){return state;},set state(v){state=v;}};
