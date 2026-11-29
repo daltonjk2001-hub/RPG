@@ -1,94 +1,81 @@
-# Solo Realms V18.1 — GitHub Repository
+# Solo Realms
 
-Solo Realms is a free, offline-first D&D-inspired campaign game. V18.1 remains the stable runtime foundation for spell resolution, stat-block combat, improvisation, persistent world simulation and save/recovery. V19 adds configurable Director personalities and reactive NPC/faction memory. V20 connects seven systems into an in-game action loop: Director adjudication, class identity, exploration/survival, tactical play, social interaction, a living world and a persistent adventure campaign. V21 adds player-stage guidance, objective safeguards, and a separate level-20 Legacy Chronicle. V23 makes natural-language intent the primary Adventure interaction: the local Director or an optional connected model decides when a check is needed and proposes the skill/DC, while deterministic rules still resolve dice and state. V24 adds The Chronicler provider-neutral AI DM gateway. V25 persists each campaign's rules profile, separates the 2024 SRD 5.2.1 baseline from explicitly selectable Solo Realms house rules, and standardizes typed d20 checks. V26 routes inventoried legacy attacks through the shared attack resolver; V27 extends typed resolution to ordinary saves and condition-based failure; V28 adds voluntary save failure and tracked Legendary Resistance. V29 centralizes condition records, independent durations, 2024 condition effects and Exhaustion handling. The research PDFs are development references only; they are not presented to players as the game experience.
+Solo Realms is an offline-first, browser-based D&D campaign game with an optional connected AI Dungeon Master and multiplayer mode.
 
-## Repository contents
+The repository retains the V18 standalone/PWA build structure for compatibility, but the current game is the cumulative V19–V29 system. The V18 filenames are build-entry names, not a statement that the game is still at V18.
 
-- `Solo_Realms_V18_Main.html` — standalone single-file game for local browser play.
-- `pwa/` — canonical installable Progressive Web App source.
-- `docs/` — generated exact mirror of `pwa/`, used as the GitHub Pages publication directory. Do not edit `docs/` independently; the build regenerates it.
-- `source/` — V17 base runtime, V18 rules layer, V19 Director layers, V20 gameplay/layout engines, V21 player-stage hardening, and assembled runtime.
-- `build-inputs/Solo_Realms_V17_Main.html` — the one retained V17 HTML shell required by the reproducible build. Other historical release backups are intentionally excluded.
-- `tools/build_v18.py` — rebuilds the standalone HTML, assembled runtime, and PWA entry point from the tracked inputs.
-- `tests/` — automated regression suites and the test runner.
-- `V18_SETUP.md` — installation, rules-library, campaign, and save instructions.
-- `V18_SYSTEMS_DESIGN.md` — V18 architecture and implementation notes.
-- `V19_DIRECTOR_STUDIO.md` — Director Studio profiles, mixer, behavior contract, and tests.
-- `V20_GAMEPLAY_DESIGN.md` — the seven-system player-facing gameplay loop and integration boundaries.
-- `V21_PLAYTEST_REPORT.md` — automated player-stage, campaign, and endurance coverage plus live-test limitations.
-- `source/SR21_PLAYTEST_HARDENING.js` — additive V21 onboarding, action, objective, travel, and legacy systems.
-- `source/SR23_DUNGEON_MASTER.js` — Director-first action planning, conservative no-roll adjudication, bounded continuity events, and optional read-only AI narration.
-- `source/SR25_RULES_CONTRACT.js` — persisted 2024 SRD / Solo Realms Enhanced campaign profiles, house-rule controls, typed mechanic requests, and deterministic d20 resolution.
-- `source/SR29_CONDITION_ENGINE.js` — canonical 2024 condition registry, independent condition instances/durations, Exhaustion rules, legacy adapters, and condition-driven combat/save effects.
-- `V25_RULES_CONTRACT.md` — rules-profile migration, d20 semantics, house-rule definitions, and current implementation boundaries.
-- `V26_ATTACK_PIPELINE.md` — the 13 shared-roll and ten direct-total migrated attack-vs-AC call sites.
-- `V27_SAVING_THROW_PIPELINE.md` — the migrated ordinary save paths, missing-ability and condition auto-failure rules, and death-save boundary.
-- `V25_D20_RULES_AUDIT.md` — known d20 discrepancy inventory and active/legacy call-path audit.
-- `DND_RULES_COVERAGE.md` — status dashboard mapping core D&D rules to code owners, tests and outstanding acceptance criteria.
-- `V23_DM_DESIGN.md` — adjudication policy, design rationale, research references, and explicit limitations.
-- `source/SR20_GAMEPLAY_ENGINE.js` — additive V20 gameplay implementation.
-- `V18_CHANGELOG.md` — V18 and V18.1 changes.
-- `V18_TEST_REPORT.md` — automated test results and remaining live-testing limitations.
-- `V18_ATTRIBUTION.md` — third-party content attribution.
+## Start playing
 
-## Quick start
+**Local single-player:** open [`Solo_Realms_V18_Main.html`](Solo_Realms_V18_Main.html) in a modern browser.
 
-1. Open `Solo_Realms_V18_Main.html` in a modern browser for local play.
-2. To install the PWA, publish the files inside `pwa/` to an HTTPS host and open the hosted page.
-3. Connect to the internet when installing the SRD reference library or using multiplayer. Local single-player play and an already-installed reference pack work offline.
-4. Open **More → Rules & Settings → Rules Guide** and select **Install free library** to cache the rules, spells, creatures, and conditions.
-5. Open **Save Center** in the top bar for eight manual save slots, recovery, and portable JSON backup.
-6. After starting a campaign, use **What do you do?** in Adventure to resolve free-form actions, travel, social scenes, investigations, tactical approaches, survival actions, and campaign objectives. The Adventure rules panel shows the saved campaign profile and house-rule switches. New characters receive an optional first-session guide; normal play uses the Director-first input, while deliberate overrides are available under collapsed advanced controls.
+**Installable app:** serve the contents of [`pwa/`](pwa/) from an HTTPS site and open it in the browser. The [`docs/`](docs/) directory is the generated GitHub Pages copy of the PWA.
+
+After starting a campaign, use **What do you do?** in Adventure to describe actions naturally. The Director handles routine adjudication and proposes checks when meaningful uncertainty exists. The game remains playable offline; internet access is needed for multiplayer and optional connected services.
+
+To install the free rules reference library, open **More → Rules & Settings → Rules Guide** and select **Install free library**. Use **Save Center** for manual save slots, recovery, and portable JSON backups.
+
+## Current systems
+
+- **V19–V21:** Director profiles, reactive world/NPC memory, the seven-system gameplay loop, player-stage guidance, campaign safeguards, and the Legacy Chronicle.
+- **V22:** bounded save validation and persistent reward-deduplication records.
+- **V23–V24:** Director-first natural-language gameplay and The Chronicler's provider-neutral AI DM gateway.
+- **V25:** persisted campaign rules profiles, the 2024 SRD 5.2.1 baseline, selectable Solo Realms house rules, and deterministic typed d20 resolution.
+- **V26–V28:** shared attack and saving-throw resolution, voluntary save failure, and tracked Legendary Resistance.
+- **V29:** canonical condition instances, duration/expiry handling, condition-driven combat effects, and Exhaustion rules.
+
+The rules-coverage dashboard is intentionally honest about incomplete integrations: see [`DND_RULES_COVERAGE.md`](DND_RULES_COVERAGE.md) and [`V29_CONDITION_ENGINE.md`](V29_CONDITION_ENGINE.md).
+
+## Repository map
+
+| Path | Purpose |
+|---|---|
+| `Solo_Realms_V18_Main.html` | Standalone browser game |
+| `pwa/` | Canonical installable PWA, manifest, service worker, and icons |
+| `docs/` | Generated mirror of `pwa/` for GitHub Pages; do not edit separately |
+| `build-inputs/` | Retained V17 HTML shell used by the reproducible build |
+| `source/` | Modular game systems and assembled runtime |
+| `tools/build_v18.py` | Rebuilds standalone, assembled runtime, and PWA outputs |
+| `tests/` | Automated regression suites and the full test runner |
+| `worker/` | Optional server-side AI DM gateway |
+| `.github/workflows/` | Regression, hardening, and Pages publication workflows |
+
+See [`PROJECT_LAYOUT.md`](PROJECT_LAYOUT.md) for the full source/build boundary.
 
 ## Build and test
 
-Requirements: Python 3 and Node.js. From the repository root, run:
+Requirements: Python 3 and Node.js. From the repository root:
 
 ```bash
 bash tests/run_v18.sh
 ```
 
-The runner rebuilds the standalone and PWA outputs, synchronizes `docs/` from `pwa/`, and runs the V18/V19 compatibility, V20 gameplay/layout, V21 player-stage/endurance, V22 data-integrity, V23 Director-first gameplay, V25 rules-contract, V26 attack-routing, V27/V28 saving-throw suites, and the V29 condition-engine suite, plus the D&D core-rules coverage ledger. The full V23 regression now contains 757 numbered assertions, including 59 dedicated Director-first checks; CI runs the complete suite under Node 20 and Node 22, followed by release-integrity verification. Automated level bands are gameplay proxies, not real-world tabletop experience. Android installation/touch testing, real two-device multiplayer, and human playtests still require real devices and players. See `V18_TEST_REPORT.md`, `V21_PLAYTEST_REPORT.md`, and `V23_DM_DESIGN.md`.
+The runner rebuilds the tracked release outputs, synchronizes `docs/` from `pwa/`, checks JavaScript syntax, and runs the V18 compatibility suites plus the V20–V29 gameplay, Director, rules, save-integrity, layout, and release-integrity tests.
 
-## Cost and connectivity
+GitHub Actions runs the complete suite on Node.js 20 and Node.js 22. The Pages publication workflow rebuilds and deploys from `main` only after the full main-branch regression succeeds. Generated release files are committed by automation; do not edit the standalone HTML, assembled runtime, or `docs/` mirror by hand. Change the canonical source and run the build instead.
 
-The game, repository, local solo play, and reference-pack downloads are free. The default Director is procedural and runs locally. An optional external generative-AI provider configuration inherited from the base project is not required for play and may have its own provider charges. Online multiplayer requires internet connectivity and the PeerJS signaling service.
+## Design and implementation references
+
+- [Complete end-state design](SOLO_REALMS_COMPLETE_END_DESIGN.md)
+- [Target technical architecture](SOLO_REALMS_TARGET_TECHNICAL_ARCHITECTURE.md)
+- [Implementation roadmap](SOLO_REALMS_IMPLEMENTATION_ROADMAP.md)
+- [V22 save architecture](ARCHITECTURE_V22.md)
+- [The Chronicler AI DM design](CUSTOM_AI_DUNGEON_MASTER.md)
+- [V23 Director-first design](V23_DM_DESIGN.md)
+- [V25 rules contract](V25_RULES_CONTRACT.md) and [d20 audit](V25_D20_RULES_AUDIT.md)
+- [V26 attack pipeline](V26_ATTACK_PIPELINE.md)
+- [V27 saving-throw pipeline](V27_SAVING_THROW_PIPELINE.md)
+- [V28 special saving throws](V28_SPECIAL_SAVING_THROWS.md)
+- [V29 condition engine](V29_CONDITION_ENGINE.md)
+- [D&D rules coverage dashboard](DND_RULES_COVERAGE.md)
+
+Historical release notes and operational guides remain available in the root as `V18_*`, `V19_*`, `V20_*`, and `V21_*` documents.
+
+## Optional connected services
+
+The local Director is available without an external model. To use The Chronicler, deploy the Worker in `worker/` and configure the provider API key as a server-side secret. Never put provider credentials in GitHub Pages files, browser storage, or campaign saves. Model-provider usage may incur charges.
+
+Multiplayer requires an internet connection and the PeerJS signaling service. Automated tests do not replace Android/mobile interaction tests, real two-device multiplayer testing, or human campaign playtests; those remain explicit release-quality checks.
 
 ## Licensing and attribution
 
-The included SRD 5.2.1 reference material is attributed under CC BY 4.0. See `V18_ATTRIBUTION.md` for details. The attribution document identifies the third-party sources and their licenses; it does not assign a license to the original Solo Realms code.
-
-
-## V29 — Canonical condition engine
-
-V29 introduces one 2024 condition registry and normalizes legacy string/object conditions into independently timed instances. Reapplying a condition preserves separate applications without stacking its effect; Exhaustion remains cumulative, with −2 to D20 Tests and −5 feet of Speed per level and death at level 6. The build migrates the legacy initiative expiry path, preserves conditions through Long Rests, routes condition-driven attack/save effects through shared services, and corrects close-melee critical-hit handling. The coverage ledger remains Partial because player-facing status/duration controls, exhaustive action/reaction and spell/feature routing, grapple lifecycle, repeat saves, multiplayer timing and live playtests remain open. See V29_CONDITION_ENGINE.md.
-
-## V22 data integrity and runtime modules
-
-V22 adds a bounded, compatibility-aware save validator and an exact legacy-reward ID ledger. The visible legacy milestone list remains limited to the latest 100 entries, while the separate ledger preserves every claimed reward ID through save/load and JSON export/import. V3/V17-style saves remain supported when their required character fields are valid. The save validator works on a normalized copy and rejects malformed, oversized, excessively deep, or reserved-key data before replacing an active campaign.
-
-The V22 implementation is split into `source/SR22_SAVE_GUARD.js` and `source/SR22_LEGACY_LEDGER.js`. These are namespaced modules with explicit inputs and outputs; the existing V18/V21 function names remain as small compatibility adapters. See `ARCHITECTURE_V22.md` for the module boundary and incremental refactor policy. Run `bash tests/run_v18.sh` to include the V22 data-integrity suite.
-
-
-
-## Complete end-state design
-
-V23 is the first Director-first foundation, not the completed game. The full destination is defined in three canonical documents:
-
-1. **Complete game design** — the player experience, DM responsibilities, rules, story/campaign model, living world, NPCs, memory, connected/offline modes, and completion criteria.
-2. **Target technical architecture** — domain boundaries, transaction and event contracts, authoritative rules services, AI gateway, memory, and persistence.
-3. **Implementation roadmap** — the build sequence, dependencies, acceptance gates, and an explicit list of what V23 has and has not delivered.
-
-Read these before adding another standalone gameplay feature. New work should advance the roadmap's next foundation phase instead of creating disconnected systems.
-
-## V23 Director-first gameplay
-
-The Adventure page now prioritizes one natural-language action field. Skill, challenge, mode, roll-state, target and objective overrides are available only in collapsed advanced controls. Routine unopposed actions can resolve without checks; meaningful uncertainty uses the automatic Director plan. The local Director always works offline. A configured connected model may propose a validated ruling and then narrate the completed result, but the existing deterministic game engine remains authoritative for dice and state. See V23_DM_DESIGN.md for rules policy, continuity design, research links, and what still requires a future backend or human testing.
-
-## V24 — The Chronicler custom AI Dungeon Master
-
-V24 adds a provider-neutral, server-side AI Director gateway and the custom **The Chronicler** campaign-DM contract. The connected Director has bounded adjudication, narration, in-world conversation, and scene/quest/encounter generation roles. The browser never receives or stores a provider API key. Model proposals are validated, and the deterministic game engine remains authoritative for dice, combat, spells, character resources, rewards, progression, and saved campaign state. The offline Director remains available when no gateway is configured or the service is unavailable.
-
-The gateway is in the worker/ directory; see [CUSTOM_AI_DUNGEON_MASTER.md](CUSTOM_AI_DUNGEON_MASTER.md) for provider research, model choices, security boundaries, deployment instructions, and evaluation criteria. The default recommended model is GPT-6.2 Sol, configured on the Worker, not the browser. You must deploy the Worker and add your provider API key as a server secret before connected AI is available. Provider usage may incur charges. Never add a provider key to GitHub Pages files, campaign saves, localStorage, or sessionStorage.
-- `V28_SPECIAL_SAVING_THROWS.md` — voluntary save failure, Legendary Resistance resource tracking, integration boundaries, and regression evidence.
-- `V29_CONDITION_ENGINE.md` — the condition-instance model, 2024 condition integrations, automated evidence, and remaining coverage gaps.
+The included SRD 5.2.1 reference material is attributed under CC BY 4.0. See [`V18_ATTRIBUTION.md`](V18_ATTRIBUTION.md). That attribution document identifies third-party material and does not assign a license to the original Solo Realms code.
