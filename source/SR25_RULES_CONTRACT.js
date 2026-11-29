@@ -794,6 +794,18 @@ if (typeof sr21ResolveOptions === 'function') {
     return resolved;
   };
 }
+function sr25RulesQuickReference(){
+  const dcRows=SR25_DC_LADDER.map(item=>'<li><strong>DC '+item.dc+'</strong> — '+item.label+'</li>').join('');
+  const conditions=typeof SR29_CONDITIONS==='object'&&SR29_CONDITIONS
+    ?Object.values(SR29_CONDITIONS).map(item=>String(item?.name||'')).filter(Boolean).sort((a,b)=>a.localeCompare(b))
+    :[];
+  const conditionRows=conditions.map(name=>'<span class="tag">'+name+'</span>').join(' ');
+  return '<details class="shop-item" id="sr25-quick-rules"><summary><strong>Quick rules reference</strong><span class="muted smalltext"> · generated from the active rules registries</span></summary>'+
+    '<div class="two-col"><section><h4>2024 typical DCs</h4><ul>'+dcRows+'</ul><p class="smalltext muted">Ability checks and saving throws compare the total to the DC. Natural 1/20 do not automatically fail/succeed on ordinary ability checks or saves. Attack rolls retain their own natural 1/20 rules.</p></section>'+
+    '<section><h4>Group and opposed checks</h4><p class="smalltext">A group check succeeds when at least half the group succeeds. In an opposed check, the higher total wins; a tie leaves the situation unchanged.</p><h4>Concentration</h4><p class="smalltext">After damage, make a Constitution save against DC 10 or half the damage taken, whichever is higher. Temporary-HP damage counts. Damage fully prevented by Guard does not. Incapacitation ends concentration.</p></section>'+
+    '<section><h4>Rest and campaign time</h4><p class="smalltext">A Short Rest advances 1 in-game hour. A Long Rest advances 8 in-game hours. These are campaign-time advances, not real-world waiting. Resource recovery has additional class and eligibility rules.</p></section>'+
+    '<section><h4>Registered conditions ('+conditions.length+')</h4><p class="smalltext">'+conditionRows+'</p><p class="smalltext muted">This list names conditions in the engine registry; it is not a full rules glossary or a replacement for spell/feature text.</p></section></div></details>';
+}
 function sr25RulesetPanel() {
   const campaign = state?.campaign;
   if (!campaign) return '';
@@ -1095,6 +1107,7 @@ globalThis.__SR25_TEST = {
   difficultyOptions: sr21DifficultyOptions,
   situationDC: sr21SituationDC,
   rulesetPanel: sr25RulesetPanel,
+  rulesQuickReference: sr25RulesQuickReference,
   directorContext: srAIContext,
   withAttackRoll: function(mockRoll, action) {
     if (typeof mockRoll !== 'function' || typeof action !== 'function' || typeof sr11RollAttack !== 'function') {
