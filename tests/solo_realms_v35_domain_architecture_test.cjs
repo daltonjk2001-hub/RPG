@@ -420,6 +420,7 @@ async function run(){
  const player1=T34.state.campaign.multiplayer.players.find(player=>player.id==='guest-peer-1');
  const snapshot1=conn1.sent.find(message=>message?.type==='SNAPSHOT');
  const resumeToken=welcome1?.resumeToken;
+ const originalHeroName=player1?.character?.name;
  assert('Host join creates a server-owned resume capability and strips it from snapshots',
   !!player1&&/^[0-9a-f]{48}$/i.test(resumeToken||'')&&
   !Object.prototype.hasOwnProperty.call(player1,'playerKey')&&!jsonHasResume(snapshot1));
@@ -439,14 +440,22 @@ async function run(){
   T34.state.campaign.multiplayer.players.length===2&&player1.id==='guest-peer-1');
 
  fire(conn1,'close');
+ const disconnected=T34.state.campaign.multiplayer.players.find(player=>player.resumeToken===resumeToken);
+ assert('Disconnect preserves the original hero offline in the shared party record',
+  disconnected?.id==='guest-peer-1'&&disconnected.connected===false&&
+  disconnected.character?.name===originalHeroName&&
+  T34.state.campaign.multiplayer.players.filter(player=>player.resumeToken===resumeToken).length===1);
  const conn3=connection('guest-peer-resume');
  T35.attachHostConnection(conn3);fire(conn3,'open');
- fire(conn3,'data',{type:'JOIN',protocol:20,resumeToken,character:hero()});
+ const replacementHero=hero();replacementHero.name='Client replacement';
+ fire(conn3,'data',{type:'JOIN',protocol:20,resumeToken,character:replacementHero});
  const welcome3=conn3.sent.find(message=>message?.type==='WELCOME');
  const rejoined=T34.state.campaign.multiplayer.players.find(player=>player.resumeToken===resumeToken);
  const snapshot3=conn3.sent.find(message=>message?.type==='SNAPSHOT');
  assert('A valid host-issued bearer credential reconnects the same hero under a new transport ID',
   !!welcome3&&rejoined?.id==='guest-peer-resume'&&rejoined.connected===true&&
+  rejoined.character?.name===originalHeroName&&
+  T34.state.campaign.multiplayer.players.filter(player=>player.resumeToken===resumeToken).length===1&&
   !jsonHasResume(snapshot3));
 
  fire(conn3,'data',{type:'AI_SETTINGS',protocol:20,session:welcome3.session,settings:{difficulty:'Hard'}});
@@ -456,6 +465,12 @@ async function run(){
  fire(conn3,'data',{type:'CHAT',protocol:20,session:welcome3.session,text:'Authenticated chat'});
  assert('Authorized multiplayer chat is accepted only through the active session capability',
   T34.state.campaign.multiplayer.chat.some(entry=>entry.text==='Authenticated chat'));
+ fire(conn3,'close');
+ const left=T34.state.campaign.multiplayer.players.find(player=>player.resumeToken===resumeToken);
+ assert('Leaving after reconnect preserves the same hero as disconnected in the shared party',
+  !!left&&left.id==='guest-peer-resume'&&left.connected===false&&
+  left.character?.name===originalHeroName&&
+  T34.state.campaign.multiplayer.players.filter(player=>player.resumeToken===resumeToken).length===1);
 
  install();
  const txLedger=T33.ensure();
