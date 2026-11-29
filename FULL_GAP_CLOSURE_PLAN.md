@@ -190,3 +190,11 @@ The following targeted changes have been made on `feature/full-system-gap-closur
 - Matched Alert swap eligibility to the SRD: neither the Alert character nor the selected ally may be Incapacitated; neutral NPCs and hostile combatants are not selectable as allies.
 - Added stale-request pruning and revalidation when participants disconnect, become ineligible, or the pre-first-turn window closes. Duplicate pending requests are rejected.
 - Added unexecuted coverage for an Incapacitated Alert source, an Incapacitated ally, a neutral NPC, and selected-ally disconnect before consent.
+
+
+### 2024 encounter-budget calculator increment
+
+- Added the official 2024 SRD 5.2.1 per-character XP budget table for levels 1–20. Mixed-level parties add each character's separate Low/Moderate/High budgets. The calculator compares raw monster XP against those totals and deliberately does not apply the 2014 monster-count multiplier.
+- Added an Adventure-page DM tool with player-party auto-detection, optional campaign companions, editable monster name/XP/quantity rows, validation that refuses missing XP or invalid levels, persistent draft state, and a clear above-High result. It warns that XP is guidance and situational details still require DM review.
+- Added unexecuted V18 acceptance cases for mixed levels, no multiplier, above-High results, invalid XP/levels, companion inclusion, and rendered UI. Encounter balance remains Partial pending final execution, situation analysis, and actual playtest calibration.
+- Rules reference: [D&D Beyond Basic Rules — 2024 DM's Toolbox encounter XP budgets](https://www.dndbeyond.com/sources/dnd/br-2024/dms-toolbox).
