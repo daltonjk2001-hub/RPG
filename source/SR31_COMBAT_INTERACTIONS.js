@@ -228,12 +228,20 @@ if(typeof sr18ResolveMonsterAction==='function'){
         log((enemy?.name||'The creature')+' cannot use '+(action?.name||'that attack')+' beyond '+maximum+' feet.','muted');
         return false;
       }
-      const original=enemy._sr31LongRangeAttack;
+      const original=enemy._sr31LongRangeAttack,priorAC=computeAC;
       enemy._sr31LongRangeAttack=distance>normal;
+      const cover=!state?.combat?.mp&&typeof sr11Cover==='function'&&to?sr11Cover(to,from):0;
+      if(cover>0)computeAC=function(...values){return priorAC.apply(this,values)+cover;};
       try{return sr31PriorMonsterAction.call(this,enemy,action,target);}
-      finally{if(original===undefined)delete enemy._sr31LongRangeAttack;else enemy._sr31LongRangeAttack=original;}
+      finally{
+        if(original===undefined)delete enemy._sr31LongRangeAttack;else enemy._sr31LongRangeAttack=original;
+        if(cover>0)computeAC=priorAC;
+      }
     }
-    return sr31PriorMonsterAction.call(this,enemy,action,target);
+    const priorAC=computeAC,cover=!state?.combat?.mp&&typeof sr11Cover==='function'&&to?sr11Cover(to,from):0;
+    if(cover>0)computeAC=function(...values){return priorAC.apply(this,values)+cover;};
+    try{return sr31PriorMonsterAction.call(this,enemy,action,target);}
+    finally{if(cover>0)computeAC=priorAC;}
   };
 }
 
