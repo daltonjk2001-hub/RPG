@@ -738,7 +738,9 @@ function sr23ResolvePlayerAction(text, options = {}) {
     delete resolved.dc;
   }
   resolved.noRoll = plan.noRoll && !explicitDifficulty && !explicitDC;
-  if (resolved.noRoll) resolved.objectiveId = '__sr23_no_automatic_progress__';
+  // Relevant, actionable no-roll steps may advance campaign objectives. V21
+  // requires a clear objective match and a semantic same-day progress key, so
+  // routine conversation/rest/unrelated actions cannot farm progress.
   if (!plan.target) resolved.target = '';
   else resolved.target = plan.target;
 

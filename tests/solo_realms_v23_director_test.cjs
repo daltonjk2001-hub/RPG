@@ -326,15 +326,30 @@ try {
   assert('A failed social check applies the recorded relationship consequence to its named NPC', failedPersuasion.success === false && failedPersuasion.target === 'Mara Venn' && Number(mara?.sr20?.relationship) === -1);
   assert('A failed Director action persists an unresolved complication before narration is shown', failedSocialConsequence?.status === 'unresolved' && String(failedSocialConsequence.text || '').includes('persuade Mara Venn'));
   assert('Failure narration describes the actual social consequence without inventing time loss', failedPersuasion.narrative.includes('Mara Venn') && /regard for you worsens/i.test(failedPersuasion.narrative) && !/time passes|travel time|watch advances/i.test(failedPersuasion.narrative));
+  const failurePanel=T.panel();
+  assert('A failed action is visible in the Adventure panel as an actionable complication',failurePanel.includes('Outstanding complications')&&failurePanel.includes(failedSocialConsequence.text)&&failurePanel.includes('Mark addressed'));
 
 
   reset();
   T.state.campaign.sr20.objectives = [{
-    id: 'tower', type: 'main', title: 'Look at the watchtower',
-    detail: 'Go to the watchtower and look at its exterior', progress: 0, goal: 2, status: 'active'
+    id: 'tower', type: 'main', title: 'Investigate the watchtower',
+    detail: 'Look at the watchtower and inspect it with a lantern', progress: 0, goal: 2, status: 'active'
   }];
-  const freeAction = T.resolve('I look at the watchtower.');
-  assert('A no-roll action does not advance an objective just because its words overlap', freeAction.noRoll === true && T.state.campaign.sr20.objectives[0].progress === 0);
+  const freeAction = T.resolve('I describe the watchtower and lantern to Mara.');
+  assert('A no-roll mention of objective details without a meaningful action cannot advance progress', freeAction.noRoll === true && T.state.campaign.sr20.objectives[0].progress === 0);
+
+  reset();
+  const mainObjective=T.state.campaign.sr20.objectives.find(x=>x.type==='main');
+  mainObjective.detail='Question its keeper, then turn the hidden cistern wheel';
+  mainObjective.goal=2;
+  const firstObjectiveStep=T.resolve('I ask the keeper about the hidden cistern.');
+  assert('A meaningful routine step can advance the main story without forcing an artificial roll',firstObjectiveStep.noRoll===true&&mainObjective.progress===1&&mainObjective.status==='active');
+  const paraphrasedRepeat=T.resolve('I question the keeper about the hidden cistern.');
+  assert('A paraphrase of the same same-day step cannot farm additional objective progress',paraphrasedRepeat.noRoll===true&&mainObjective.progress===1);
+  const secondObjectiveStep=T.resolve('I turn the wheel at the hidden cistern.');
+  assert('A distinct no-roll objective step completes the story goal and updates the main quest',secondObjectiveStep.noRoll===true&&mainObjective.progress===2&&mainObjective.status==='completed'&&T.state.campaign.mainQuest.progress===2&&T.state.campaign.flags?.sr20MainObjectiveCompleted===true);
+  const completedSessionPanel=T.panel();
+  assert('Completing the main goal presents a clear next-session direction',completedSessionPanel.includes('The current story goal is complete')&&completedSessionPanel.includes('Outstanding complications'));
 
   reset();
   const rest = T.resolve('We make camp and rest for the night.');
@@ -367,6 +382,7 @@ try {
   assert('Manual mechanics controls are preserved inside collapsed advanced settings', detailsStart >= 0 && detailsEnd > detailsStart && modeIndex > detailsStart && modeIndex < detailsEnd && skillIndex > detailsStart && skillIndex < detailsEnd);
   assert('The free-form action description is the primary visible interaction', actionIndex > detailsEnd && panel.includes('Tell the Director what your character is trying to do.'));
   assert('Legacy manual controls are not duplicated in the primary action form', (panel.match(/id="sr21-skill"/g) || []).length === 1 && (panel.match(/id="sr20-action-mode"/g) || []).length === 1);
+  assert('The primary Adventure panel tells the player what campaign goal is currently active',panel.includes('Session direction')&&panel.includes('Find the hidden cistern'));
 
 } catch (error) {
   console.error(error);

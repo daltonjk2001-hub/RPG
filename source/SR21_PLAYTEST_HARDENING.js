@@ -112,15 +112,51 @@ function sr21SituationDC(text,mode,decision){
 function sr21ExplicitDifficulty(value){
  const key=String(value||'auto').toLowerCase();return Object.prototype.hasOwnProperty.call(SR21_DIFFICULTIES,key)?SR21_DIFFICULTIES[key]:null;
 }
+const SR21_OBJECTIVE_STOPWORDS=new Set(['this','that','with','from','into','onto','your','their','there','where','what','when','while','the','and','for','of','to','in','on','at','by','is','are','was','were','get','about','you','our','they','them','we','his','her','its','who','which','then','than','can','could','would','should','will','have','has','had','been','being','also','only','just','near','around','through','during']);
+function sr21CanonicalObjectiveWord(value){
+ const word=String(value||'').toLowerCase();
+ const groups=[
+  ['speak',['ask','asks','asked','asking','question','questions','questioned','questioning','interview','interviews','interviewed','interviewing','talk','talks','talked','talking','speak','speaks','spoke','speaking','discuss','discusses','discussed','discussing','converse','conversed','conversing','tell','tells','told','telling']],
+  ['investigate',['search','searches','searched','searching','inspect','inspects','inspected','inspecting','examine','examines','examined','examining','study','studies','studied','studying','scout','scouts','scouted','scouting','investigate','investigates','investigated','investigating','look','looks','looked','looking']],
+  ['locate',['find','finds','found','finding','locate','locates','located','locating','discover','discovers','discovered','discovering','uncover','uncovers','uncovered','uncovering']],
+  ['repair',['fix','fixes','fixed','fixing','repair','repairs','repaired','repairing','mend','mends','mended','mending','rebuild','rebuilds','rebuilt','rebuilding','restore','restores','restored','restoring']],
+  ['open',['unlock','unlocks','unlocked','unlocking','unseal','unseals','unsealed','unsealing','open','opens','opened','opening']],
+  ['operate',['turn','turns','turned','turning','operate','operates','operated','operating','use','uses','used','using','activate','activates','activated','activating']],
+  ['retrieve',['retrieve','retrieves','retrieved','retrieving','recover','recovers','recovered','recovering','reclaim','reclaims','reclaimed','reclaiming']],
+  ['collect',['collect','collects','collected','collecting','gather','gathers','gathered','gathering','forage','forages','foraged','foraging','obtain','obtains','obtained','obtaining']],
+  ['free',['rescue','rescues','rescued','rescuing','release','releases','released','releasing','liberate','liberates','liberated','liberating','free','frees','freed','freeing']],
+  ['deliver',['deliver','delivers','delivered','delivering','give','gives','gave','given','giving','hand','hands','handed','handing','bring','brings','brought','bringing','carry','carries','carried','carrying','return','returns','returned','returning']],
+  ['reveal',['reveal','reveals','revealed','revealing','expose','exposes','exposed','exposing','prove','proves','proved','proving','show','shows','showed','shown','showing']],
+  ['understand',['decipher','deciphers','deciphered','deciphering','translate','translates','translated','translating','identify','identifies','identified','identifying','determine','determines','determined','determining','learn','learns','learned','learning','read','reads','reading']],
+  ['defeat',['defeat','defeats','defeated','defeating','slay','slays','slew','slain','slaying','overcome','overcomes','overcame','overcoming','kill','kills','killed','killing','destroy','destroys','destroyed','destroying']],
+  ['aid',['help','helps','helped','helping','aid','aids','aided','aiding','protect','protects','protected','protecting','save','saves','saved','saving','guard','guards','guarded','guarding']],
+  ['follow',['follow','follows','followed','following','track','tracks','tracked','tracking','pursue','pursues','pursued','pursuing']],
+  ['persuade',['persuade','persuades','persuaded','persuading','convince','convinces','convinced','convincing','negotiate','negotiates','negotiated','negotiating','bribe','bribes','bribed','bribing']],
+  ['travel',['travel','travels','traveled','travelled','traveling','travelling','journey','journeys','journeyed','journeying','hike','hikes','hiked','hiking','sail','sails','sailed','sailing','ride','rides','rode','ridden','reached','reach','reaches','reaching']],
+  ['craft',['craft','crafts','crafted','crafting','build','builds','built','building','create','creates','created','creating','make','makes','made','making']],
+  ['warn',['warn','warns','warned','warning','alert','alerts','alerted','alerting','notify','notifies','notified','notifying','inform','informs','informed','informing']],
+  ['place',['place','places','placed','placing','put','puts','setting','set','install','installs','installed','installing']],
+  ['complete',['complete','completes','completed','completing','finish','finishes','finished','finishing','resolve','resolves','resolved','resolving']]
+ ];
+ for(const [canonical,aliases] of groups)if(aliases.includes(word))return canonical;
+ return word;
+}
+function sr21ObjectiveActionWords(value){
+ return [...new Set((String(value||'').toLowerCase().match(/[a-z]{3,}/g)||[]).map(sr21CanonicalObjectiveWord).filter(word=>word&&!SR21_OBJECTIVE_STOPWORDS.has(word)))];
+}
 function sr21ObjectiveKeywords(objective){
- const stop=new Set(['this','that','with','from','into','onto','your','their','there','where','what','when','while','find','make','help','the','and','for','of','to','in','on','at','by','is','are','was','were','get','recover','locate','search','speak','talk','ask','about']);
- return String((objective?.title||'')+' '+(objective?.detail||'')).toLowerCase().match(/[a-z]{3,}/g)?.filter(x=>!stop.has(x))||[];
+ return sr21ObjectiveActionWords((objective?.title||'')+' '+(objective?.detail||''));
 }
 function sr21FindObjective(action,options,g){
- const id=String(options?.objectiveId||'auto'),words=new Set(String(action||'').toLowerCase().match(/[a-z]{3,}/g)||[]);
+ const id=String(options?.objectiveId||'auto'),words=new Set(sr21ObjectiveActionWords(action));
  const relevant=o=>{const keys=sr21ObjectiveKeywords(o),hits=keys.filter(w=>words.has(w)).length;return hits>=Math.min(2,keys.length);};
  if(id&&id!=='auto'){const selected=g.objectives.find(x=>x.id===id&&x.status==='active');return selected&&relevant(selected)?selected:null;}
  return g.objectives.find(o=>o.status==='active'&&relevant(o))||null;
+}
+function sr21CanAdvanceNoRollObjective(action,objective,mode){
+ if(mode==='survival'&&/\b(rest|camp|sleep)\b/i.test(action))return false;
+ const actionable=new Set(['speak','investigate','locate','repair','open','operate','retrieve','collect','free','deliver','reveal','understand','defeat','aid','follow','persuade','travel','craft','warn','place','complete']);
+ return sr21ObjectiveActionWords(action).some(word=>actionable.has(word));
 }
 function sr21AdvanceAdventure(text,mode,success){
  const c=state?.campaign,g=sr20EnsureCampaign(),v=sr21EnsureCampaign();if(!c||!g||!v)return;
@@ -131,9 +167,12 @@ function sr21AdvanceAdventure(text,mode,success){
  }
  if(mode==='survival'&&/\b(rest|camp|sleep)\b/i.test(text))return;
  const objective=sr21FindObjective(text,options,g);if(!objective)return;
- const day=Math.max(1,Number(c.day)||1),fingerprint=String(text||'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim().slice(0,120);
+ if(options.noRoll===true&&!sr21CanAdvanceNoRollObjective(text,objective,mode))return;
+ const day=Math.max(1,Number(c.day)||1),actionWords=new Set(sr21ObjectiveActionWords(text));
+ const matched=sr21ObjectiveKeywords(objective).filter(word=>actionWords.has(word)).sort();
+ const progressKey=String(day)+':'+String(mode||'campaign')+':'+matched.join('|');
  objective.progressKeys=Array.isArray(objective.progressKeys)?objective.progressKeys:[];
- const progressKey=String(day)+':'+fingerprint;if(objective.progressKeys.includes(progressKey))return;
+ if(objective.progressKeys.includes(progressKey))return;
  objective.progressKeys.push(progressKey);objective.progressKeys=objective.progressKeys.slice(-500);
  objective.progress=Math.min(Math.max(1,Number(objective.goal)||1),(Number(objective.progress)||0)+1);
  if(objective.progress>=Math.max(1,Number(objective.goal)||1)){
@@ -284,7 +323,7 @@ function sr21GameplayPanel(){
  return html;
 }
 function sr21TutorialPanel(){
- const g=sr21EnsureCampaign();if(!g?.onboarding||g.onboarding.hidden||g.onboarding.complete||Number(state.character?.level)>3)return '';
+ const g=sr21EnsureCampaign();if(!g?.onboarding||g.onboarding.hidden||g.onboarding.complete)return '';
  const step=SR21_TUTORIAL_STEPS[g.onboarding.step];if(!step)return '';
  return '<section class="card" id="sr21-first-session"><div class="eyebrow">First-session guide · '+(g.onboarding.step+1)+' of '+SR21_TUTORIAL_STEPS.length+'</div><h3>'+esc(step.title)+'</h3><p>'+esc(step.hint)+'</p><div class="item-actions"><button class="btn" type="button" data-sr21-action="skip-tutorial">I know the basics · hide guide</button></div></section>';
 }

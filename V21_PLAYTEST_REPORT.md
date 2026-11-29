@@ -6,6 +6,8 @@ This report separates simulated automated play from real human/device testing. P
 
 ## Player-stage journeys
 
+Player guidance is experience-based, not character-level gated. Character level remains a useful indicator of mechanical complexity, but a new player may start with a high-level character and should still be able to open the first-session guide.
+
 The V21 journey suite exercises:
 
 - **New player (levels 1–2):** optional first-session guidance, free-form actions, no forced tutorial gates, and clear actions/results.
@@ -40,6 +42,16 @@ The player-stage suite also probes repeated same-day objective actions, unrelate
 ## Verification status
 
 The new suites are wired into `bash tests/run_v18.sh`. The release-integrity suite verifies that the V21 runtime and controls ship identically in standalone, PWA, and Pages builds. On the final tested PR revision, the full regression passed **698/698 numbered assertions** and the independent V18 hardening workflow also passed **698/698**. Across the two independent CI runtimes (Node 22 and Node 20), that is **1,396 successful assertion executions**, with the release-integrity suite passing in both. The V21-specific results were **58/58 player-stage assertions** and **15/15 long-session stress assertions** per run; the V22 data-integrity suite passed **34/34** in each workflow.
+
+## Playability review follow-up
+
+The latest end-to-end playability pass adds three player-facing safeguards:
+
+- New-player onboarding remains available regardless of the character's level and can still be dismissed.
+- A story objective can advance through a meaningful routine action that does not require a check. Common action paraphrases are normalized for same-day duplicate protection; merely mentioning objective-related words, unrelated actions, and rests do not advance it.
+- Failed actions remain visible in the Adventure screen as unresolved complications, with a control to mark them addressed. The active story goal or an explicit open-ended direction is surfaced as the session focus; completing the main goal presents a clear next step without forcing a new quest.
+
+Automated regressions exercise these paths. They do not replace a human multi-session playthrough, which remains outstanding.
 
 ## V22 data-integrity hardening
 
