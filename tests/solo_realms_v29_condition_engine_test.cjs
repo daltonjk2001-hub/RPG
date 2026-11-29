@@ -968,7 +968,7 @@ try{
  assert('Frightened imposes Disadvantage while its source is visible',T.skillMode(fear,'Perception')==='disadvantage');
  assert('Frightened prevents voluntarily moving closer to its source',!T.canMoveToward(fear,{id:'dragon',name:'Dragon'}));
  const away=actor();T.apply(away,'frightened',2,'dragon',{sourceVisible:false,sourceId:'dragon'});
- assert('Frightened source out of sight does not impose its visible-source penalty',T.skillMode(away,'Perception')==='normal'&&T.canMoveToward(away,{id:'dragon'}));
+ assert('Frightened source out of sight removes the roll penalty but still prevents voluntary approach',T.skillMode(away,'Perception')==='normal'&&!T.canMoveToward(away,{id:'dragon'}));
  const unknownFear=actor();T.apply(unknownFear,'frightened',2,'unknown source');
  assert('Frightened does not assume an unidentified source is in line of sight',T.skillMode(unknownFear,'Perception')==='normal'&&T.canMoveToward(unknownFear,{id:'unknown'}));
  const charmed=actor();T.apply(charmed,'charmed',2,'charm',{sourceId:'archmage'});
