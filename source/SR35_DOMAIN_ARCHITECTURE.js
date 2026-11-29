@@ -168,6 +168,7 @@ function sr35EnsureLedger(campaign=state?.campaign){
    !Array.isArray(ledger.transactionArchive)||
    ledger.events.length>SR35_MAX_EVENTS||ledger.archive.length>SR35_MAX_ARCHIVE||ledger.transactionArchive.length>SR35_MAX_ARCHIVE)return null;
  const revision=Number(ledger.revision),next=Number(ledger.nextSequence);
+ if(!Array.isArray(ledger.transactionArchive))ledger.transactionArchive=[];
  if(!Number.isSafeInteger(revision)||revision<0||!Number.isSafeInteger(next)||next<1)return null;
  ledger.revision=revision;ledger.nextSequence=Math.max(next,revision+1);
  return ledger;
@@ -383,6 +384,33 @@ function sr35NotifyAuthorizationFailure(player,reason){
  const conn=SR4?.conns?.get?.(player?.id);
  try{if(conn?.open)conn.send({type:'NOTICE',text:'Action denied: '+String(reason||'not authorized').slice(0,120)});}catch(error){}
 }
+function sr35CompactTransactions(){
+ const ledger=typeof sr33CurrentLedger==='function'?sr33CurrentLedger():null;
+ if(!ledger||!Array.isArray(ledger.transactions)||!Array.isArray(ledger.events))return false;
+ if(ledger.transactions.length<4500&&ledger.events.length<4500)return false;
+ const count=Math.max(0,ledger.transactions.length-2500);if(!count)return false;
+ const removed=ledger.transactions.splice(0,count),ids=new Set(removed.map(tx=>String(tx.id||'')));
+ const removedEvents=ledger.events.filter(event=>ids.has(String(event.transactionId||'')));
+ ledger.events=ledger.events.filter(event=>!ids.has(String(event.transactionId||'')));
+ const archive=sr35EnsureLedger()?.transactionArchive;if(!Array.isArray(archive))throw new Error('V35 transaction archive is unavailable.');
+ for(const tx of removed){
+  const event=removedEvents.find(item=>String(item.transactionId||'')===String(tx.id||''))||null;
+  archive.push({id:String(tx.id||''),actionId:String(tx.actionId||''),idempotencyKey:String(tx.idempotencyKey||''),
+   fingerprint:String(tx.fingerprint||''),revision:Number(tx.revision)||0,commandTypes:sr35Copy(tx.commandTypes||[]),event:sr35Copy(event)});
+ }
+ while(archive.length>SR35_MAX_ARCHIVE)archive.shift();
+ return true;
+}
+function sr35InstallTransactionCompaction(){
+ if(typeof sr33NormalizeRequest!=='function')return;
+ const prior=sr33NormalizeRequest;
+ sr33NormalizeRequest=function(request,ledger){
+  const normalized=prior(request,ledger);
+  const archive=sr35EnsureLedger()?.transactionArchive||[];
+  if(archive.some(item=>item.idempotencyKey&&item.idempotencyKey===normalized.idempotencyKey))throw new Error('idempotency-key-already-archived');
+  return normalized;
+ };
+}
 function sr35WrapMutation(original,operation,actorResolver,validator,details){
  if(typeof original!=='function')return original;
  return function(...args){
@@ -397,6 +425,7 @@ function sr35WrapMutation(original,operation,actorResolver,validator,details){
    return original.apply(this,args);
   }
   if(!state?.campaign||typeof sr33RunLegacy!=='function')return original.apply(this,args);
+  sr35CompactTransactions();
   const before=sr35WorldSnapshot(),trace=[operation];
   const payload=typeof details==='function'?details(args,actor,validation):{};
   const execute=()=>{
@@ -814,6 +843,7 @@ function sr35DomainDiagnostics(){
   mutationLedger:()=>sr35EnsureLedger()?.events||[],
   contentPacks:()=>sr35EnsureLedger()?.contentPacks||[]};
 }
+sr35InstallTransactionCompaction();
 sr35InstallRulesBoundary();
 sr35InstallMultiplayerAuthorization();
 sr35InstallMutationBoundary();
