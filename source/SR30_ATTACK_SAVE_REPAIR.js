@@ -371,7 +371,9 @@ if(typeof sr12ApplyDamage==='function'){
  const sr30PriorApplyDamage=sr12ApplyDamage;
  sr12ApplyDamage=function(target,amount,...args){
   const before=Number(target?.hp)||0,result=sr30PriorApplyDamage.call(this,target,amount,...args);
-  sr30EndAbjureFrightenedOnDamage(target,Math.max(0,before-(Number(target?.hp)||0)));
+  const hpLoss=Math.max(0,before-(Number(target?.hp)||0));
+  const appliedDamage=Number(result);
+  sr30EndAbjureFrightenedOnDamage(target,Number.isFinite(appliedDamage)?Math.max(hpLoss,appliedDamage):hpLoss);
   return result;
  };
 }
