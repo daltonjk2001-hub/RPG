@@ -147,6 +147,13 @@ try {
   const compoundAction = 'I sneak past the armed sentries, then pick the lock, then steal the key.';
   const compoundSteps = T.multiStepActions(compoundAction);
   assert('Clearly sequenced risky actions are separated into individual steps', compoundSteps.length === 3 && /sneak past/.test(compoundSteps[0]) && /pick the lock/.test(compoundSteps[1]) && /steal the key/.test(compoundSteps[2]));
+  const implicitCommaSteps=T.multiStepActions('I sneak past the armed sentries, pick the lock, steal the key.');
+  assert('Independent risky actions joined only by commas are separated into steps',implicitCommaSteps.length===3&&/sneak past/.test(implicitCommaSteps[0])&&/pick the lock/.test(implicitCommaSteps[1])&&/steal the key/.test(implicitCommaSteps[2]));
+  const implicitAndSteps=T.multiStepActions('I search the room and inspect the altar.');
+  assert('Independent risky actions joined by “and” are separated without requiring “then”',implicitAndSteps.length===2&&/search the room/i.test(implicitAndSteps[0])&&/inspect the altar/i.test(implicitAndSteps[1]));
+  assert('A descriptive comma does not split one action into multiple steps',T.multiStepActions('I inspect the old, cracked altar for hidden seams.').length===0);
+  assert('An NPC action after a comma is not misclassified as a second player action',T.multiStepActions('I search the room, and Mara asks whether the door is safe.').length===0);
+  assert('Quoted independent verbs are ignored unless explicitly declared as the player action',T.multiStepActions('I search the room, then Mara says “pick the lock and steal the key.”').length===0);
   assert('A check-worthy conversation followed by a routine question is not split into multiple risky steps', T.multiStepActions('I persuade Mara to tell me what happened, then ask which road she took.').length === 0);
   assert('Negated actions are not counted as part of a consequential sequence', T.multiStepActions("I do not attack the guard; I persuade him to let us pass.").length === 0);
   reset();
