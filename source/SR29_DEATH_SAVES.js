@@ -380,14 +380,17 @@ function sr29DragonbornBreath(mode='cone'){
   }catch(error){log('Breath Weapon targeting could not be resolved: '+String(error?.message||error),'badlog');return false;}
   targets=targets.filter(x=>x&&Number(x.hp)>0);
   if(!targets.length){toast('No enemies are inside the selected Breath Weapon area.');return false;}
+  if(typeof sr14SavingThrow!=='function'||typeof sr12ApplyDamage!=='function'){
+    toast('Breath Weapon cannot resolve safely because the canonical save or damage service is unavailable. No resource was spent.');
+    return false;
+  }
   const damageDice=sr29DragonbornBreathDamageDice(c),dc=8+sr29DragonbornProficiencyBonus(c)+Math.max(0,typeof sr14AbilityMod==='function'?sr14AbilityMod(c.stats?.CON):0);
   c.dragonbornBreathUses=used+1;c.actionSpent=true;
   let total=0;
   for(const target of targets){
-    const save=typeof sr14SavingThrow==='function'?sr14SavingThrow(target,'DEX',dc):{success:false,total:0,roll:die(20)};
+    const save=sr14SavingThrow(target,'DEX',dc);
     const rolled=rollDice(String(damageDice)+'d10');
-    const applied=typeof sr12ApplyDamage==='function'?sr12ApplyDamage(target,save.success?Math.floor(rolled/2):rolled,c.draconicDamageType):Math.max(0,Number(target.hp||0)-(save.success?Math.floor(rolled/2):rolled));
-    if(typeof sr12ApplyDamage!=='function')target.hp=Math.max(0,applied);
+    const applied=sr12ApplyDamage(target,save.success?Math.floor(rolled/2):rolled,c.draconicDamageType);
     total+=applied;
     log(target.name+' makes a DC '+dc+' Dexterity save ('+save.total+'): '+(save.success?'success':'failure')+'; Breath Weapon deals '+applied+' '+c.draconicDamageType+' damage.','goodlog');
   }
