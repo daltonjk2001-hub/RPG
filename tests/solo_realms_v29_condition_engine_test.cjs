@@ -395,6 +395,12 @@ try{
  const ddV2974_soloCollisionResult=ddV2974_soloCollisionQueued&&T.gameplay.resolvePendingTeleport(ddV2974_soloCollisionPlayer,4,3);
  const ddV2974_soloCollisionDamage=ddV2974_casterHpBeforeSoloCollision-ddV2974_soloCollisionCaster.hp;
  assert('Dimension Door occupied caster arrival applies 4d6 Force to the caster alone, preserves the original position, and leaves the blocker untouched',ddV2974_soloCollisionResult===true&&T18.state.combat.heroPos.x===1&&T18.state.combat.heroPos.y===3&&ddV2974_soloCollisionDamage>=4&&ddV2974_soloCollisionDamage<=24&&ddV2974_dimensionEnemy.hp===ddV2974_enemyHpBeforeSoloCollision&&ddV2974_soloCollisionCaster.actionSpent===true&&T.gameplay.lastCastCommitTrace().slotCountAfter===ddV2974_soloCollisionSlotsBefore-1,JSON.stringify({ddV2974_soloCollisionQueued,ddV2974_soloCollisionResult,heroPos:T18.state.combat.heroPos,casterDamage:ddV2974_soloCollisionDamage,enemyHp:ddV2974_dimensionEnemy.hp,trace:T.gameplay.lastCastCommitTrace(),logs:T18.state.log.slice(-8)}));
+ const typedDamageProbe=actor({id:'typed-damage-probe',name:'Typed Damage Probe',hp:20});
+ const missingCreatureDamage=T.gameplay.withDamageAdapterOverrides({creature:null},()=>T.gameplay.applyTeleportForceDamage(typedDamageProbe,8,false));
+ assert('Dimension Door fails closed without a typed creature-damage service instead of directly mutating HP',missingCreatureDamage.failed===true&&typedDamageProbe.hp===20&&missingCreatureDamage.reason==='typed-creature-damage-unavailable',JSON.stringify({missingCreatureDamage,hp:typedDamageProbe.hp}));
+ const typedHeroProbe=actor({id:'typed-hero-probe',name:'Typed Hero Probe',hp:20});
+ const missingHeroDamage=T.gameplay.withDamageAdapterOverrides({hero:null},()=>T.gameplay.applyTeleportForceDamage({id:'typed-hero-probe',name:'Typed Hero Probe',character:typedHeroProbe},8,true));
+ assert('Dimension Door fails closed without a typed hero-damage service instead of directly mutating character HP',missingHeroDamage.failed===true&&typedHeroProbe.hp===20&&missingHeroDamage.reason==='typed-hero-damage-unavailable',JSON.stringify({missingHeroDamage,hp:typedHeroProbe.hp}));
  const ddV2974_remoteCompanionPlayer={id:'remote-caster',name:'Remote Caster',connected:true,character:actor({id:'remote-caster',name:'Remote Caster'})};
  T18.state.campaign.multiplayer={players:[ddV2974_remoteCompanionPlayer]};
  T18.state.combat.mp={heroPositions:{'remote-caster':{x:1,y:3}}};
