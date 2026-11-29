@@ -293,13 +293,25 @@ function sr33NormalizeRequest(request,ledger){
  return {id:String(request.id||sr33Id('action')),campaignId,expectedRevision:expected,actorId,targetIds,
   actionType,idempotencyKey:key,fingerprint,payload,createdAt:String(request.createdAt||new Date().toISOString())};
 }
-function sr33SafeStoredResult(result){
+function sr33SafeStoredResult(result,actionType,nextRevision){
+ if(actionType==='time_advance'&&result===state?.campaign?.sr18){
+  return {kind:'state-reference',path:'campaign.sr18',revision:nextRevision};
+ }
  let value;
  if(result===undefined)value={kind:'undefined'};
  else value=sr33Plain(result);
  const encoded=JSON.stringify(value);
  if(typeof encoded!=='string'||encoded.length>SR33_MAX_RESULT_CHARS)throw new Error('result-not-replayable-or-too-large');
  return value;
+}
+function sr33ReplayStoredResult(stored,committedRevision,currentRevision){
+ if(stored?.kind==='undefined')return {available:true,value:undefined};
+ if(stored?.kind==='state-reference'){
+  if(Number(committedRevision)!==Number(currentRevision)||Number(stored.revision)!==Number(committedRevision))return {available:false,value:undefined};
+  const found=sr33ReadPath(state,String(stored.path||''));
+  return {available:found.ok,value:found.ok?found.value:undefined};
+ }
+ return {available:true,value:sr33Clone(stored)};
 }
 function sr33Restore(snapshot){
  if(typeof state!=='object'||!state)return false;
@@ -378,7 +390,8 @@ function sr33RunTransaction(requestInput,planInput,execute){
  const duplicate=ledger.transactions.find(tx=>tx.idempotencyKey===request.idempotencyKey);
  if(duplicate){
   if(duplicate.fingerprint!==request.fingerprint)return {status:'rejected',reason:'idempotency-key-conflict',transactionId:duplicate.id};
-  return {status:'replayed',transactionId:duplicate.id,revision:duplicate.revision,result:duplicate.result?.kind==='undefined'?undefined:sr33Clone(duplicate.result)};
+  const replayed=sr33ReplayStoredResult(duplicate.result,duplicate.revision,ledger.revision);
+  return {status:'replayed',transactionId:duplicate.id,revision:duplicate.revision,result:replayed.value,resultAvailable:replayed.available};
  }
  if(request.expectedRevision!==ledger.revision)return {status:'rejected',reason:'stale-revision',expectedRevision:request.expectedRevision,currentRevision:ledger.revision};
  if(ledger.transactions.length>=SR33_MAX_TRANSACTIONS||ledger.events.length>=SR33_MAX_EVENTS)return {status:'rejected',reason:'transaction-ledger-capacity-reached'};
@@ -413,7 +426,7 @@ function sr33RunTransaction(requestInput,planInput,execute){
    SR33_ACTIVE_TX=null;
    return {status:'aborted',reason:'no-state-change',revision:previousRevision};
   }
-  const storedResult=sr33SafeStoredResult(result);
+  const storedResult=sr33SafeStoredResult(result,request.actionType,previousRevision+1);
   const currentCampaign=state?.campaign;
   const currentLedger=sr33EnsureLedger(currentCampaign);
   if(!currentLedger||currentLedger.revision!==previousRevision)throw new Error('transaction-ledger-changed-during-execution');
