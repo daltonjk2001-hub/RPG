@@ -564,7 +564,7 @@ function sr25CharacterLevel(character){
   return 1;
 }
 function sr25ProficiencyBonus(level) {
-  const normalized = Math.max(1, Math.min(20, Math.floor(Number(level) || 1));
+  const normalized = Math.max(1, Math.min(20, Math.floor(Number(level) || 1)));
   return 2 + Math.floor((normalized - 1) / 4);
 }
 function sr25SkillBonus(character, skill, options = {}) {
