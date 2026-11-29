@@ -31,11 +31,11 @@ The compatibility layer validates these conditions before legacy handlers run. N
 
 ### Resource and reset coverage
 
-The ledger captures resource fields and aliases used by supported classes, spell slots, pact slots, Hit Dice, action/bonus-action/reaction/movement allowances, death-save state, currency, materials, and rest/timed-effect fields. Direct reset and feature paths identified by the source audit are wrapped as transaction participants. The reset-policy table documents turn, round, short-rest and long-rest boundaries.
+The ledger captures resource fields and aliases used by supported classes, spell slots, pact slots, Hit Dice, action/bonus-action/reaction/movement allowances, death-save state, currency, materials, and rest/timed-effect fields. Direct reset and feature paths identified by the source audit are wrapped as transaction participants. The reset-policy table documents turn, round, short-rest and long-rest boundaries. Reactions refresh at the start of each creature's next turn; they do not refresh automatically at the end of the whole round.
 
 The V15 class-resource implementation remains the gameplay authority for the underlying refresh rules; V35 observes and validates its invocation rather than duplicating each class's refresh formulas.
 
-V35.1 closes a solo-turn reset mismatch: the legacy solo initiative reset now also clears Bonus Action availability and the per-turn leveled-spell lock, matching the existing multiplayer turn-start contract. The focused `tests/solo_realms_v35_resource_reset_test.cjs` suite exercises resource spend/rejection, short-rest class recovery and Hit Dice, long-rest class pools/spell slots/Hit Dice/death-state recovery, solo and multiplayer turn starts, round-end Reaction refresh, transaction linkage, and campaign JSON persistence. It runs independently in the V35 Resource Reset GitHub Actions workflow.
+V35.1 closes a solo-turn reset mismatch: the legacy solo initiative reset now also clears Bonus Action availability and the per-turn leveled-spell lock, matching the existing multiplayer turn-start contract. The focused `tests/solo_realms_v35_resource_reset_test.cjs` suite exercises resource spend/rejection, short-rest class recovery and Hit Dice, long-rest class pools/spell slots/Hit Dice/death-state recovery, solo and multiplayer turn starts, round-boundary preservation and next-turn Reaction refresh, transaction linkage, and campaign JSON persistence. It runs independently in the V35 Resource Reset GitHub Actions workflow.
 
 ### Rules and DC provenance
 
