@@ -146,6 +146,53 @@ def build_runtime() -> str:
     # Remove only the final wrapper close so the additive systems layer remains
     # inside the same application scope.
     base = base.rstrip()[:-5].rstrip() + "\n\n"
+    # V31 weapon range profile must exist before legacy startup self-tests invoke multiplayer attacks.
+    v31_weapon_profile_prelude = """const SR31_EARLY_RANGED_WEAPONS=Object.freeze({
+  Longbow:[150,600],Stormbow:[150,600],Shortbow:[80,320],
+  LightCrossbow:[80,320],CrossbowLight:[80,320],
+  HeavyCrossbow:[100,400],CrossbowHeavy:[100,400],
+  HandCrossbow:[30,120],CrossbowHand:[30,120],
+  Sling:[30,120],Dart:[20,60],Blowgun:[25,100],Net:[5,15],
+  Musket:[40,120],Pistol:[30,90]
+});
+const SR31_EARLY_THROWN_WEAPONS=Object.freeze({
+  Dagger:[20,60],Handaxe:[20,60],Javelin:[30,120],
+  Spear:[20,60],Trident:[20,60],LightHammer:[20,60]
+});
+const SR31_EARLY_REACH_WEAPONS=new Set(['Glaive','Halberd','Pike','Whip','Lance']);
+function sr31WeaponName(actor){
+  const value=actor?.weapon??actor?.equipment?.weapon??actor?.equipment?.mainHand??'';
+  if(value&&typeof value==='object')return String(value.name??value.item??value.id??'');
+  return String(value||'');
+}
+function sr31WeaponProfile(actor,distance=0){
+  const name=sr31WeaponName(actor),weapon=WEAPONS?.[name]||{},item=actor?.equipment?.mainHand&&typeof actor.equipment.mainHand==='object'?actor.equipment.mainHand:{};
+  const props=[weapon.properties,item.properties].flatMap(value=>Array.isArray(value)?value:(value?[value]:[])).map(value=>String(value).toLowerCase()).join(' ');
+  const rangeValue=weapon.range??weapon.normalRange??item.range??item.normalRange??'';
+  let normal=0,long=0;
+  if(typeof rangeValue==='number')normal=rangeValue;
+  else{
+    const match=String(rangeValue||'').match(/(\d+)\s*(?:\/\s*(\d+))?/);
+    if(match){normal=Number(match[1]);long=Number(match[2]||0);}
+  }
+  const staticRanged=SR31_EARLY_RANGED_WEAPONS[name];
+  const thrown=!!SR31_EARLY_THROWN_WEAPONS[name]||/\bthrown\b/.test(props);
+  const thrownRange=SR31_EARLY_THROWN_WEAPONS[name];
+  const isAlwaysRanged=!!staticRanged||/^(ranged|ammunition)$/.test(String(weapon.category||weapon.type||item.category||'').toLowerCase())&&!thrown;
+  if(staticRanged){normal=staticRanged[0];long=staticRanged[1];}
+  if(thrown&&distance>5&&!isAlwaysRanged){
+    const r=thrownRange||[normal||20,long||60];normal=r[0];long=r[1];
+  }
+  const reach=Number(weapon.reach??item.reach)||((SR31_EARLY_REACH_WEAPONS.has(name)||/\breach\b/.test(props))?10:5);
+  const ranged=isAlwaysRanged||(thrown&&distance>5);
+  if(ranged){normal=Math.max(1,normal||60);long=Math.max(normal,long||normal);}
+  const maximum=ranged?long:reach;
+  return {name,ranged,thrown,normalRange:ranged?normal:0,longRange:ranged?long:0,reach,maximum,inRange:Number(distance)<=maximum};
+}"""
+    if base.count("(()=>{\\n'use strict';\\n") != 1:
+        raise SystemExit("Expected one V17 application-scope opening for the V31 range-profile prelude.")
+    base = base.replace("(()=>{\\n'use strict';\\n", "(()=>{\\n'use strict';\\n" + v31_weapon_profile_prelude + "\\n", 1)
+
 
     # V29: retain each condition application independently and expire it through
     # the canonical per-instance engine at the round boundary.
