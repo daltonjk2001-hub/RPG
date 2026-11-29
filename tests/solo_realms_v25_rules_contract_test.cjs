@@ -81,6 +81,17 @@ try{
  const opposedRequest=T25.createRequest({id:'opposed-grapple',mechanic:'opposed-ability-check',actorId:'hero-1',action:'Compete in a contested Athletics check',context:{participants:[{actorId:'hero-1',skill:'Athletics'},{actorId:'guard-2',skill:'Athletics'}]}},requestCampaign);
  assert('Structured group-check requests accept a valid participant list and DC',groupRequest.ok&&groupRequest.request.mechanic==='group-ability-check'&&T25.validateRequest(groupRequest.request).ok,JSON.stringify(groupRequest));
  assert('Structured opposed-check requests require exactly two uniquely identified participants',opposedRequest.ok&&opposedRequest.request.mechanic==='opposed-ability-check'&&T25.validateRequest(opposedRequest.request).ok,JSON.stringify(opposedRequest));
+ const trustedGuard=hero('Fighter');trustedGuard.id='guard-2';trustedGuard.name='Gate Guard';trustedGuard.stats.STR=16;
+ const structuredActorMap=new Map([['hero-1',groupA],['ally-2',groupB],['guard-2',trustedGuard]]);
+ const structuredGroup=T25.withD20Rolls([15,5],()=>T25.resolveStructuredAbilityCheckRequest(groupRequest.request,id=>structuredActorMap.get(id)));
+ assert('Structured group request resolves actual campaign actors and generates rolls locally',structuredGroup.ok&&structuredGroup.result.success&&structuredGroup.result.successes===1&&structuredGroup.result.checks.every(x=>x.rolls.length===1),JSON.stringify(structuredGroup));
+ const structuredOpposed=T25.withD20Rolls([14,14],()=>T25.resolveStructuredAbilityCheckRequest(opposedRequest.request,id=>structuredActorMap.get(id)));
+ assert('Structured opposed request resolves two trusted actors and compares their derived totals',structuredOpposed.ok&&structuredOpposed.result.winner==='guard-2'&&structuredOpposed.result.secondTotal>structuredOpposed.result.firstTotal,JSON.stringify(structuredOpposed));
+ const unresolvedActor=T25.resolveStructuredAbilityCheckRequest(groupRequest.request,()=>null);
+ assert('Structured check resolution fails clearly when an actor ID is not present in trusted campaign state',!unresolvedActor.ok&&/unavailable/.test(unresolvedActor.reason),JSON.stringify(unresolvedActor));
+ const spoofedCheckRequest={...groupRequest.request,context:{dc:15,participants:[{actorId:'hero-1',skill:'Stealth',roll:20,modifier:99,advantage:true}]}};
+ assert('Structured check request validation blocks injected dice, modifiers, and Advantage flags',!T25.validateRequest(spoofedCheckRequest).ok);
+
  const groupMissingDc={...groupRequest.request,context:{...groupRequest.request.context}};delete groupMissingDc.context.dc;
  const groupDuplicateIds={...groupRequest.request,context:{dc:15,participants:[{actorId:'same',skill:'Stealth'},{actorId:'same',skill:'Stealth'}]}};
  const opposedWrongCount={...opposedRequest.request,context:{participants:[{actorId:'only-one',skill:'Athletics'}]}};
