@@ -2,7 +2,7 @@
 // V30 P2: final-runtime regression coverage for critical direct-total attacks and hero-save options.
 const fs=require('node:fs'),vm=require('node:vm'),path=require('node:path');
 const html=fs.readFileSync(path.join(__dirname,'..','Solo_Realms_V18_Main.html'),'utf8');
-const scripts=[...html.matchAll(/<script\\b[^>]*>([\\s\\S]*?)<\\/script>/gi)].map(m=>m[1]);
+const scripts=[...html.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/gi)].map(m=>m[1]);
 if(scripts.length!==1)throw new Error('Expected one self-contained game runtime.');
 function el(id=''){
  return {id,innerHTML:'',textContent:'',value:'',checked:false,dataset:{},style:{},attrs:{},files:[],
@@ -82,27 +82,27 @@ try{
 
  // Explicit DC, Advantage mode and auto-fail policy survive the full V25 -> V29 -> V30 chain.
  const saveHero=hero('Rogue',{stats:{STR:10,DEX:14,CON:10,INT:10,WIS:10,CHA:10}});
- const advantage=withUniforms([2,13],()=>T25.heroSave(saveHero,'WIS',null,{saveDC:8},{dc:15,mode:'advantage'}));
+ const advantage=withUniforms([2,13],()=>T30.heroSave(saveHero,'WIS',null,{saveDC:8},{dc:15,mode:'advantage'}));
  assert('Hero-save options preserve explicit DC and Advantage through every wrapper',
   advantage?.d1===2&&advantage?.d2===13&&advantage?.selected===13&&advantage?.advantage===true&&advantage?.dc===15&&advantage?.total===13&&!advantage?.success,
   JSON.stringify({d1:advantage?.d1,d2:advantage?.d2,selected:advantage?.selected,advantage:advantage?.advantage,dc:advantage?.dc,total:advantage?.total,success:advantage?.success}));
 
- const forcedAutoFail=withUniforms([20],()=>T25.heroSave(hero('Rogue'),'WIS',null,{saveDC:10},{dc:10,autoFail:true}));
+ const forcedAutoFail=withUniforms([20],()=>T30.heroSave(hero('Rogue'),'WIS',null,{saveDC:10},{dc:10,autoFail:true}));
  assert('Explicit auto-fail policy is not erased by later save wrappers',
   forcedAutoFail?.autoFail===true&&forcedAutoFail?.success===false&&forcedAutoFail?.total===-Infinity);
 
  const legendary=hero('Rogue',{special_abilities:[{name:'Legendary Resistance (1/Day)',desc:'If the creature fails a saving throw, it can choose to succeed instead.'}],legendaryResistanceRemaining:1});
- const legendarySave=withUniforms([1],()=>T25.heroSave(legendary,'WIS',null,{saveDC:5},{dc:30,useLegendaryResistance:true}));
+ const legendarySave=withUniforms([1],()=>T30.heroSave(legendary,'WIS',null,{saveDC:5},{dc:30,useLegendaryResistance:true}));
  assert('Legendary Resistance policy survives wrapper forwarding and its success remains authoritative',
   legendarySave?.success===true&&legendarySave?.legendaryResistanceUsed===true&&legendarySave?.legendaryResistanceRemaining===0&&legendarySave?.total<legendarySave?.dc,
   JSON.stringify({success:legendarySave?.success,used:legendarySave?.legendaryResistanceUsed,remaining:legendarySave?.legendaryResistanceRemaining,total:legendarySave?.total,dc:legendarySave?.dc}));
 
  const fighter=hero('Fighter',{level:9,classLevels:{Fighter:9},indomitableReady:true,indomitableUses:1});
- const noReroll=withUniforms([3],()=>T25.heroSave(fighter,'WIS',null,{saveDC:20},{dc:20,allowIndomitableReroll:false}));
+ const noReroll=withUniforms([3],()=>T30.heroSave(fighter,'WIS',null,{saveDC:20},{dc:20,allowIndomitableReroll:false}));
  assert('Per-request Indomitable policy prevents a reroll and preserves the prepared use',
   noReroll?.success===false&&noReroll?.indomitableUsed!==true&&fighter.indomitableReady===true&&fighter.indomitableUses===1);
 
  for(const item of checks)console.log(`${item.pass?'PASS':'FAIL'} ${item.name}${item.detail?' — '+item.detail:''}`);
- console.log(`\\nRESULT ${checks.filter(item=>item.pass).length}/${checks.length} V30 P2 final-runtime attack critical and save-option assertions passed`);
+ console.log(`\nRESULT ${checks.filter(item=>item.pass).length}/${checks.length} V30 P2 final-runtime attack critical and save-option assertions passed`);
  if(checks.some(item=>!item.pass))process.exitCode=1;
 }catch(error){console.error(error);process.exitCode=1;}
