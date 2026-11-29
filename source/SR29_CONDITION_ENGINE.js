@@ -569,20 +569,38 @@ function sr29Html(value) {
 }
 function sr29UiTargets(snapshot=state) {
   const out=[];
-  if(snapshot?.character)out.push({key:'player',label:'You · '+String(snapshot.character.name||'Player character'),actor:snapshot.character});
+  const add=(entry)=>{
+    if(!entry?.actor||typeof entry.actor!=='object'||out.some(item=>item.actor===entry.actor))return;
+    out.push(entry);
+  };
+  if(snapshot?.character)add({key:'player',label:'You · '+String(snapshot.character.name||'Player character'),actor:snapshot.character});
   if(snapshot?.combat?.mp){
     const localId=String(snapshot.character?.id||snapshot.character?.name||'');
     for(const player of snapshot.campaign?.multiplayer?.players||[]){
       const actor=player?.character;
       if(!actor||actor===snapshot.character)continue;
       const id=String(player.id||player.playerId||actor.id||actor.name||'');
-      if(!id||id===localId||out.some(item=>item.actor===actor||item.key==='player:'+id))continue;
-      out.push({key:'player:'+id,label:'Party · '+String(actor.name||player.name||'Player'),actor});
+      if(!id||id===localId||out.some(item=>item.key==='player:'+id))continue;
+      add({key:'player:'+id,label:'Party · '+String(actor.name||player.name||'Player'),actor});
     }
   }
-  for(const [index,enemy] of (snapshot?.combat?.enemies||[]).entries()) {
+  for(const [index,companion] of (snapshot?.campaign?.companions||[]).entries()){
+    if(!companion||typeof companion!=='object')continue;
+    const actor=companion.character&&typeof companion.character==='object'?companion.character:companion;
+    const id=String(companion.id||actor.id||'');
+    const key='companion:'+(id||('index-'+index));
+    add({key,label:'Companion · '+String(actor.name||companion.name||('Companion '+(index+1))),actor});
+  }
+  for(const [index,npc] of (snapshot?.campaign?.npcs||[]).entries()){
+    if(!npc||typeof npc!=='object')continue;
+    const actor=npc.character&&typeof npc.character==='object'?npc.character:npc;
+    const id=String(npc.id||actor.id||'');
+    const key='npc:'+(id||('index-'+index));
+    add({key,label:'NPC · '+String(actor.name||npc.name||('NPC '+(index+1))),actor});
+  }
+  for(const [index,enemy] of (snapshot?.combat?.enemies||[]).entries()){
     if(!enemy||typeof enemy!=='object')continue;
-    out.push({key:'enemy:'+index,label:'Enemy · '+String(enemy.name||('Enemy '+(index+1))),actor:enemy});
+    add({key:'enemy:'+index,label:'Enemy · '+String(enemy.name||('Enemy '+(index+1))),actor:enemy});
   }
   return out;
 }
@@ -592,6 +610,18 @@ function sr29UiTarget(snapshot,key) {
   if(partyMatch&&snapshot?.combat?.mp){
     const player=(snapshot.campaign?.multiplayer?.players||[]).find(item=>String(item?.id||item?.playerId||item?.character?.id||item?.character?.name||'')===partyMatch[1]);
     return player?.character||null;
+  }
+  const companionMatch=String(key||'').match(/^companion:(.+)$/);
+  if(companionMatch){
+    const selector=companionMatch[1],indexMatch=selector.match(/^index-(\d+)$/);
+    const companion=(snapshot?.campaign?.companions||[]).find((item,index)=>indexMatch?index===Number(indexMatch[1]):String(item?.id||item?.character?.id||'')===selector);
+    return companion?.character&&typeof companion.character==='object'?companion.character:companion||null;
+  }
+  const npcMatch=String(key||'').match(/^npc:(.+)$/);
+  if(npcMatch){
+    const selector=npcMatch[1],indexMatch=selector.match(/^index-(\d+)$/);
+    const npc=(snapshot?.campaign?.npcs||[]).find((item,index)=>indexMatch?index===Number(indexMatch[1]):String(item?.id||item?.character?.id||'')===selector);
+    return npc?.character&&typeof npc.character==='object'?npc.character:npc||null;
   }
   const match=String(key||'').match(/^enemy:(\d+)$/);
   if(!match)return null;
@@ -616,6 +646,12 @@ function sr29RemoveUiCondition(snapshot,targetKey,name,instanceId) {
   if(key==='grappled')return sr29ReleaseGrapple(target,{instanceId:String(instanceId||'')});
   return sr29Remove(target,key,{instanceId:String(instanceId||'')});
 }
+function sr29ResetUiLegendaryResistance(snapshot,targetKey){
+  const target=sr29UiTarget(snapshot,targetKey);
+  if(!target)return {reset:false,reason:'missing-target'};
+  if(typeof sr25ResetLegendaryResistance!=='function')return {reset:false,reason:'service-unavailable'};
+  return sr25ResetLegendaryResistance(target);
+}
 function sr29ConditionPanel(snapshot=state) {
   if(!snapshot?.character)return '';
   const targets=sr29UiTargets(snapshot);
@@ -632,9 +668,11 @@ function sr29ConditionPanel(snapshot=state) {
     }).join('');
     const levels=Math.max(0,Math.min(6,Math.floor(Number(actor.exhaustion)||0)));
     const exhaustion=levels?'<div class="item-row"><div><strong>Exhaustion · Level '+levels+'</strong><div class="tagline">Cumulative D20-test and Speed penalties</div></div><button class="btn small" type="button" data-sr29-action="remove" data-sr29-target="'+sr29Html(key)+'" data-sr29-condition="exhaustion">Reduce 1 level</button></div>':'';
-    return '<div class="shop-item"><strong>'+sr29Html(label)+'</strong>'+(rows||'')+exhaustion+(!rows&&!exhaustion?'<p class="muted smalltext">No active conditions.</p>':'')+'</div>';
+    const lrStatus=typeof sr25LegendaryResistanceStatus==='function'?sr25LegendaryResistanceStatus(actor):null;
+    const legendaryResistance=lrStatus?.maxUses>0?'<div class="item-row"><div><strong>Legendary Resistance · '+lrStatus.remainingUses+' / '+lrStatus.maxUses+' uses remaining</strong><div class="tagline">Mark this creature’s Long Rest here only after its rest is completed.</div></div><button class="btn small" type="button" data-sr29-action="reset-legendary-resistance" data-sr29-target="'+sr29Html(key)+'">Mark Long Rest completed</button></div>':'';
+    return '<div class="shop-item"><strong>'+sr29Html(label)+'</strong>'+(rows||'')+exhaustion+legendaryResistance+(!rows&&!exhaustion&&!legendaryResistance?'<p class="muted smalltext">No active conditions or tracked limited defenses.</p>':'')+'</div>';
   }).join('');
-  return '<section class="card" id="sr29-condition-panel"><div class="eyebrow">V29 · Condition management</div><h3>Conditions &amp; effects</h3><p class="muted smalltext">Manage conditions for your character and active solo-combat enemies. Repeated applications retain separate sources and durations; their effects do not stack. Enter the source creature name or ID when a rule depends on a specific source.</p><div class="two-col"><div class="field"><label for="sr29-target">Target</label><select id="sr29-target">'+targetOptions+'</select></div><div class="field"><label for="sr29-condition">Condition</label><select id="sr29-condition">'+conditionOptions+'</select></div><div class="field"><label for="sr29-source">Source name</label><input id="sr29-source" maxlength="120" placeholder="Spell, creature, or effect"></div><div class="field"><label for="sr29-source-id">Source creature ID/name</label><input id="sr29-source-id" maxlength="120" placeholder="Needed for Charmed, Frightened, Grappled"></div><div class="field"><label for="sr29-rounds">Duration (rounds) / Exhaustion (levels)</label><input id="sr29-rounds" type="number" min="1" max="99" value="2"></div><div class="field"><label for="sr29-grapple-range">Grapple reach (feet; default 5)</label><input id="sr29-grapple-range" type="number" min="5" max="120" value="5"></div><div class="field"><label><input id="sr29-permanent" type="checkbox"> Permanent until removed</label><label><input id="sr29-source-visible" type="checkbox"> Frightened source is in line of sight</label></div></div><button class="btn" type="button" data-sr29-action="apply">Apply condition</button><div class="divider"></div>'+sections+'</section>';
+  return '<section class="card" id="sr29-condition-panel"><div class="eyebrow">V29 · Condition management</div><h3>Conditions &amp; effects</h3><p class="muted smalltext">Manage conditions for your character, party, campaign companions and NPCs, and active enemies. Repeated conditions retain separate sources and durations; their effects do not stack. Limited defenses such as Legendary Resistance reset only after the specific creature completes a Long Rest.</p><div class="two-col"><div class="field"><label for="sr29-target">Target</label><select id="sr29-target">'+targetOptions+'</select></div><div class="field"><label for="sr29-condition">Condition</label><select id="sr29-condition">'+conditionOptions+'</select></div><div class="field"><label for="sr29-source">Source name</label><input id="sr29-source" maxlength="120" placeholder="Spell, creature, or effect"></div><div class="field"><label for="sr29-source-id">Source creature ID/name</label><input id="sr29-source-id" maxlength="120" placeholder="Needed for Charmed, Frightened, Grappled"></div><div class="field"><label for="sr29-rounds">Duration (rounds) / Exhaustion (levels)</label><input id="sr29-rounds" type="number" min="1" max="99" value="2"></div><div class="field"><label for="sr29-grapple-range">Grapple reach (feet; default 5)</label><input id="sr29-grapple-range" type="number" min="5" max="120" value="5"></div><div class="field"><label><input id="sr29-permanent" type="checkbox"> Permanent until removed</label><label><input id="sr29-source-visible" type="checkbox"> Frightened source is in line of sight</label></div></div><button class="btn" type="button" data-sr29-action="apply">Apply condition</button><div class="divider"></div>'+sections+'</section>';
 }
 if(typeof adventurePage==='function') {
   const sr29AdventurePageBase=adventurePage;
@@ -664,6 +702,14 @@ if(typeof app!=='undefined'&&app?.addEventListener) {
       if(typeof save==='function')save();
       if(typeof render==='function')render();
       if(typeof toast==='function')toast('Condition updated.');
+      return;
+    }
+    if(action==='reset-legendary-resistance') {
+      const result=sr29ResetUiLegendaryResistance(state,button.dataset.sr29Target);
+      if(!result.reset){if(typeof toast==='function')toast('Could not reset this creature’s Legendary Resistance.');return;}
+      if(typeof save==='function')save();
+      if(typeof render==='function')render();
+      if(typeof toast==='function')toast('Legendary Resistance reset after the recorded Long Rest.');
     }
   },true);
 }
@@ -1068,7 +1114,7 @@ globalThis.__SR29_TEST={
   longRestExhaustion:sr29LongRestExhaustion,autoFailSave:sr29AutoFailSave,attackState:sr29AttackState,
   skillMode:sr29SkillMode,criticalOnHit:sr29CriticalOnHit,canAct:sr29CanAct,canMove:sr29CanMove,
   canMoveToward:sr29CanMoveToward,frightenedSourceVisible:sr29FrightSourceVisible,frightenedMovementBlocked:sr29FrightenedMovementBlocked,cannotHarm:sr29CannotHarm,socialCheckAdvantage:sr29SocialCheckAdvantage,
-  conditionPanel:sr29ConditionPanel,uiTargets:sr29UiTargets,resolveUiTarget:sr29UiTarget,
+  conditionPanel:sr29ConditionPanel,uiTargets:sr29UiTargets,resolveUiTarget:sr29UiTarget,resetUiLegendaryResistance:sr29ResetUiLegendaryResistance,
   canonicalAbilityCheck:sr29CanonicalAbilityCheck,heroSave:typeof sr133HeroSave==='function'?sr133HeroSave:null,
   damageMultiplier:sr29DamageMultiplier,applyEnemyDamage:typeof sr12ApplyDamage==='function'?sr12ApplyDamage:null,
   applyMonsterDamage:typeof sr18MonsterApplyDamage==='function'?sr18MonsterApplyDamage:null,
