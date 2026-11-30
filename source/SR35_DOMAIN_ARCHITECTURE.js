@@ -1453,6 +1453,9 @@ if(sr29IntegrationTest?.gameplay){
  if(typeof sr14CastSpellComplete==='function')gameplay.castSpell=sr14CastSpellComplete;
  if(typeof sr9Move==='function')gameplay.gridMove=sr9Move;
  if(typeof sr29ReconcileAbstractGrapples==='function')gameplay.reconcileAbstractGrapples=sr29ReconcileAbstractGrapples;
+ gameplay.legacyTeleportAdapterState=()=>({handlerName:sr12CastSpell?.name||'',handlerTag:!!sr12CastSpell?.__sr29LegacyTeleportAdapter,
+  helperAvailable:typeof sr29WrapLegacyTeleportCast==='function',spellExists:!!(SR9_SPELLS?.['Misty Step']||SPELLS?.['Misty Step']),
+  spellKind:SR9_SPELLS?.['Misty Step']?.kind||SPELLS?.['Misty Step']?.kind||'',srdSpell:!!SRD52_SPELLS?.['Misty Step']});
 }
 const sr29DeathIntegrationTest=globalThis.__SR29_DEATH_TEST;
 if(sr29DeathIntegrationTest){
