@@ -397,7 +397,7 @@ try{
    pos:{x:2,y:1},stats:{STR:10,DEX:10,CON:10,INT:10,WIS:10,CHA:10},conditions:[]};
   installMp({shooter:monk,helper:{id:'monk-helper',name:'Helper'},target:monkTarget,players:[monkPlayer]});
   T29.lastClassPowerAttackDecision=null;
-  const monkFlurry=withUniforms([],()=>T35.multiplayerClassPower(monkPlayer));
+  const monkFlurry=withUniforms([10,10,4,4],()=>T35.multiplayerClassPower(monkPlayer));
   assert('R13 Monk Flurry resolves both strikes through the typed attack service',
    monkFlurry.value===true&&monk.bonusActionSpent===true&&
    T29.lastClassPowerAttackDecision?.success===true&&monkTarget.hp<100);
@@ -419,7 +419,7 @@ try{
   // old local natural-1/20 comparison.
   warlock.actionSpent=false;warlock.bonusActionSpent=false;warlockTarget.hp=100;
   T29.lastFeatureAttackDecision=null;
-  const featureBlast=withUniforms([],()=>T35.runClassFeature(warlockPlayer,'eldritchBlast'));
+  const featureBlast=withUniforms([10,10,2,4],()=>T35.runClassFeature(warlockPlayer,'eldritchBlast'));
   assert('R13 feature-panel Eldritch Blast resolves each beam through the typed attack service',
    featureBlast.value===true&&T29.lastFeatureAttackDecision?.success===true&&warlockTarget.hp<100);
 
