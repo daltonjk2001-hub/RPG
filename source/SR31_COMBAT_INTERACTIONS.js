@@ -103,7 +103,7 @@ function sr31ApplyCleave(firstTarget,actor,weapon){
     let damage=rollDice(damageDice)+Math.min(0,abilityModifier);
     if(resolution.critical)damage+=rollDice(damageDice);
     if(typeof sr7HasCondition==='function'&&sr7HasCondition(other,'petrified'))damage=Math.floor(damage/2);
-    const actual=typeof sr12ApplyDamage==='function'?sr12ApplyDamage(other,Math.max(0,damage),item.damageType||'physical'):(other.hp=Math.max(0,Number(other.hp)||0-Math.max(0,damage)),Math.max(0,damage));
+    const actual=typeof sr12ApplyDamage==='function'?sr12ApplyDamage(other,Math.max(0,damage),item.damageType||'physical'):(other.hp=Math.max(0,(Number(other.hp)||0)-Math.max(0,damage)),Math.max(0,damage));
     log('Cleave deals '+actual+' '+(item.damageType||'weapon')+' damage to '+other.name+(resolution.critical?' (critical hit)':'')+'.','goodlog');
     if(other.hp<=0)log(other.name+' falls.','goodlog');
     return {target:other,attack,resolution,damage:actual};
