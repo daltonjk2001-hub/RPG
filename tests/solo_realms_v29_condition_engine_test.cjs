@@ -128,6 +128,14 @@ try{
   sharedPlayerResult.dice.length===2&&sharedPlayerResult.die===15&&
   sharedPlayerResult.bonus===6&&sharedPlayerResult.total===21&&sharedPlayerResult.success===true,
   JSON.stringify(sharedPlayerResult));
+ const sharedChooseFailPlayer=actor({id:'shared-voluntary-fail-player',classId:'Wizard',level:5,
+  stats:{STR:10,DEX:10,CON:10,INT:14,WIS:10,CHA:10},_sr25NextSaveChoice:'fail'});
+ T18.state={character:sharedChooseFailPlayer,campaign:{companions:[],multiplayer:{players:[]}},combat:null,log:[]};
+ const sharedPlayerVoluntaryFailure=T.resolveTargetSavingThrow(sharedChooseFailPlayer,'INT',12);
+ assert('Shared player-save resolver returns no die for a queued voluntary failure',
+  sharedPlayerVoluntaryFailure.chosenToFail===true&&sharedPlayerVoluntaryFailure.die===null&&
+  sharedPlayerVoluntaryFailure.rolls.length===0&&sharedChooseFailPlayer._sr25NextSaveChoice===undefined,
+  JSON.stringify(sharedPlayerVoluntaryFailure));
  const remoteSaveHost=actor({id:'remote-save-host'});
  const remoteMulticlass=actor({id:'remote-save-player',name:'Remote Multiclass Hero',classId:'Wizard',level:10,
   classLevels:{Wizard:5,Fighter:5},stats:{STR:10,DEX:10,CON:14,INT:14,WIS:10,CHA:10}});
