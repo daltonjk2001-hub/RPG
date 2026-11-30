@@ -215,12 +215,14 @@ function sr35EnsureLedger(campaign=state?.campaign){
   campaign.sr35={schema:SR35_LEDGER_SCHEMA,revision:0,nextSequence:1,events:[],archive:[],contentPacks:[],transactionArchive:[]};
  }
  const ledger=campaign.sr35;
- if(!ledger||typeof ledger!=='object'||ledger.schema!==SR35_LEDGER_SCHEMA||
-   !Array.isArray(ledger.events)||!Array.isArray(ledger.archive)||!Array.isArray(ledger.contentPacks)||
+ if(!ledger||typeof ledger!=='object'||ledger.schema!==SR35_LEDGER_SCHEMA)return null;
+ // transactionArchive was added after the first V35 save shape. Migrate only
+ // an absent field; an explicitly malformed value must still fail validation.
+ if(ledger.transactionArchive===undefined)ledger.transactionArchive=[];
+ if(!Array.isArray(ledger.events)||!Array.isArray(ledger.archive)||!Array.isArray(ledger.contentPacks)||
    !Array.isArray(ledger.transactionArchive)||
    ledger.events.length>SR35_MAX_EVENTS||ledger.archive.length>SR35_MAX_ARCHIVE||ledger.transactionArchive.length>SR35_MAX_ARCHIVE)return null;
  const revision=Number(ledger.revision),next=Number(ledger.nextSequence);
- if(!Array.isArray(ledger.transactionArchive))ledger.transactionArchive=[];
  if(!Number.isSafeInteger(revision)||revision<0||!Number.isSafeInteger(next)||next<1)return null;
  ledger.revision=revision;ledger.nextSequence=Math.max(next,revision+1);
  return ledger;

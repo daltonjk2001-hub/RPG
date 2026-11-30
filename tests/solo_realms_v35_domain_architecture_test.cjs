@@ -81,6 +81,33 @@ async function run(){
   T35.ledgerSchema==='solo-realms-v35-domain-ledger-v1'&&
   Array.isArray(T35.ensureLedger().transactionArchive)&&T35.ensureLedger().revision===0);
 
+ // Load a serialized ledger from the earlier V35 save shape, before
+ // transactionArchive was introduced. Migration must preserve all prior data.
+ const legacySavedLedger=JSON.parse(JSON.stringify({
+  schema:T35.ledgerSchema,revision:6,nextSequence:7,
+  events:[{id:'legacy-event-6',sequence:6}],
+  archive:[{id:'legacy-archive-1',sequence:1}],
+  contentPacks:[{packId:'legacy-pack',checksum:'legacy-checksum',records:[]}]
+ }));
+ const legacyCampaign={sr35:legacySavedLedger};
+ const migratedLegacyLedger=T35.ensureLedger(legacyCampaign);
+ const migratedAgain=T35.ensureLedger(legacyCampaign);
+ assert('V35 migrates an older saved ledger by initializing transactionArchive without losing history',
+  migratedLegacyLedger===legacySavedLedger&&migratedAgain===migratedLegacyLedger&&
+  Array.isArray(migratedLegacyLedger.transactionArchive)&&migratedLegacyLedger.transactionArchive.length===0&&
+  migratedLegacyLedger.revision===6&&migratedLegacyLedger.nextSequence===7&&
+  migratedLegacyLedger.events[0]?.id==='legacy-event-6'&&
+  migratedLegacyLedger.archive[0]?.id==='legacy-archive-1'&&
+  migratedLegacyLedger.contentPacks[0]?.packId==='legacy-pack');
+
+ const malformedArchiveCampaign={sr35:{
+  schema:T35.ledgerSchema,revision:0,nextSequence:1,events:[],archive:[],contentPacks:[],
+  transactionArchive:null
+ }};
+ const malformedArchive=T35.ensureLedger(malformedArchiveCampaign);
+ assert('V35 still rejects an explicitly malformed transactionArchive instead of overwriting it',
+  malformedArchive===null&&malformedArchiveCampaign.sr35.transactionArchive===null);
+
  const spendPlan=T35.planResourceSpend({current:3,amount:2,resource:'Paladin.channel'});
  const denySpend=T35.planResourceSpend({current:1,amount:2,resource:'Paladin.channel'});
  assert('Pure resource planner calculates a valid spend without mutating inputs',
