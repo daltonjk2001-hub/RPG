@@ -248,6 +248,18 @@ const reverseDcHero=actor({id:'action-dc-reverse-hero',classId:'Rogue',classLeve
   let reverseDcError=null;
   try{withUniforms([0.5,0.5],()=>T18.resolveMonsterAction(reverseDcMonster,reverseDcAction,{player:reverseDcPlayer,pos:null}));}
   catch(e){reverseDcError=String(e?.stack||e);}
+  // Temporary AS-06 isolation probes: test the adapter and damage owner independently.
+  const adapterProbe=actor({id:'as06-adapter-probe',classId:'Rogue',classLevels:{Rogue:5},level:5,
+   stats:{STR:10,DEX:14,CON:10,INT:10,WIS:10,CHA:10}});
+  const adapterProbePlayer=stateFor(adapterProbe);
+  const adapterProbeMonster={id:'as06-probe-monster',name:'AS06 Probe Monster',saveDC:5};
+  const adapterProbeResult=withUniforms([0.5],()=>T30.heroSave(adapterProbe,'STR',adapterProbePlayer,adapterProbeMonster,{dc:20,useLegendaryResistance:true}));
+  console.log('AS06_DIAG adapter',JSON.stringify({result:adapterProbeResult,hp:adapterProbe.hp,saveDC:adapterProbeMonster.saveDC}));
+  const damageProbe=actor({id:'as06-damage-probe'});
+  const damageProbePlayer=stateFor(damageProbe);
+  const damageProbeReturn=withUniforms([0.5],()=>T18.monsterDamage({player:damageProbePlayer},4,'fire',{id:'as06-damage-source',name:'AS06 Damage Source'}));
+  console.log('AS06_DIAG damage',JSON.stringify({returnValue:damageProbeReturn,hp:damageProbe.hp,tempHP:damageProbe.tempHP,guard:damageProbe.guard,lastRejection:context.__SR35_LAST_REJECTION||null}));
+
   assert('AS-06 the hero-save adapter also respects an action DC higher than the monster-wide saveDC',
    reverseDcError===null&&reverseDcHero.hp===26&&T18.state.log.some(x=>/STR save \(11 vs DC 20\)/.test(x.msg||'')),
    JSON.stringify({error:reverseDcError,hp:reverseDcHero.hp,log:T18.state.log}));
