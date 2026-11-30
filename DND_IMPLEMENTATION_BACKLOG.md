@@ -760,7 +760,7 @@ These are the next concrete tasks. They are deliberately cross-cutting rather th
 
 ### S0.1 — Complete the active rules discrepancy inventory
 
-- Use [V36_S0_1_ACTIVE_RULES_DISCREPANCY_AUDIT.md](V36_S0_1_ACTIVE_RULES_DISCREPANCY_AUDIT.md) as the current discrepancy ledger. Confirmed live routes are R01–R02 and R05–R11; R03 is dormant and R04 is superseded by the V30 concentration binding.
+- Use [V36_S0_1_ACTIVE_RULES_DISCREPANCY_AUDIT.md](V36_S0_1_ACTIVE_RULES_DISCREPANCY_AUDIT.md) as the current discrepancy ledger. R01 multiplayer Grapple has an isolated typed-resolution correction on the branch; remaining live routes are R02 and R05–R11. R03 is dormant and R04 is superseded by the V30 concentration binding.
 - Continue tracing every player, monster, companion, spell, opportunity, condition-triggered, class-feature, and legacy d20 caller through the final generated runtime and its UI/host dispatch.
 - Keep the scanner's lexical allowlist separate from semantic reachability and correctness claims.
 - Add failing deterministic final-runtime cases for every confirmed route before changing gameplay behavior; exercise final UI/dispatcher paths rather than helper-only tests.
