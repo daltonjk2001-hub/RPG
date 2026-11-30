@@ -56,7 +56,74 @@ function assert(name,value,detail=''){checks.push({name,pass:!!value,detail:Stri
 function actor(extra={}){return {id:'v29-target',name:'V29 Target',hp:30,maxHp:30,baseSpeed:30,speed:30,
  stats:{STR:10,DEX:10,CON:10,INT:10,WIS:10,CHA:10},conditions:[],activeEffects:[],...extra};}
 function partyPlayer(id){return T18.state?.campaign?.multiplayer?.players?.find(player=>String(player?.id)===String(id))||null;}
+function withTargetSaveRolls(values,fn){
+ const prior=math.random,queue=values.slice();
+ math.random=()=>{
+  if(!queue.length)return prior();
+  const value=Number(queue.shift());
+  if(!Number.isInteger(value)||value<1||value>20)throw new Error('Invalid controlled d20 result.');
+  return (value-0.5)/20;
+ };
+ try{return fn();}finally{math.random=prior;}
+}
 try{
+ // The common target-save entry point must distinguish player characters from
+ // creatures while applying the same condition-aware D20 selection semantics.
+ T18.state={character:actor({id:'shared-save-state-host'}),campaign:{companions:[],multiplayer:{players:[]}},combat:null,log:[]};
+ const sharedTargetMonster=actor({id:'shared-target-monster',name:'Shared Target Monster',
+  stats:{STR:10,DEX:18,CON:10,INT:10,WIS:10,CHA:10},saves:{DEX:6}});
+ T.apply(sharedTargetMonster,'restrained',2,'net');
+ const sharedMonsterDisadvantage=withTargetSaveRolls([18,6],()=>T.resolveTargetSavingThrow(sharedTargetMonster,'DEX',15));
+ assert('Shared creature-save resolver uses an explicit monster save bonus and Restrained Dexterity Disadvantage',
+  sharedMonsterDisadvantage.source==='creature'&&sharedMonsterDisadvantage.dice.length===2&&
+  sharedMonsterDisadvantage.die===6&&sharedMonsterDisadvantage.bonus===6&&
+  sharedMonsterDisadvantage.total===12&&sharedMonsterDisadvantage.success===false,
+  JSON.stringify(sharedMonsterDisadvantage));
+ sharedTargetMonster.activeEffects=[{name:'Save advantage test',saveAdvantage:true,rounds:2}];
+ const sharedCancelledModes=T.resolveTargetSavingThrow(sharedTargetMonster,'DEX',15,{rolls:[12]});
+ assert('Shared creature-save resolver cancels Advantage against Restrained Dexterity Disadvantage before rolling',
+  sharedCancelledModes.dice.length===1&&sharedCancelledModes.die===12&&
+  sharedCancelledModes.advantage===false&&sharedCancelledModes.disadvantage===false,
+  JSON.stringify(sharedCancelledModes));
+ const sharedStunnedMonster=actor({id:'shared-stunned-monster',conditions:['stunned']});
+ const sharedAutoFail=T.resolveTargetSavingThrow(sharedStunnedMonster,'STR',5,{rolls:[20]});
+ assert('Shared creature-save resolver preserves automatic failure even on a natural 20',
+  sharedAutoFail.autoFail===true&&sharedAutoFail.die===20&&sharedAutoFail.success===false,
+  JSON.stringify(sharedAutoFail));
+ const sharedLegendaryMonster=actor({id:'shared-legendary-monster',stats:{STR:10,DEX:10,CON:10,INT:10,WIS:10,CHA:10},
+  special_abilities:[{name:'Legendary Resistance (1/Day)',desc:'If the creature fails a saving throw, it can choose to succeed instead.'}],
+  legendaryResistanceRemaining:1});
+ const sharedLegendarySave=T.resolveTargetSavingThrow(sharedLegendaryMonster,'WIS',20,{rolls:[1]});
+ assert('Shared creature-save resolver applies and consumes Legendary Resistance only after a failed save',
+  sharedLegendarySave.success===true&&sharedLegendarySave.legendaryResistanceUsed===true&&
+  sharedLegendaryMonster.legendaryResistanceRemaining===0&&sharedLegendarySave.die===1,
+  JSON.stringify(sharedLegendarySave));
+ const sharedPlayerSave=actor({id:'shared-player-save',name:'Shared Player Save',classId:'Fighter',level:5,
+  classLevels:{Fighter:5},stats:{STR:10,DEX:10,CON:14,INT:10,WIS:10,CHA:10},
+  activeEffects:[{name:'Blessing save bonus',bonusType:'save',bonus:1,saveAdvantage:true,rounds:2}]});
+ T18.state={character:sharedPlayerSave,campaign:{companions:[],multiplayer:{players:[]}},combat:null,log:[]};
+ const sharedPlayerResult=T.resolveTargetSavingThrow(sharedPlayerSave,'CON',20,{rolls:[2,15]});
+ assert('Shared player-save resolver uses the complete hero-save path, including class proficiency, active save bonus and Advantage',
+  sharedPlayerResult.source==='player'&&sharedPlayerResult.advantage===true&&
+  sharedPlayerResult.dice.length===2&&sharedPlayerResult.die===15&&
+  sharedPlayerResult.bonus===6&&sharedPlayerResult.total===21&&sharedPlayerResult.success===true,
+  JSON.stringify(sharedPlayerResult));
+ const sharedResilientPlayer=actor({id:'shared-resilient-player',classId:'Fighter',level:5,classLevels:{Fighter:5},
+  stats:{STR:10,DEX:10,CON:10,INT:10,WIS:14,CHA:10},resilientSave:'WIS'});
+ T18.state={character:sharedResilientPlayer,campaign:{companions:[],multiplayer:{players:[]}},combat:null,log:[]};
+ const sharedResilientResult=T.resolveTargetSavingThrow(sharedResilientPlayer,'WIS',20,{rolls:[15]});
+ assert('Shared player-save resolver preserves Resilient proficiency on a non-class saving throw',
+  sharedResilientResult.resilientBonus===3&&sharedResilientResult.total===20&&sharedResilientResult.success===true,
+  JSON.stringify(sharedResilientResult));
+ const sharedIndomitablePlayer=actor({id:'shared-indomitable-player',classId:'Fighter',level:9,classLevels:{Fighter:9},
+  stats:{STR:10,DEX:10,CON:10,INT:10,WIS:10,CHA:10},indomitableReady:true,indomitableUses:1});
+ T18.state={character:sharedIndomitablePlayer,campaign:{companions:[],multiplayer:{players:[]}},combat:null,log:[]};
+ const sharedIndomitableResult=withTargetSaveRolls([3,5],()=>T.resolveTargetSavingThrow(sharedIndomitablePlayer,'WIS',20));
+ assert('Shared player-save resolver preserves the Indomitable reroll and Fighter-level bonus',
+  sharedIndomitableResult.indomitableUsed===true&&sharedIndomitableResult.indomitableBonus===9&&
+  sharedIndomitableResult.total===14&&sharedIndomitablePlayer.indomitableUses===0,
+  JSON.stringify(sharedIndomitableResult));
+
  const revivalPriorRender=context.render;context.render=()=>{};
  let revivalCaster=actor({id:'revival-caster',name:'Revival Caster',classId:'Cleric',level:5,classLevels:{Cleric:5},spells:['Revivify'],preparedSpells:['Revivify'],spellSlotsByLevel:{3:1},actionSpent:false,bonusActionSpent:false,reactionAvailable:true,spellSlotSpentThisTurn:false});
  let revivalCasterPlayer={id:'revival-caster',name:'Revival Caster',connected:true,character:revivalCaster};
