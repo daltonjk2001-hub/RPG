@@ -1510,6 +1510,9 @@ function sr29WrapLegacyTeleportCast(sr29PriorLegacyCastSpell){
   wrapped.__sr29LegacyTeleportAdapter=true;
   return wrapped;
 }
+// The original multiplayer spell resolver is block-scoped inside the legacy
+// runtime. Publish the factory; the resolver's own scope invokes it at cast time.
+window.__SR29_WRAP_LEGACY_CAST=sr29WrapLegacyTeleportCast;
 function sr29RepeatSaveAfterDamage(target,amount,rolls=null){
   if(Number(amount)<=0||!target)return {attempted:0,ended:0,failed:0,skipped:0};
   const result=sr29ProcessRepeatSaves(target,'damage',sr29NextDamageEventKey(),rolls);
