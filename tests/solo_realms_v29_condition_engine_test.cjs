@@ -462,9 +462,9 @@ try{
  legacyTeleportPlayer=partyPlayer('legacy-teleporter')||legacyTeleportPlayer;legacyTeleportCaster=legacyTeleportPlayer.character;
  const legacyTeleportDestination=T18.state.combat.mp.heroPositions['legacy-teleporter'];
  assert('Legacy multiplayer teleport fallback uses V29 range/LOS/occupancy checks, consumes one structured slot, preserves Bonus Action timing, and reconciles position',legacyTeleportCast&&Math.max(Math.abs(legacyTeleportDestination.x-1),Math.abs(legacyTeleportDestination.y-3))*5<=30&&(legacyTeleportDestination.x!==1||legacyTeleportDestination.y!==3)&&!(legacyTeleportDestination.x===2&&legacyTeleportDestination.y===3)&&Number(legacyTeleportCaster.spellSlotsByLevel[2])===1&&legacyTeleportCaster.actionSpent===false&&legacyTeleportCaster.bonusActionSpent===true&&legacyTeleportCaster.spellSlotSpentThisTurn===true,JSON.stringify({legacyTeleportCast,legacyTeleportDestination,slots:legacyTeleportCaster.spellSlotsByLevel,actionSpent:legacyTeleportCaster.actionSpent,bonusActionSpent:legacyTeleportCaster.bonusActionSpent,spellSlotSpentThisTurn:legacyTeleportCaster.spellSlotSpentThisTurn,trace:globalThis.__SR29_LAST_LEGACY_TELEPORT_TRACE||null,
-  legacySpell:SPELLS?.['Misty Step']?{kind:SPELLS['Misty Step'].kind,level:SPELLS['Misty Step'].level}:null,
-  sr9Spell:SR9_SPELLS?.['Misty Step']?{kind:SR9_SPELLS['Misty Step'].kind,level:SR9_SPELLS['Misty Step'].level}:null,
-  srdSpellPresent:!!SRD52_SPELLS?.['Misty Step'],castHandlerName:sr12CastSpell?.name,adapterTag:!!sr12CastSpell?.__sr29LegacyTeleportAdapter}));
+  legacySpell:typeof SPELLS!=='undefined'&&SPELLS['Misty Step']?{kind:SPELLS['Misty Step'].kind,level:SPELLS['Misty Step'].level}:null,
+  sr9Spell:typeof SR9_SPELLS!=='undefined'&&SR9_SPELLS['Misty Step']?{kind:SR9_SPELLS['Misty Step'].kind,level:SR9_SPELLS['Misty Step'].level}:null,
+  srdSpellPresent:typeof SRD52_SPELLS!=='undefined'&&!!SRD52_SPELLS['Misty Step'],castHandlerName:typeof sr12CastSpell==='function'?sr12CastSpell.name:'',adapterTag:!!sr12CastSpell?.__sr29LegacyTeleportAdapter}));
  const gridPriorState=T18.state;
  let gridHero=actor({id:'grid-hero',name:'Grid Hero',size:'medium',movement:30,movementSpent:0});
  let gridHeldEnemy=actor({id:'grid-held-enemy',name:'Grid Held Enemy',size:'medium',hp:20,pos:{x:2,y:3}});
