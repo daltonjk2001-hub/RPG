@@ -233,7 +233,7 @@ try{
   combat:{round:1,enemies:[resistantCreature],map:{width:8,height:6,terrain:[]},mp:{heroPositions:{'spell-caster':{x:1,y:3}}}},log:[]};
  const legendarySave=withUniforms([6,4],()=>T31.spellDamage(resistantCreature,{name:'R06 Hold Test',kind:'saveControl',save:'DEX',dice:'1d6',damageType:'force',condition:'restrained',duration:2},spellCaster));
  assert('R06 single-target saveControl consumes Legendary Resistance through the typed creature resolver',
-  legendarySave.value===0&&resistantCreature.hp===20&&resistantCreature.legendaryResistance===0&&resistantCreature.conditions.length===0);
+  legendarySave.value===0&&resistantCreature.hp===20&&resistantCreature._sr25LegendaryResistance?.remainingUses===0&&resistantCreature.conditions.length===0);
 
  assert('Grid movement retains the Manhattan-distance convention',
   T31.distance({x:1,y:1},{x:2,y:2})===10);
