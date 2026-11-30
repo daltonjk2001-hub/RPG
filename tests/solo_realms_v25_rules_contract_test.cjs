@@ -118,7 +118,10 @@ try{
  assert('Direct-total attack adapter uses the modified total against AC',companionNormal?.success&&!companionNormal?.critical);
  const directAttackResultCalls=html.split('sr25ResolveAttackTotal(').length-1;
  const directBooleanCalls=html.split('sr25AttackTotalSuccess(').length-1;
- assert('Build routes all ten direct-die companion and class-feature attack checks through the typed V25 result',directAttackResultCalls>=12,`observed typed-result references=${directAttackResultCalls}`);
+ const companionAndFeatureRecords=['lastCompanionAttackDecision=resolved','lastClassPowerAttackDecision=resolved','lastFeatureAttackDecision=resolved'].filter(token=>html.includes(token)).length;
+ assert('Build routes all remaining direct-total attack checks through typed V25 results and migrates companion/class-feature callers to typed attack records',
+  directAttackResultCalls>=11&&companionAndFeatureRecords===3,
+  `direct-total result references=${directAttackResultCalls}; typed companion/class-feature record hooks=${companionAndFeatureRecords}/3`);
  assert('Migrated direct-total callers do not discard critical information through the Boolean adapter',directBooleanCalls===1,`observed Boolean references=${directBooleanCalls} (the compatibility helper declaration only)`);
  assert('No inventoried legacy shared-roll or direct-total attack comparison bypasses the V25 adapters',[
   'roll.r===20||(roll.r!==1&&roll.total>=ac)',
