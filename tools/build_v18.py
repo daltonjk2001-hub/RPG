@@ -640,12 +640,12 @@ function sr31WeaponProfile(actor,distance=0){
 
     # V36-R08 — Rogue Cunning Action Hide keeps its concealment and bonus-action
     # gates, while Stealth adjudication is routed through the typed check service.
-    cunning_hide_check = "const roll=die(20)+skillBonus('Stealth');c.bonusActionSpent=true;\\n      if(roll>=15){"
+    cunning_hide_check = "const roll=die(20)+skillBonus('Stealth');c.bonusActionSpent=true;\n      if(roll>=15){"
     if base.count(cunning_hide_check) != 1:
         raise SystemExit("Expected one Cunning Action Hide local Stealth comparison.")
     base = base.replace(
         cunning_hide_check,
-        "const check=sr29CanonicalAbilityCheck(c,'Stealth',15,{bonusOverride:skillBonus('Stealth')}),roll=check.total;c.bonusActionSpent=true;\\n      if(check.success){",
+        "const check=sr29CanonicalAbilityCheck(c,'Stealth',15,{bonusOverride:skillBonus('Stealth')}),roll=check.total;c.bonusActionSpent=true;\n      if(check.success){",
         1,
     )
 
