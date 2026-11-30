@@ -11,6 +11,7 @@ const SR35_SHOP_CATALOG=Object.freeze({
  'Stormbow':95,'Runeguard armor':130,'Diamond (300 gp)':300
 });
 const SR35_AUDITED_MUTATORS=Object.freeze([
+ 'createCharacter','handleClick','setScene','startCombat','sr11RollAttack','sr13ProcessEnemyGroup',
  'advanceSide','rewardEffect','chooseChoice','winCombat','longRest',
  'tavern','buy','equip','useItem','sellItem',
  'srSpendMaterials','srAddMaterial','srGather','srGenerateTreasure','srFinishDungeon',
@@ -46,6 +47,7 @@ const SR35_AUDITED_MUTATORS=Object.freeze([
  'sr29ApplyReincarnateSpecies','sr29ApplyTrueResurrectionEffects','sr29ChangeExhaustion',
  'sr29ClearRevivedState','sr29MultiplayerAdvanceStableTime','sr29SetDraconicAncestry',
  'sr29SoloAdvanceStableTime','sr29SoloClearDowned','sr29SoloDamageAtZero','sr29SoloMarkDowned',
+ 'skillCheck','sr14ApplyDerived','sr29FinalRunFeature','srAIContext',
  'sr29TeleportApplyForceDamage','sr30ApplyIndomitable'
 ]);
 const SR35_NON_GAMEPLAY_MUTATORS=Object.freeze([
@@ -960,6 +962,12 @@ function sr35Wrap(name,operation,validator,details,actorResolver){
  }
  else{
   const map={
+   createCharacter:()=>typeof createCharacter==='function'?createCharacter:null,
+   handleClick:()=>typeof handleClick==='function'?handleClick:null,
+   setScene:()=>typeof setScene==='function'?setScene:null,
+   startCombat:()=>typeof startCombat==='function'?startCombat:null,
+   sr11RollAttack:()=>typeof sr11RollAttack==='function'?sr11RollAttack:null,
+   sr13ProcessEnemyGroup:()=>typeof sr13ProcessEnemyGroup==='function'?sr13ProcessEnemyGroup:null,
    addItem:()=>typeof addItem==='function'?addItem:null,
    srAddMaterial:()=>typeof srAddMaterial==='function'?srAddMaterial:null,
    srGather:()=>typeof srGather==='function'?srGather:null,
@@ -1045,6 +1053,8 @@ function sr35Wrap(name,operation,validator,details,actorResolver){
   if(!original)return;
   const wrapped=sr35WrapMutation(original,operation,resolver,validator,details);
   switch(name){
+   case'createCharacter':createCharacter=wrapped;break;case'handleClick':handleClick=wrapped;break;case'setScene':setScene=wrapped;break;case'startCombat':startCombat=wrapped;break;
+   case'sr11RollAttack':sr11RollAttack=wrapped;break;case'sr13ProcessEnemyGroup':sr13ProcessEnemyGroup=wrapped;break;
    case'addItem':addItem=wrapped;break;case'srAddMaterial':srAddMaterial=wrapped;break;
    case'srGather':srGather=wrapped;break;case'srGenerateTreasure':srGenerateTreasure=wrapped;break;
    case'srFinishDungeon':srFinishDungeon=wrapped;break;case'srDungeonEncounterComplete':srDungeonEncounterComplete=wrapped;break;
@@ -1079,7 +1089,8 @@ function sr35Wrap(name,operation,validator,details,actorResolver){
 }
 function sr35WrapCore(name,operation,validator,details){
  const currentHeroOwners=new Set(['usePotion','srUseBomb','sr5AddMagicItem','sr20ConsumeSupply','sr20AddSupply','sr14CompleteChapter']);
- const resolver=currentHeroOwners.has(name)?()=>state?.character:args=>args?.[0]?.character||args?.[0]||state?.character;
+ currentHeroOwners.add('createCharacter');currentHeroOwners.add('handleClick');currentHeroOwners.add('setScene');currentHeroOwners.add('startCombat');currentHeroOwners.add('sr13ProcessEnemyGroup');
+ const resolver=currentHeroOwners.has(name)?()=>state?.character:name==='sr11RollAttack'?args=>args?.[1]?.character||args?.[1]||state?.character:args=>args?.[0]?.character||args?.[0]||state?.character;
  sr35Wrap(name,operation,validator,details,resolver);
 }
 function sr35InstallMutationBoundary(){
@@ -1098,7 +1109,10 @@ function sr35InstallMutationBoundary(){
  sr35Wrap('sr5AddMagicItem','inventory.magic-item.add',null,args=>({itemName:String(args[0]||'')}));
  sr35Wrap('sr14ConsumeMaterial','spell.material.consume',null,args=>({spellName:String(args[1]?.name||'')}));
  sr35Wrap('sr14Spend','resource.spend',null,args=>({classId:String(args[1]||''),resource:String(args[2]||''),amount:Number(args[3]??1)}),args=>args?.[0]);
+ const sr35OriginalClickHandler=typeof handleClick==='function'?handleClick:null;
  const entries=[
+  ['createCharacter','character.create'],['handleClick','legacy.ui.action.dispatch'],['setScene','scene.set'],['startCombat','combat.solo.start'],
+  ['sr11RollAttack','combat.attack.roll'],['sr13ProcessEnemyGroup','combat.enemy-group.turn'],
   ['advanceSide','quest.progress'],['rewardEffect','reward.apply'],['chooseChoice','scene.choice'],
   ['winCombat','combat.reward'],['longRest','rest.long'],['shortRest','rest.short'],['tavern','companion.recruit'],
   ['srFinishDungeon','dungeon.reward'],['srDungeonEncounterComplete','dungeon.complete'],
@@ -1136,6 +1150,10 @@ function sr35InstallMutationBoundary(){
   ['heal','healing.apply'],['castSpell','spell.cast.v17'],['sr3DealToEnemy','damage.legacy.enemy']
  ];
  for(const [name,operation] of entries)sr35WrapCore(name,operation);
+ if(sr35OriginalClickHandler&&typeof app!=='undefined'&&app&&typeof app.removeEventListener==='function'&&typeof app.addEventListener==='function'&&handleClick!==sr35OriginalClickHandler){
+  app.removeEventListener('click',sr35OriginalClickHandler);
+  app.addEventListener('click',handleClick);
+ }
  /* Direct state mutators found by the V17 source-write audit that are not always
   * invoked from an already-wrapped V34 entry point. */
  if(typeof usePower==='function')usePower=sr35WrapMutation(usePower,'class-feature.use.legacy-v17',()=>state?.character,null,()=>({entryPoint:'usePower'}));
