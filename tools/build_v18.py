@@ -670,20 +670,20 @@ function sr31WeaponProfile(actor,distance=0){
         "for(let i=0;i<2;i++){const attack=sr11RollAttack(mod(c.stats.DEX)+profBonus(),c,e,true),resolved=sr25ResolveAttackRecord(attack,e.ac);if(globalThis.__SR29_TEST)globalThis.__SR29_TEST.lastClassPowerAttackDecision=resolved;if(resolved.success){const expr=level>=5?'1d8':'1d6';let n=rollDice(expr);if(resolved.critical)n+=rollDice(expr);n+=mod(c.stats.DEX);dealt+=sr12ApplyDamage(e,n,'physical');}}",
         1,
     )
-    warlock_power_attack = "if(roll.r===20||(roll.r!==1&&roll.total>=e.ac)){const n=rollDice(level>=5?'2d10':'1d10')+Math.max(0,mod(c.stats.CHA));"
+    warlock_power_attack = "if(sr25AttackSuccess(roll,e.ac)){const n=rollDice(level>=5?'2d10':'1d10')+Math.max(0,mod(c.stats.CHA));"
     if base.count(warlock_power_attack) != 1:
         raise SystemExit("Expected one Warlock class-power attack comparison.")
     base = base.replace(
         warlock_power_attack,
-        "const resolved=sr25ResolveAttackRecord(roll,e.ac);if(globalThis.__SR29_TEST)globalThis.__SR29_TEST.lastClassPowerAttackDecision=resolved;if(resolved.success){const expr=level>=5?'2d10':'1d10';let n=rollDice(expr);if(resolved.critical)n+=rollDice(expr);n+=Math.max(0,mod(c.stats.CHA));",
+        "const resolved=sr25ResolveAttackRecord(roll,e.ac);if(globalThis.__SR29_TEST)globalThis.__SR29_TEST.lastClassPowerAttackDecision=resolved;if(resolved.success){const expr=level>=5?'2d10':'1d10';let n=rollDice(expr);if(resolved.critical)n+=rollDice(sr18CriticalExtraDice(expr));n+=Math.max(0,mod(c.stats.CHA));",
         1,
     )
-    eldritch_feature_attack = "if(r.r!==1&&(r.r===20||r.total>=e.ac)){const n=rollDice('1d10');total+=sr12ApplyDamage(e,n,'force');}"
+    eldritch_feature_attack = "if(sr25AttackSuccess(r,e.ac)){const n=rollDice('1d10');total+=sr12ApplyDamage(e,n,'force');}"
     if base.count(eldritch_feature_attack) != 1:
         raise SystemExit("Expected one feature-panel Eldritch Blast attack comparison.")
     base = base.replace(
         eldritch_feature_attack,
-        "const resolved=sr25ResolveAttackRecord(r,e.ac);if(globalThis.__SR29_TEST)globalThis.__SR29_TEST.lastFeatureAttackDecision=resolved;if(resolved.success){let n=rollDice('1d10');if(resolved.critical)n+=rollDice('1d10');total+=sr12ApplyDamage(e,n,'force');}",
+        "const resolved=sr25ResolveAttackRecord(r,e.ac);if(globalThis.__SR29_TEST)globalThis.__SR29_TEST.lastFeatureAttackDecision=resolved;if(resolved.success){let n=rollDice('1d10');if(resolved.critical)n+=rollDice(sr18CriticalExtraDice('1d10'));total+=sr12ApplyDamage(e,n,'force');}",
         1,
     )
 
