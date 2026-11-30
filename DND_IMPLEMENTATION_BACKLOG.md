@@ -996,7 +996,7 @@ The Complete Master Reference is a research/subject map. For mechanics that affe
 
 ---
 
-**Current V36 recommendation:** Continue S0.1 only. R01, R02, R05, and R06 have isolated typed-resolution corrections with passing final-runtime coverage. The remaining confirmed live typed-resolution gaps are R07–R11. R03 is dormant and R04 is superseded; already-typed/superseded false positives are recorded. Complete the remaining final-runtime caller inventory and seed each remaining end-to-end regression before its gameplay correction. Do not begin S0.2–S0.5 or another architecture layer until S0.1 is closed.
+**Current V36 recommendation:** Continue S0.1 only. At gameplay head `5ba4505921f0996810ac7c228508dc3cb343745e`, the identified live bypasses R01–R13 have branch corrections and final-runtime coverage; R14 Abjure Foes and R15 multiplayer Shove are verified typed paths. The known discrepancy queue has no remaining open item, but S0.1 remains Partial because the lexical d20 scanner is not a semantic call-graph proof and the full active final-runtime caller inventory is not yet exhaustive. Keep ruleset/DC provenance and house-rule consumer audits separate; do not begin S0.2–S0.5 until the remaining caller sweep is reconciled.
 
 ## V35 — merged domain ledger and remaining architecture boundary
 
@@ -1012,4 +1012,4 @@ The merged V35 increment implements:
 
 **Remaining P0/P1 work is explicitly not closed by V35:** pure deterministic effect handlers have not replaced every legacy effect owner; the mutation scanner is lexical rather than a semantic proof; not every ad-hoc DC/rules caller and house-rule consumer has been individually verified; there is no faithful 2014 profile; user rights attestation is not legal verification; account identity, host migration, production two-device reconnect/concurrency tests and human playtests remain open. Review [V35_DOMAIN_ARCHITECTURE.md](V35_DOMAIN_ARCHITECTURE.md), [V35_ACTIVE_MUTATION_INVENTORY.md](V35_ACTIVE_MUTATION_INVENTORY.md) and [V35_CONTENT_PROVENANCE.md](V35_CONTENT_PROVENANCE.md).
 
-The source audit and full regression are part of `tests/run_v18.sh`. V35 is merged; its remaining architectural limits are open follow-on work, not a pending merge gate. V36 S0.1 is tracked separately on its own branch. That branch contains isolated R01 multiplayer and R02 solo Grapple corrections, R05 typed Topple/Cleave corrections, and R06 typed MP single-target spell saves; R07–R11 remain open.
+The source audit and full regression are part of `tests/run_v18.sh`. V35 is merged; its remaining architectural limits are open follow-on work, not a pending merge gate. V36 S0.1 is tracked separately on its own branch. That branch contains corrections for the identified R01–R13 live bypasses and final-runtime verification for R14/R15. The authoritative route-by-route disposition and validation evidence are recorded in `V36_S0_1_ACTIVE_RULES_DISCREPANCY_AUDIT.md`.
