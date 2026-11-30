@@ -1427,6 +1427,8 @@ if(typeof render==='function'){
     return result;
   };
 }
+// Adapter factory only: its mutations execute inside the V35-owned sr12CastSpell action.
+// The final installer wraps that action after every module has defined its entry points.
 function sr29WrapLegacyTeleportCast(sr29PriorLegacyCastSpell){
   if(typeof sr29PriorLegacyCastSpell!=='function')return sr29PriorLegacyCastSpell;
   if(sr29PriorLegacyCastSpell.__sr29LegacyTeleportAdapter===true)return sr29PriorLegacyCastSpell;
