@@ -651,7 +651,7 @@ function sr31WeaponProfile(actor,distance=0){
 
     # V36-R12 — the solo initiative companion attack uses the same typed
     # attack record and critical-hit policy as hero and monster attacks.
-    companion_attack = "function sr10CompanionTurn(entry){const p=(state.campaign?.companions||[])[entry.index];if(!p||p.hp<=0)return;const e=sr9Living().slice().sort((a,z)=>sr9Dist(state.combat.heroPos,a.pos)-sr9Dist(state.combat.heroPos,z.pos))[0];if(!e)return;const r=die(20)+(Number(p.attack)||0);if(r>=e.ac){const dmg=rollDice(p.damage||'1d4');e.hp=Math.max(0,e.hp-dmg);log(\x60\${p.name} hits \${e.name} for \${dmg} damage.\x60,'goodlog');if(e.hp<=0)log(\x60\${e.name} falls.\x60, 'goodlog');}else log(\x60\${p.name} cannot find an opening against \${e.name}.\x60,'rolllog');}"
+    companion_attack = "function sr10CompanionTurn(entry){const p=(state.campaign?.companions||[])[entry.index];if(!p||p.hp<=0)return;const e=sr9Living().slice().sort((a,z)=>sr9Dist(state.combat.heroPos,a.pos)-sr9Dist(state.combat.heroPos,z.pos))[0];if(!e)return;const r=die(20)+(Number(p.attack)||0);if(r>=e.ac){const dmg=rollDice(p.damage||'1d4');e.hp=Math.max(0,e.hp-dmg);log(\x60${p.name} hits ${e.name} for ${dmg} damage.\x60,'goodlog');if(e.hp<=0)log(\x60${e.name} falls.\x60, 'goodlog');}else log(\x60${p.name} cannot find an opening against ${e.name}.\x60,'rolllog');}"
     if base.count(companion_attack) != 1:
         raise SystemExit("Expected one active solo initiative companion attack.")
     base = base.replace(
