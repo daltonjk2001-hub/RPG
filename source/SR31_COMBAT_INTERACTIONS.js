@@ -59,9 +59,12 @@ function sr31IsLongRangeAttack(actor){
     (actor?._sr31RangedWeaponAttack===true&&Number(actor._sr31AttackDistance)>0&&
      Number(actor._sr31AttackDistance)>Number(actor._sr31NormalRange||Infinity));
 }
+const SR31_CLEAVE_WEAPON_DAMAGE=Object.freeze({Greataxe:{dice:'1d12',type:'slashing'},Halberd:{dice:'1d10',type:'slashing'}});
 function sr31WeaponAttackAbility(actor,weapon){
-  const item=WEAPONS?.[weapon]||{};
-  return item.finesse&&mod(actor?.stats?.DEX??10)>mod(actor?.stats?.STR??10)?'DEX':'STR';
+  const item=WEAPONS?.[weapon]||{},equipment=actor?.equipment?.mainHand||{};
+  const properties=[item.properties,equipment.properties].flatMap(value=>Array.isArray(value)?value:(value?[value]:[])).map(value=>String(value).toLowerCase()).join(' ');
+  const finesse=item.finesse===true||/\\bfinesse\\b/.test(properties);
+  return finesse&&mod(actor?.stats?.DEX??10)>mod(actor?.stats?.STR??10)?'DEX':'STR';
 }
 function sr31ApplyTopple(target,actor,weapon){
   if(!target||!actor||typeof sr29SoloTargetSave!=='function'||typeof sr29Apply!=='function')return false;
@@ -99,12 +102,13 @@ function sr31ApplyCleave(firstTarget,actor,weapon){
     const resolution=sr25ResolveAttackRecord(attack,targetAC);
     log('Cleave follow-up against '+other.name+': d20 '+attack.r+' + '+bonus+' = '+attack.total+' vs AC '+targetAC+'. '+(resolution.critical?'Critical hit.':resolution.success?'Hit.':'Miss.'),resolution.success?'goodlog':'rolllog');
     if(!resolution.success)return {target:other,attack,resolution,damage:0};
-    const damageDice=item.damage||'1d6';
+    const weaponDamage=SR31_CLEAVE_WEAPON_DAMAGE[weapon]||{},damageDice=item.damage||weaponDamage.dice||'1d6';
     let damage=rollDice(damageDice)+Math.min(0,abilityModifier);
     if(resolution.critical)damage+=rollDice(damageDice);
     if(typeof sr7HasCondition==='function'&&sr7HasCondition(other,'petrified'))damage=Math.floor(damage/2);
-    const actual=typeof sr12ApplyDamage==='function'?sr12ApplyDamage(other,Math.max(0,damage),item.damageType||'physical'):(other.hp=Math.max(0,(Number(other.hp)||0)-Math.max(0,damage)),Math.max(0,damage));
-    log('Cleave deals '+actual+' '+(item.damageType||'weapon')+' damage to '+other.name+(resolution.critical?' (critical hit)':'')+'.','goodlog');
+    const damageType=weaponDamage.type||item.damageType||'physical';
+    const actual=typeof sr12ApplyDamage==='function'?sr12ApplyDamage(other,Math.max(0,damage),damageType):(other.hp=Math.max(0,(Number(other.hp)||0)-Math.max(0,damage)),Math.max(0,damage));
+    log('Cleave deals '+actual+' '+damageType+' damage to '+other.name+(resolution.critical?' (critical hit)':'')+'.','goodlog');
     if(other.hp<=0)log(other.name+' falls.','goodlog');
     return {target:other,attack,resolution,damage:actual};
   }
