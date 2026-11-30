@@ -1,6 +1,6 @@
 # D&D Core Rules Coverage Dashboard — Solo Realms
 
-This dashboard maps the D&D reference PDF's Parts I–III and Appendices A–B to the current Solo Realms implementation. It is a coverage ledger, not a claim of full D&D rules parity. For the broader six-pillar scope, V29.78 implementation baseline, cross-pillar workstreams, dependency gates, and player/campaign acceptance criteria, see DND_IMPLEMENTATION_BACKLOG.md. This dashboard remains the detailed core-mechanics ledger; the backlog is the broader implementation plan.
+This dashboard maps the D&D reference PDF's Parts I–III and Appendices A–B to the current Solo Realms implementation after the V33–V35 architecture merge. It is a coverage ledger, not a claim of full D&D rules parity. For the broader six-pillar scope, V29.78 implementation baseline, cross-pillar workstreams, dependency gates, and player/campaign acceptance criteria, see DND_IMPLEMENTATION_BACKLOG.md. This dashboard remains the detailed core-mechanics ledger; the backlog is the broader implementation plan.
 
 **Status definitions**
 
@@ -383,3 +383,8 @@ This dashboard maps the D&D reference PDF's Parts I–III and Appendices A–B t
 - **Added:** host-issued co-op resume bearer credentials, per-connection session binding, host-only Director authorization, and snapshot stripping of resume tokens.
 
 **Still partial:** all active rules/DC resolvers and every house-rule caller require semantic caller-by-caller review; full class/feature/spell effects are not all pure deterministic domain handlers; a faithful 2014 rules profile is missing; user rights attestations are declarations only; production identity/host migration, real two-device testing, desktop/mobile testing and campaign playtests remain necessary. See [V35_DOMAIN_ARCHITECTURE.md](V35_DOMAIN_ARCHITECTURE.md) and [V35_CONTENT_PROVENANCE.md](V35_CONTENT_PROVENANCE.md).
+
+
+## V36 source-audit checkpoint (30 November 2026)
+
+V33–V35 are merged, but the rules rows above remain Partial unless the exact active caller, final wrapper, rules owner, exception behavior and player-facing persistence path are verified. V35's lexical mutation inventory and domain observer do not prove that all d20/DC callers use the selected rules profile or that all damage/effect handlers share one complete resolution pipeline. See [V36_RULES_AUTHORITY_SOURCE_AUDIT.md](V36_RULES_AUTHORITY_SOURCE_AUDIT.md) for the initial caller map and ordered audit work. No rules-coverage status is promoted to Implemented solely because a transaction, command or mutation adapter exists.
