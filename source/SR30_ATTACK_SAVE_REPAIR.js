@@ -317,13 +317,7 @@ if(typeof sr133HeroSave==='function'){
   const explicitDC=saveOptions?.dc??saveOptions?.saveDC;const dcOption=explicitDC===undefined?undefined:Number(explicitDC);
   const effectiveAttacker=dcOption===undefined?attacker:{...(attacker||{}),saveDC:dcOption};
   const run=()=>{
-   const stateCharacterBeforeSave=state?.character;
    const result=sr30PriorHeroSave.call(this,character,ability,player,effectiveAttacker,saveOptions);
-   if(globalThis.__SR30_TEST)globalThis.__SR30_TEST.lastHeroSaveIdentity={
-    argumentId:String(character?.id||''),sameBefore:stateCharacterBeforeSave===character,
-    sameAfterPrior:state?.character===character,stateRetained:state?.character===stateCharacterBeforeSave,
-    stateBeforeId:String(stateCharacterBeforeSave?.id||''),stateAfterId:String(state?.character?.id||'')
-   };
    // Bind the returned result to the caller's explicit DC. A wrapped legacy
    // resolver may otherwise retain attacker.saveDC even after receiving options.dc.
    const resultDC=Number.isFinite(dcOption)?dcOption:Number(result?.dc??effectiveAttacker?.saveDC);
@@ -359,14 +353,11 @@ if(typeof sr14RunFeature==='function'){
 if(typeof damagePlayer==='function'){
  const sr30PriorDamagePlayer=damagePlayer;
  damagePlayer=function(amount,damageType='physical',...args){
-  const character=state?.character,beforeHP=Number(character?.hp),beforeTempHP=Number(character?.tempHP),
-   damage=sr30ConcentrationDamageAfterMitigation(character,amount,damageType);
+  const character=state?.character,damage=sr30ConcentrationDamageAfterMitigation(character,amount,damageType);
   const pending=typeof sr29LongCastPending==='function'?sr29LongCastPending():null;
   const isLongCaster=pending&&typeof sr29LongCastCaster==='function'&&sr29LongCastCaster(pending)===character;
   const hadConcentration=!!character?.concentration;
   const result=sr30PriorDamagePlayer.call(this,amount,damageType,...args);
-  if(globalThis.__SR30_TEST)globalThis.__SR30_TEST.lastSoloDamage={amount:Number(amount)||0,damageType,beforeHP,beforeTempHP,
-   afterHP:Number(character?.hp),afterTempHP:Number(character?.tempHP),result,characterId:String(character?.id||'')};
   if(!isLongCaster&&hadConcentration&&damage>0&&character?.concentration)sr30ResolveConcentrationCheck(character,damage,'damage');
   return result;
  };
@@ -389,15 +380,7 @@ if(typeof sr29LongCastConcentrationCheck==='function')sr29LongCastConcentrationC
 if(typeof sr18MonsterApplyDamage==='function'){
  const sr30PriorMonsterDamage=sr18MonsterApplyDamage;
  sr18MonsterApplyDamage=function(target,amount,type,enemy){
-  const targetCharacter=target?.player?.character,stateCharacter=state?.character;
-  const beforeTargetHP=Number(targetCharacter?.hp),beforeStateHP=Number(stateCharacter?.hp);
-  const result=sr30PriorMonsterDamage.call(this,target,amount,type,enemy);
-  if(globalThis.__SR30_TEST)globalThis.__SR30_TEST.lastMonsterDamage={
-   amount:Number(amount)||0,type,targetId:String(targetCharacter?.id||''),stateId:String(stateCharacter?.id||''),
-   sameCharacter:targetCharacter===stateCharacter,beforeTargetHP,afterTargetHP:Number(targetCharacter?.hp),
-   beforeStateHP,afterStateHP:Number(stateCharacter?.hp),result
-  };
-  return result;
+  return sr30PriorMonsterDamage.call(this,target,amount,type,enemy);
  };
  if(globalThis.__SR18_TEST)globalThis.__SR18_TEST.monsterDamage=sr18MonsterApplyDamage;
 }
