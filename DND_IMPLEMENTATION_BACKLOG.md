@@ -83,9 +83,9 @@ A work item may move to Implemented only when applicable evidence covers:
 | Director-first action flow | SR23_DUNGEON_MASTER.js and V23_DM_DESIGN.md | Natural-language-first Adventure flow, local no-roll/check planner, feasibility safeguards, multi-step action guards, and bounded memory retrieval exist. Intent coverage remains partial and heuristic in important areas. |
 | Connected AI Director | SR24_CUSTOM_AI_DM.js, worker/src/index.mjs, CUSTOM_AI_DUNGEON_MASTER.md | The Chronicler client, provider adapters, task allowlists, request bounds, server-side secret handling, Turnstile checks, and IP rate limiting are represented. Repository presence and deployment instructions do not prove that a production Worker and private secrets are configured. |
 | Campaign rules profiles | SR25_RULES_CONTRACT.js, V25_RULES_CONTRACT.md | Persisted strict 2024 SRD 5.2.1 and Solo Realms Enhanced profiles, named house-rule switches, typed d20 request/result contracts, and DC provenance exist. Enhanced is not a faithful 2014 rules profile. |
-| D20 resolution | SR25_RULES_CONTRACT.js, V25_D20_RULES_AUDIT.md, V30_ATTACK_SAVE_SOURCE_AUDIT.md, V36_S0_1_ACTIVE_RULES_DISCREPANCY_AUDIT.md, tools/audit_d20_inventory.py | Typed ability-check, saving-throw, and attack services are integrated and the generated-build scanner rejects unclassified recognized AC/DC d20 owners. V36 S0.1 identified typed-resolver bypass/candidate paths in multiplayer grapple and Dragonborn Breath, plus two retained paths requiring reachability proof. S0.1 remains partial; the lexical scanner is not semantic proof. |
-| Attack pipeline | V26_ATTACK_PIPELINE.md, V30_ATTACK_SAVE_SOURCE_AUDIT.md, V31_COMBAT_INTERACTION_REPAIR.md, V36_S0_1_ACTIVE_RULES_DISCREPANCY_AUDIT.md | The inventoried shared-roll and direct-total paths use typed resolution; V30 preserves direct-total critical results; V31 integrates Help, Vex, Advantage/Disadvantage, weapon mastery, cover, threat, reach and normal/long/thrown range. V36-R01 records the V35-wrapped multiplayer grapple Unarmed Strike's inline AC comparison; companion/legacy reachability and feature-specific effects remain under audit. |
-| Saving throws | V27_SAVING_THROW_PIPELINE.md, V28_SPECIAL_SAVING_THROWS.md, V30_ATTACK_SAVE_SOURCE_AUDIT.md, V36_S0_1_ACTIVE_RULES_DISCREPANCY_AUDIT.md | Typed ordinary/creature/hero save services exist; V30 repairs the named save findings and options forwarding. V36-R03 records Dragonborn Breath's use of the player save adapter against enemy targets as a creature-save integration candidate. Voluntary-failure UI, complete monster-rest reset, and feature-specific save policies remain partial. |
+| D20 resolution | SR25_RULES_CONTRACT.js, V25_D20_RULES_AUDIT.md, V30_ATTACK_SAVE_SOURCE_AUDIT.md, V36_S0_1_ACTIVE_RULES_DISCREPANCY_AUDIT.md, tools/audit_d20_inventory.py | Typed ability-check, saving-throw, and attack services are integrated. V36 confirms live bypasses in solo/multiplayer Grapple, Topple/Cleave, multiplayer spell saves, Hide/Flee, Cunning Action Hide, the retained V8 custom-action form, V7/V5 legacy checks, and the V5 Tactics Shove path. Dragonborn Breath is dormant; the V29 long-cast helper is rebound to V30. The scanner is lexical, not semantic proof; the complete caller inventory remains partial. |
+| Attack pipeline | V26_ATTACK_PIPELINE.md, V30_ATTACK_SAVE_SOURCE_AUDIT.md, V31_COMBAT_INTERACTION_REPAIR.md, V36_S0_1_ACTIVE_RULES_DISCREPANCY_AUDIT.md | The audited standard solo/MP attack paths use typed decisions, but V36 confirms both solo and MP Grapple initiation still adjudicate AC locally; V31's live mastery callback retains manual Cleave follow-up attack adjudication. Old solo-grid and base enemy comparators are superseded by V11 typed wrappers. Full feature/legacy caller coverage remains open. |
+| Saving throws | V27_SAVING_THROW_PIPELINE.md, V28_SPECIAL_SAVING_THROWS.md, V30_ATTACK_SAVE_SOURCE_AUDIT.md, V36_S0_1_ACTIVE_RULES_DISCREPANCY_AUDIT.md | Typed ordinary/creature/hero save services exist. V36 confirms Topple mastery still uses the legacy save helper and the final MP single-target spell-save override compares directly; the modern Shove, Grapple challenge, and Grapple escape paths are typed. Dragonborn Breath is dormant, not an active discrepancy. Voluntary-failure UI, monster-rest reset, and feature-specific save policy coverage remain partial. |
 | Conditions and tactical effects | SR29_CONDITION_ENGINE.js, SR29_GRAPPLE_GAMEPLAY.js, V29_CONDITION_ENGINE.md | Fifteen-condition registry, independent condition instances/durations, legacy migration, Exhaustion, source-aware effects, grapple/shove/push/pull, tactical teleport support, and condition-driven action/movement/attack effects have substantial coverage. The full system remains partial. |
 | Death, revival, and long casting | SR29_DEATH_SAVES.js and V29 condition-engine notes | Solo/multiplayer death-save foundations, revival windows, selected resurrection effects/materials, stable recovery, persisted long casts, and turn-by-turn Magic actions exist. Alternate revival paths, world placement, and live-device continuation remain open. |
 | Character creation and progression | V17 base runtime, SR18 systems layer, SR21 hardening, V25 contract, V29 revival/species integrations | Core class/species/background/level data and tested progression foundations exist. Full 2024 class/subclass/feat/ASI/multiclass feature parity is not established. |
@@ -120,7 +120,7 @@ The merge and published release do **not** prove every D&D rule is implemented, 
 ### A0.1 — Finish the active and legacy d20 call-site inventory
 
 **Priority:** P0  
-**Status:** Partial; V30/V31 closed the audited attack/save findings, but the active and legacy source inventory is not exhaustive.
+**Status:** Partial; V36 has traced and classified multiple live bypasses and several superseded paths, but the final-runtime caller inventory is not exhaustive. No gameplay correction is authorized until the remaining active owners and seeded final-runtime cases are mapped.
 
 The current contract distinguishes mechanics correctly:
 
@@ -758,12 +758,13 @@ Work that does not violate dependencies—such as cataloguing supported spells, 
 
 These are the next concrete tasks. They are deliberately cross-cutting rather than another isolated gameplay feature.
 
-### S0.1 — Refresh the active rules discrepancy inventory
+### S0.1 — Complete the active rules discrepancy inventory
 
-- Trace active player, monster, companion, spell, opportunity, and feature call sites.
-- Record which paths already use SR25 and which retain their own calculation.
-- Identify superseded wrappers versus reachable legacy paths.
-- Add failing tests for each newly identified discrepancy before changing behavior.
+- Use [V36_S0_1_ACTIVE_RULES_DISCREPANCY_AUDIT.md](V36_S0_1_ACTIVE_RULES_DISCREPANCY_AUDIT.md) as the current discrepancy ledger. Confirmed live routes are R01–R02 and R05–R11; R03 is dormant and R04 is superseded by the V30 concentration binding.
+- Continue tracing every player, monster, companion, spell, opportunity, condition-triggered, class-feature, and legacy d20 caller through the final generated runtime and its UI/host dispatch.
+- Keep the scanner's lexical allowlist separate from semantic reachability and correctness claims.
+- Add failing deterministic final-runtime cases for every confirmed route before changing gameplay behavior; exercise final UI/dispatcher paths rather than helper-only tests.
+- Keep S0.1 open until the caller inventory and test matrix are complete; do not begin S0.2–S0.5 or another architecture layer.
 - Update V25_D20_RULES_AUDIT.md and the matching coverage rows.
 
 **Done when:** every active ordinary d20 path has a named rule owner or an explicit documented exception.
@@ -995,7 +996,7 @@ The Complete Master Reference is a research/subject map. For mechanics that affe
 
 ---
 
-**Current V36 recommendation:** Complete S0.1 only. Reconcile the active rules call paths, confirm or retire the specific candidates in `V36_S0_1_ACTIVE_RULES_DISCREPANCY_AUDIT.md`, and add failing final-runtime scenarios before making gameplay corrections. Stop at that checkpoint; do not start S0.2–S0.5 or another architecture layer until S0.1 is closed.
+**Current V36 recommendation:** Continue S0.1 only. The current audit confirms R01–R02 and R05–R11 as live typed-resolution gaps, retires R03 as dormant and R04 as superseded, and records already-typed/superseded false positives. Complete the remaining final-runtime caller inventory and add seeded end-to-end regressions before gameplay corrections. Do not start S0.2–S0.5 or another architecture layer until S0.1 is closed.
 
 ## V35 — merged domain ledger and remaining architecture boundary
 
