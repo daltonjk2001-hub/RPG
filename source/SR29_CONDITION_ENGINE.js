@@ -991,8 +991,10 @@ function sr29LegacySkillCheck(target,skill,dc,context='',options={}) {
     ' + '+result.bonus+' = '+result.total;
   const label=legacyV8Log?((typeof SR8_SKILL_NAMES!=='undefined'&&SR8_SKILL_NAMES[skill])||skill)+' check':(context||skill);
   log(label+': '+rollText+' vs DC '+finalDC+' — '+(success?'SUCCESS':'FAILURE')+'.',success?'goodlog':'badlog');
-  return {ok:success,d:result.roll,total:result.total,bonus:result.bonus,dc:finalDC,mode,skill,
+  const legacyResult={ok:success,d:result.roll,total:result.total,bonus:result.bonus,dc:finalDC,mode,skill,
     check:result.check,d20,mechanic:'ability-check',autoFail:result.autoFail===true};
+  if(globalThis.__SR29_TEST)globalThis.__SR29_TEST.lastLegacySkillCheck=legacyResult;
+  return legacyResult;
 }
 if(typeof sr8RollCheck==='function') {
   const sr29PriorV8RollCheck=sr8RollCheck;
