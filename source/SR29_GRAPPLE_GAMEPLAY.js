@@ -330,9 +330,9 @@ function sr29MpStartGrapple(player,targetId=null){
   const bonus=mod(c.stats.STR)+profBonus();
   const attack=sr11RollAttack(bonus,c,e,true);
   const targetAC=targetPlayer?Number(e.ac)||sr4WithCharRead(targetPlayer,computeAC):Number(e.ac||10);
-  const hit=attack.r===20||(attack.r!==1&&attack.total>=targetAC);
+  const resolution=sr25ResolveAttackRecord(attack,targetAC),hit=resolution.success;
   c.actionSpent=true;
-  log(player.name+' makes an Unarmed Strike to grapple '+(targetPlayer?targetPlayer.name:e.name)+': d20 '+attack.r+' + '+bonus+' = '+attack.total+' vs AC '+targetAC+'. '+(hit?'Hit.':'Miss.'),hit?'goodlog':'badlog');
+  log(player.name+' makes an Unarmed Strike to grapple '+(targetPlayer?targetPlayer.name:e.name)+': d20 '+attack.r+' + '+bonus+' = '+attack.total+' vs AC '+targetAC+'. '+(resolution.critical?'Critical hit.':hit?'Hit.':'Miss.'),hit?'goodlog':'badlog');
   if(hit&&targetPlayer){
     const mp=b.mp,seq=(Number(mp.grappleChallengeSeq)||0)+1;mp.grappleChallengeSeq=seq;
     const escapeDC=sr29GrappleEscapeDC(grappler,{proficiencyBonus:profBonus(),strengthScore:c.stats.STR});
