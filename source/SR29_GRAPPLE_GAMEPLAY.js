@@ -1462,6 +1462,9 @@ if(typeof sr12CastSpell==='function'){
     // never debit a stale pre-rollback object reference.
     const livePlayer=state?.campaign?.multiplayer?.players?.find(item=>String(item?.id)===String(player?.id))||player;
     const liveCaster=livePlayer?.character||caster;
+    const legacyTeleportTrace={playerId:String(player?.id||''),livePlayerId:String(livePlayer?.id||''),livePlayerFound:!!livePlayer,
+      liveCasterId:String(liveCaster?.id||''),spellLevel:Number(spell.level),selectedSlotLevel,selectedSlotKind,
+      selectedSlotCountBefore,slotMapPresent:!!(selectedSlotKind==='pact'?liveCaster?.pactSlotsByLevel:liveCaster?.spellSlotsByLevel)};
     if(liveCaster){
       if(castKind==='bonus-action'){liveCaster.actionSpent=resourcesBefore.actionSpent;liveCaster.bonusActionSpent=true;}
       else if(castKind==='reaction'){liveCaster.actionSpent=resourcesBefore.actionSpent;liveCaster.bonusActionSpent=resourcesBefore.bonusActionSpent;liveCaster.reactionAvailable=false;}
@@ -1485,9 +1488,12 @@ if(typeof sr12CastSpell==='function'){
           }
         }
         liveCaster.spellSlotSpentThisTurn=true;
+        legacyTeleportTrace.countAfterSpend=Number(slotMap?.[selectedSlotLevel])||0;
       }
     }
+    globalThis.__SR29_LAST_LEGACY_TELEPORT_TRACE=legacyTeleportTrace;
     sr29ApplyPlayerTeleport(livePlayer,plan);
+    legacyTeleportTrace.countAfterTeleport=Number((selectedSlotKind==='pact'?liveCaster?.pactSlotsByLevel:liveCaster?.spellSlotsByLevel)?.[selectedSlotLevel])||0;
     log(`${player.name} completes the legacy teleport at a legal destination ${plan.travelFeet} feet away.`,'rolllog');
     return result;
   };
