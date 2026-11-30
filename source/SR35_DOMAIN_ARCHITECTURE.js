@@ -1517,7 +1517,7 @@ if(sr29DeathIntegrationTest){
 }
 window.__SR35_TEST={
  version:SR35_VERSION,ledgerSchema:SR35_LEDGER_SCHEMA,
- legacySkillCheck:(...args)=>sr7SkillCheck(...args),v5TacticalAction:(...args)=>sr5TacticalAction(...args),
+ legacySkillCheck:(...args)=>sr7SkillCheck(...args),v7ExploreAction:(...args)=>sr7ExploreAction(...args),v5TacticalAction:(...args)=>sr5TacticalAction(...args),
  planResourceSpend:sr35PlanResourceSpend,planResourceReset:sr35PlanResourceReset,
  planPurchase:sr35PlanPurchase,planInventorySell:sr35PlanInventorySell,
  planInventoryEquip:sr35PlanInventoryEquip,planInventoryConsume:sr35PlanInventoryConsume,
