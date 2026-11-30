@@ -66,7 +66,7 @@ const SR35_NON_GAMEPLAY_MUTATORS=Object.freeze([
  'sr34ValidateSpecific','sr14NormalizeConditions','sr3LoadSlot','makeEnemy','sr9MonsterForLevel',
  'sr6RulesPage','sr7SkillCheck','sr15WithClass','sr11RunTests','sr16RunTests',
  'ensure','sr14FeaturePanel','sr14SubclassActions','srGMPage','sr133HeroSave','sr18InferSpellEffect','sr21EnsureLegacy','sr25LegendaryResistanceStatus',
- 'sr29CanonicalAbilityCheck','sr30InitIndomitable','sr7RefreshProgression'
+ 'sr29CanonicalAbilityCheck','sr29WrapLegacyTeleportCast','sr30InitIndomitable','sr7RefreshProgression'
 ]);
 const SR35_RESET_POLICY=Object.freeze({
  turn:Object.freeze({action:true,bonusAction:true,reaction:true,movement:true}),
