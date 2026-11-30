@@ -1030,6 +1030,49 @@ if(typeof sr133HeroSave==='function') {
   };
 }
 
+
+if(typeof sr12ApplyDamage==='function') {
+  const sr29PriorEnemyDamage=sr12ApplyDamage;
+  sr12ApplyDamage=function(enemy,amount,type='physical') {
+    if(!enemy||!sr29Has(enemy,'petrified'))return sr29PriorEnemyDamage(enemy,amount,type);
+    const key=String(type||'physical').toLowerCase();
+    const immunities=(enemy.immunities||[]).map(x=>String(x).toLowerCase());
+    const resistances=(enemy.resistances||[]).map(x=>String(x).toLowerCase());
+    const vulnerabilities=(enemy.vulnerabilities||[]).map(x=>String(x).toLowerCase());
+    const immune=immunities.includes(key)||immunities.includes('all');
+    const resistant=true; // Petrified always grants resistance to every damage type.
+    const vulnerable=vulnerabilities.includes(key);
+    let dealt=Math.max(0,Number(amount)||0);
+    if(immune)dealt=0;
+    else if(resistant!==vulnerable)dealt=resistant?Math.floor(dealt/2):dealt*2;
+    enemy.hp=Math.max(0,Number(enemy.hp||0)-dealt);
+    enemy.lastDamageType=key;
+    if((key==='fire'||key==='acid')&&enemy.role==='regenerator')enemy.regenerationStopped=true;
+    return dealt;
+  };
+  if(globalThis.__SR29_TEST)globalThis.__SR29_TEST.applyEnemyDamage=sr12ApplyDamage;
+}
+function sr29DamageMultiplier(target,type) {
+  if(!target||!sr29Has(target,'petrified'))return typeof sr14DamageMultiplier==='function'?sr14DamageMultiplier(target,type):1;
+  const resistances=Array.isArray(target.resistances)?target.resistances.slice():[];
+  if(!resistances.some(x=>String(x).toLowerCase()==='all'))resistances.push('all');
+  const effective={...target,resistances};
+  return typeof sr14DamageMultiplier==='function'?sr14DamageMultiplier(effective,type):0.5;
+}
+if(typeof sr18MonsterApplyDamage==='function') {
+  const sr29PriorMonsterDamage=sr18MonsterApplyDamage;
+  sr18MonsterApplyDamage=function(target,amount,type,enemy) {
+    const character=target?.player?.character;
+    if(!state?.combat?.mp||!sr29Has(character,'petrified'))return sr29PriorMonsterDamage(target,amount,type,enemy);
+    const original=Array.isArray(character.resistances)?character.resistances:null;
+    const resistances=original?original.slice():[];
+    if(!resistances.some(x=>String(x).toLowerCase()==='all'))resistances.push('all');
+    character.resistances=resistances;
+    try{return sr29PriorMonsterDamage(target,amount,type,enemy);}
+    finally{if(original)character.resistances=original;else delete character.resistances;}
+  };
+}
+
 /*
  * Shared target saving-throw entry point.
  *
@@ -1211,47 +1254,6 @@ function sr29ResolveTargetSavingThrow(target,ability,dc,options={}){
   };
 }
 
-if(typeof sr12ApplyDamage==='function') {
-  const sr29PriorEnemyDamage=sr12ApplyDamage;
-  sr12ApplyDamage=function(enemy,amount,type='physical') {
-    if(!enemy||!sr29Has(enemy,'petrified'))return sr29PriorEnemyDamage(enemy,amount,type);
-    const key=String(type||'physical').toLowerCase();
-    const immunities=(enemy.immunities||[]).map(x=>String(x).toLowerCase());
-    const resistances=(enemy.resistances||[]).map(x=>String(x).toLowerCase());
-    const vulnerabilities=(enemy.vulnerabilities||[]).map(x=>String(x).toLowerCase());
-    const immune=immunities.includes(key)||immunities.includes('all');
-    const resistant=true; // Petrified always grants resistance to every damage type.
-    const vulnerable=vulnerabilities.includes(key);
-    let dealt=Math.max(0,Number(amount)||0);
-    if(immune)dealt=0;
-    else if(resistant!==vulnerable)dealt=resistant?Math.floor(dealt/2):dealt*2;
-    enemy.hp=Math.max(0,Number(enemy.hp||0)-dealt);
-    enemy.lastDamageType=key;
-    if((key==='fire'||key==='acid')&&enemy.role==='regenerator')enemy.regenerationStopped=true;
-    return dealt;
-  };
-  if(globalThis.__SR29_TEST)globalThis.__SR29_TEST.applyEnemyDamage=sr12ApplyDamage;
-}
-function sr29DamageMultiplier(target,type) {
-  if(!target||!sr29Has(target,'petrified'))return typeof sr14DamageMultiplier==='function'?sr14DamageMultiplier(target,type):1;
-  const resistances=Array.isArray(target.resistances)?target.resistances.slice():[];
-  if(!resistances.some(x=>String(x).toLowerCase()==='all'))resistances.push('all');
-  const effective={...target,resistances};
-  return typeof sr14DamageMultiplier==='function'?sr14DamageMultiplier(effective,type):0.5;
-}
-if(typeof sr18MonsterApplyDamage==='function') {
-  const sr29PriorMonsterDamage=sr18MonsterApplyDamage;
-  sr18MonsterApplyDamage=function(target,amount,type,enemy) {
-    const character=target?.player?.character;
-    if(!state?.combat?.mp||!sr29Has(character,'petrified'))return sr29PriorMonsterDamage(target,amount,type,enemy);
-    const original=Array.isArray(character.resistances)?character.resistances:null;
-    const resistances=original?original.slice():[];
-    if(!resistances.some(x=>String(x).toLowerCase()==='all'))resistances.push('all');
-    character.resistances=resistances;
-    try{return sr29PriorMonsterDamage(target,amount,type,enemy);}
-    finally{if(original)character.resistances=original;else delete character.resistances;}
-  };
-}
 
 globalThis.__SR29_TEST={
   version:SR29_VERSION,schema:SR29_SCHEMA,names:SR29_CONDITION_NAMES.slice(),registry:SR29_CONDITIONS,endRepeatSaveConcentration:sr29EndRepeatSaveConcentration,
