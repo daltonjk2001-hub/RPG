@@ -63,7 +63,7 @@ const SR31_CLEAVE_WEAPON_DAMAGE=Object.freeze({Greataxe:{dice:'1d12',type:'slash
 function sr31WeaponAttackAbility(actor,weapon){
   const item=WEAPONS?.[weapon]||{},equipment=actor?.equipment?.mainHand||{};
   const properties=[item.properties,equipment.properties].flatMap(value=>Array.isArray(value)?value:(value?[value]:[])).map(value=>String(value).toLowerCase()).join(' ');
-  const finesse=item.finesse===true||/\\bfinesse\\b/.test(properties);
+  const finesse=item.finesse===true||/\bfinesse\b/.test(properties);
   return finesse&&mod(actor?.stats?.DEX??10)>mod(actor?.stats?.STR??10)?'DEX':'STR';
 }
 function sr31ApplyTopple(target,actor,weapon){
