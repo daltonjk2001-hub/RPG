@@ -57,10 +57,16 @@ try{
  assert('Session-one save retains objective, travel, NPC, event and failure state',restore(sessionOne,'Session-one journey save')&&T.state.campaign.sr20.objectives.find(x=>x.type==='main')?.progress===3&&T.state.campaign.sr20.consequences.some(x=>x.id===failure.id&&x.status==='unresolved')&&T.state.campaign.sr23.events.length>=4&&T.state.campaign.sr21.onboarding.playerExperience==='new');
  main=T.state.campaign.sr20.objectives.find(x=>x.type==='main');g=T.state.campaign.sr20;
  const address=T20.closeItem(failure.id,'consequences');
+ main=T.state.campaign.sr20.objectives.find(x=>x.type==='main');g=T.state.campaign.sr20;
+ console.log('JOURNEY_AFTER_CLOSE '+JSON.stringify({address,objective:main,consequence:g.consequences.find(x=>x.id===failure.id),legacy:g.legacy}));
  assert('The next session can explicitly address the previous session complication',address===true&&g.consequences.find(x=>x.id===failure.id)?.status==='resolved');
  const keyQuestion=T.resolve('I ask Mara Venn for the iron key to the cistern gate.');
+ console.log('JOURNEY_AFTER_KEY_QUESTION '+JSON.stringify({outcome:{noRoll:keyQuestion.noRoll,success:keyQuestion.success,mode:keyQuestion.mode,skill:keyQuestion.skill,target:keyQuestion.target,dc:keyQuestion.dc,action:keyQuestion.action},objective:T.state.campaign.sr20.objectives.find(x=>x.type==='main'),mainQuest:T.state.campaign.mainQuest,legacy:T.state.campaign.sr20.legacy,progressKeys:T.state.campaign.sr20.objectives.find(x=>x.type==='main')?.progressKeys,flags:T.state.campaign.flags}));
+ main=T.state.campaign.sr20.objectives.find(x=>x.type==='main');g=T.state.campaign.sr20;
  assert('A distinct routine conversation advances the next objective step in session two',keyQuestion.noRoll===true&&main.progress===4&&main.status==='active');
  const unlock=T.resolve('I use Mara Venn’s iron key to unlock the cistern gate.',{roll:18,dc:15});
+ console.log('JOURNEY_AFTER_UNLOCK '+JSON.stringify({outcome:{noRoll:unlock.noRoll,success:unlock.success,mode:unlock.mode,skill:unlock.skill,target:unlock.target,dc:unlock.dc,die:unlock.die,total:unlock.total,action:unlock.action},objective:T.state.campaign.sr20.objectives.find(x=>x.type==='main'),mainQuest:T.state.campaign.mainQuest,legacy:T.state.campaign.sr20.legacy,progressKeys:T.state.campaign.sr20.objectives.find(x=>x.type==='main')?.progressKeys,flags:T.state.campaign.flags}));
+ main=T.state.campaign.sr20.objectives.find(x=>x.type==='main');g=T.state.campaign.sr20;
  assert('The recovered approach completes the main objective through normal action resolution',unlock.noRoll===false&&unlock.success===true&&main.progress===5&&main.status==='completed');
  assert('Main-quest state and campaign milestone state agree after completion',T.state.campaign.mainQuest.progress===5&&T.state.campaign.flags?.sr20MainObjectiveCompleted===true&&g.legacy.completedObjectives===1&&g.legacy.renown===10);
  const continuation=T21.setObjective('Map the underground channels','Inspect the remaining underground channels and mark their water flow.',2);
