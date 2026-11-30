@@ -1435,14 +1435,16 @@ sr10ResetHeroTurn=function(...args){
  return result;
 };
 sr35InstallMutationBoundary();
-// Install the legacy teleport adapter after all modules have defined the active
-// multiplayer cast handler. Give the adapter its own V35 transaction owner so
-// slot, Bonus Action, position and log changes commit atomically.
-if(typeof sr12CastSpell==='function'&&typeof sr29WrapLegacyTeleportCast==='function'){
- const adapted=sr29WrapLegacyTeleportCast(sr12CastSpell);
- sr12CastSpell=sr35WrapMutation(adapted,'multiplayer.legacy-teleport-cast',
-  args=>args?.[0]?.character||state?.character,null,
-  args=>({spellName:String(args?.[1]||''),playerId:String(args?.[0]?.id||'')}));
+// The scoped legacy multiplayer resolver calls this factory through a window
+// bridge. Wrap the adapter itself with the V35 transaction owner before exposing it.
+if(typeof window.__SR29_WRAP_LEGACY_CAST==='function'){
+ const priorFactory=window.__SR29_WRAP_LEGACY_CAST;
+ window.__SR29_WRAP_LEGACY_CAST=function(priorCast){
+  const adapted=priorFactory(priorCast);
+  return sr35WrapMutation(adapted,'multiplayer.legacy-teleport-cast',
+   args=>args?.[0]?.character||state?.character,null,
+   args=>({spellName:String(args?.[1]||''),playerId:String(args?.[0]?.id||'')}));
+ };
 }
 // V29 publishes its test surface before later adapters are installed.
 // Refresh only the handlers whose integration boundary changes the behavior
@@ -1453,8 +1455,9 @@ if(sr29IntegrationTest?.gameplay){
  if(typeof sr14CastSpellComplete==='function')gameplay.castSpell=sr14CastSpellComplete;
  if(typeof sr9Move==='function')gameplay.gridMove=sr9Move;
  if(typeof sr29ReconcileAbstractGrapples==='function')gameplay.reconcileAbstractGrapples=sr29ReconcileAbstractGrapples;
- gameplay.legacyTeleportAdapterState=()=>({handlerName:sr12CastSpell?.name||'',handlerTag:!!sr12CastSpell?.__sr29LegacyTeleportAdapter,
-  helperAvailable:typeof sr29WrapLegacyTeleportCast==='function',spellExists:!!((typeof SR9_SPELLS!=='undefined'&&SR9_SPELLS['Misty Step'])||(typeof SPELLS!=='undefined'&&SPELLS['Misty Step'])),
+ gameplay.legacyTeleportAdapterState=()=>({adapterFactoryInstalled:typeof window.__SR29_WRAP_LEGACY_CAST==='function',
+  trace:globalThis.__SR29_LAST_LEGACY_TELEPORT_TRACE||null,
+  spellExists:!!((typeof SR9_SPELLS!=='undefined'&&SR9_SPELLS['Misty Step'])||(typeof SPELLS!=='undefined'&&SPELLS['Misty Step'])),
   spellKind:(typeof SR9_SPELLS!=='undefined'&&SR9_SPELLS['Misty Step']?.kind)||(typeof SPELLS!=='undefined'&&SPELLS['Misty Step']?.kind)||'',srdSpell:typeof SRD52_SPELLS!=='undefined'&&!!SRD52_SPELLS['Misty Step']});
 }
 const sr29DeathIntegrationTest=globalThis.__SR29_DEATH_TEST;
