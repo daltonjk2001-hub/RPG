@@ -1286,12 +1286,34 @@ function sr35InstallMultiplayerAuthorization(){
   * Only a host-issued, per-player resume capability may reclaim a character. */
  if(typeof sr4AttachHostConnection==='function'){
   sr4AttachHostConnection=function(conn){
+   // Authentication is scoped to this transport. Repeated JOIN packets must
+   // never allocate another player record or rotate the connection's session.
+   let authenticated=null;
    conn.on('open',()=>{SR4.conns.set(conn.peer,conn);});
    conn.on('data',message=>{
     if(!message||typeof message!=='object'||Array.isArray(message)||sr12PacketSize(message)>6500)return;
     if(!sr12RateOK(conn.peer)){try{conn.send({type:'NOTICE',text:'Too many actions. Slow down for a moment.'});}catch(error){}return;}
     if(message.type==='JOIN'){
      const mp=state.campaign?.multiplayer;if(!mp)return;
+     if(authenticated){
+      const current=mp.players.find(item=>item?.id===conn.peer&&item?.connected===true&&
+       item?.resumeToken===authenticated.resumeToken);
+      const requestedResumeToken=String(message.resumeToken||'');
+      // Token-less or same-token retries return the original admission response.
+      // Never trust a repeated JOIN payload to replace the authenticated character.
+      if(+message.protocol===20&&current&&
+        (!requestedResumeToken||requestedResumeToken===authenticated.resumeToken)){
+       try{
+        conn.send({type:'WELCOME',protocol:20,session:authenticated.session,
+         playerId:conn.peer,resumeToken:authenticated.resumeToken});
+        conn.send(sr12Snapshot());
+       }catch(error){console.warn('V35 repeated JOIN response failed',error);}
+       return;
+      }
+      try{conn.send({type:'REJECT',reason:'This connection has already joined the party.'});}catch(error){}
+      try{conn.close();}catch(error){}
+      return;
+     }
      const resumeToken=String(message.resumeToken||'');
      if(+message.protocol!==20||!sr4ValidHero(message.character)||
        (resumeToken&&(!/^[0-9a-f]{48,64}$/i.test(resumeToken)))){
@@ -1300,6 +1322,13 @@ function sr35InstallMultiplayerAuthorization(){
      let player=resumeToken?mp.players.find(item=>item.resumeToken===resumeToken):null;
      if(resumeToken&&!player){
       try{conn.send({type:'REJECT',reason:'The resume credential is invalid for this party. Clear the saved room credential to join as a new hero.'});}catch(error){}conn.close();return;
+     }
+     // A transport peer ID can own only one party record, including in legacy saves.
+     const peerCollision=mp.players.find(item=>item?.id===conn.peer&&item!==player);
+     if(peerCollision){
+      try{conn.send({type:'REJECT',reason:'This connection already has a party record. Reconnect with its host-issued resume credential.'});}catch(error){}
+      try{conn.close();}catch(error){}
+      return;
      }
      if(player&&player.connected&&player.id!==conn.peer){
       const old=SR4.conns.get(player.id);
@@ -1324,6 +1353,7 @@ function sr35InstallMultiplayerAuthorization(){
      player.character=player.character||sr4NormalizeJoinedHero(message.character);
      SR4.conns.set(conn.peer,conn);
      const session=sr12Token();SR12.sessions.set(conn.peer,session);
+     authenticated={resumeToken:String(player.resumeToken),session};
      try{
       conn.send({type:'WELCOME',protocol:20,session,playerId:conn.peer,resumeToken:player.resumeToken});
       conn.send(sr12Snapshot());
@@ -1340,11 +1370,20 @@ function sr35InstallMultiplayerAuthorization(){
     sr12HostApply(player,message);
    });
    conn.on('close',()=>{
-    SR4.conns.delete(conn.peer);SR12.sessions.delete(conn.peer);
-    const player=state.campaign?.multiplayer?.players?.find(item=>item.id===conn.peer);
-    if(player){player.connected=false;log(player.name+' disconnected. Their hero remains in the chronicle.','rolllog');
-     if(state.combat?.mp?.turnOrder?.[state.combat.mp.index]?.id===player.id)sr12AdvanceCombat();
-     save();render();sr4Broadcast();}
+    // A stale close event cannot tear down a newer transport session.
+    if(SR4.conns.get(conn.peer)!==conn)return;
+    SR4.conns.delete(conn.peer);
+    if(!authenticated||SR12.sessions.get(conn.peer)===authenticated.session)SR12.sessions.delete(conn.peer);
+    // Mark every legacy duplicate for this peer offline, not only the first match.
+    const players=(state.campaign?.multiplayer?.players||[]).filter(item=>item?.id===conn.peer);
+    if(players.length){
+     for(const player of players){
+      player.connected=false;
+      log(player.name+' disconnected. Their hero remains in the chronicle.','rolllog');
+     }
+     if(state.combat?.mp?.turnOrder?.[state.combat.mp.index]?.id===conn.peer)sr12AdvanceCombat();
+     save();render();sr4Broadcast();
+    }
    });
    conn.on('error',error=>console.warn('Peer connection error',error));
   };
