@@ -1429,6 +1429,10 @@ sr10ResetHeroTurn=function(...args){
  return result;
 };
 sr35InstallMutationBoundary();
+// Keep the V29 integration test surface aligned with the final spell handler.
+// V29 publishes this hook before V30, V33, V34, and V35 add their adapters.
+if(globalThis.__SR29_TEST?.gameplay&&typeof sr14CastSpellComplete==='function')
+ globalThis.__SR29_TEST.gameplay.castSpell=sr14CastSpellComplete;
 window.__SR35_TEST={
  version:SR35_VERSION,ledgerSchema:SR35_LEDGER_SCHEMA,
  planResourceSpend:sr35PlanResourceSpend,planResourceReset:sr35PlanResourceReset,
