@@ -1440,7 +1440,7 @@ if(typeof sr12CastSpell==='function'){
     if(!plan){toast('This legacy teleport has no legal visible destination within its supported range.');return false;}
     const resourcesBefore={actionSpent:caster?.actionSpent,bonusActionSpent:caster?.bonusActionSpent};
     const selectedSlot=Number(spell.level)>0&&typeof sr14GetCastSlot==='function'?sr14GetCastSlot(caster,Number(spell.level)):null;
-    const selectedSlotLevel=Number(selectedSlot&&typeof selectedSlot==='object'?selectedSlot.level:selectedSlot);
+    const selectedSlotLevel=Number(selectedSlot&&typeof selectedSlot==='object'?selectedSlot.level:selectedSlot)||Number(spell.level);
     const selectedSlotKind=selectedSlot&&typeof selectedSlot==='object'&&selectedSlot.kind==='pact'?'pact':'regular';
     const selectedSlotMap=selectedSlotKind==='pact'?caster?.pactSlotsByLevel:caster?.spellSlotsByLevel;
     const selectedSlotCountBefore=Number(selectedSlotMap?.[selectedSlotLevel])||0;
