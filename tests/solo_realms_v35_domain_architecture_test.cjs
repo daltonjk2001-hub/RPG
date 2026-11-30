@@ -512,7 +512,8 @@ async function run(){
   T35.ensureLedger().transactionArchive.length===2000&&archivedKeyRejected);
 
  // Exhausted archives fail closed instead of deleting replay guards or event history.
- txLedger.transactionArchive=Array.from({length:20000},(_,i)=>({
+ const domainLedger=T35.ensureLedger();
+ domainLedger.transactionArchive=Array.from({length:20000},(_,i)=>({
   id:'archive-full-'+i,actionId:'archive-action-'+i,idempotencyKey:'permanent-key-'+i,
   fingerprint:'archived-fingerprint-'+i,revision:i+1,commandTypes:['legacy.invoke']
  }));
@@ -523,7 +524,9 @@ async function run(){
  const blockedCompaction=T35.compactTransactions();
  assert('Transaction compaction refuses to evict old idempotency guards when archive capacity is exhausted',
   blockedCompaction===false&&txLedger.transactions.length===transactionsBeforeCapacity&&
-  txLedger.events.length===eventsBeforeCapacity&&txLedger.transactionArchive.length===20000);
+  txLedger.events.length===eventsBeforeCapacity&&domainLedger.transactionArchive.length===20000,
+  JSON.stringify({blockedCompaction,transactions:txLedger.transactions.length,events:txLedger.events.length,
+   transactionArchive:domainLedger.transactionArchive.length}));
 
  install();
  state=T34.state;
