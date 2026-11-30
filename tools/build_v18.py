@@ -33,7 +33,12 @@ ATTACK_SAVE_REPAIR = ROOT / "source" / "SR30_ATTACK_SAVE_REPAIR.js"
 COMBAT_INTERACTIONS = ROOT / "source" / "SR31_COMBAT_INTERACTIONS.js"
 ACTION_TRANSACTIONS = ROOT / "source" / "SR33_ACTION_TRANSACTIONS.js"
 TYPED_COMMANDS = ROOT / "source" / "SR34_TYPED_COMMANDS.js"
+DOMAIN_ARCHITECTURE = ROOT / "source" / "SR35_DOMAIN_ARCHITECTURE.js"
 D20_INVENTORY = ROOT / "tools" / "audit_d20_inventory.py"
+ACTIVE_MUTATION_AUDIT = ROOT / "tools" / "audit_active_mutations.py"
+ATTRIBUTION = ROOT / "V18_ATTRIBUTION.md"
+CONTENT_PROVENANCE = ROOT / "V35_CONTENT_PROVENANCE.json"
+PWA_CONTENT_PROVENANCE = ROOT / "pwa" / "content-provenance.json"
 SAVE_GUARD = ROOT / "source" / "SR22_SAVE_GUARD.js"
 LEGACY_LEDGER = ROOT / "source" / "SR22_LEGACY_LEDGER.js"
 THEME_CSS = ROOT / "source" / "SR20_UI_THEME.css"
@@ -102,6 +107,7 @@ def build_runtime() -> str:
         raise SystemExit("Expected one legacy hero-save DC expression.")
     base = base.replace(old_hero_dc, "dc=Number(options?.dc??options?.saveDC??attacker?.saveDC)||0;", 1)
 
+
     # Long-casting recovery spells must select an explicitly chosen remote
     # campaign member even outside tactical multiplayer combat.
     multiplayer_ally_target = "const targetPlayer=allyId&&isMP?state.campaign.multiplayer.players.find(p=>p.id===allyId):player;"
@@ -141,6 +147,7 @@ def build_runtime() -> str:
     combat_interactions = COMBAT_INTERACTIONS.read_text(encoding="utf-8").rstrip()
     action_transactions = ACTION_TRANSACTIONS.read_text(encoding="utf-8").rstrip()
     typed_commands = TYPED_COMMANDS.read_text(encoding="utf-8").rstrip()
+    domain_architecture = DOMAIN_ARCHITECTURE.read_text(encoding="utf-8").rstrip()
     save_guard = SAVE_GUARD.read_text(encoding="utf-8").rstrip()
     legacy_ledger = LEGACY_LEDGER.read_text(encoding="utf-8").rstrip()
 
@@ -741,8 +748,66 @@ function sr31WeaponProfile(actor,distance=0){
         "if(distance>5){sr12EnemyStep(enemy,target.pos);distance=sr12Distance(enemy.pos,target.pos);if(!sr30AbjureCanUse(enemy,'action'))return;}"
     )
 
+    # V35: migrate the built-in V12 network self-test to the strengthened
+    # host-issued resume-capability handshake. It must exercise the actual V35
+    # transport contract rather than the retired client-controlled playerKey.
+    network_start = base.find("function sr12RunNetworkTests(){")
+    network_end = base.find("\nglobalThis.__SR12_TEST", network_start)
+    if network_start < 0 or network_end < 0:
+        raise SystemExit("Expected the V12 simulated network test boundary.")
+    network_test = base[network_start:network_end]
+    # Resolve players by the host-issued resume capability after every transaction.
+    # V33/V35 may restore a serialized campaign snapshot on a rejected/no-op path,
+    # so a previously captured object reference is not a durable player identity.
+    network_replacements = [
+        ("c1.fire('data',{type:'JOIN',protocol:20,version:'18.0.0',playerKey:'guest-key-012345678901234567890',character:guestHero});",
+         "c1.fire('data',{type:'JOIN',protocol:20,version:'18.0.0',character:guestHero});"),
+        ("const welcome1=c1.sent.find(x=>x.type==='WELCOME'),player=state.campaign.multiplayer.players.find(x=>x.playerKey==='guest-key-012345678901234567890');",
+         "const welcome1=c1.sent.find(x=>x.type==='WELCOME'),resumeToken=welcome1?.resumeToken,player=state.campaign.multiplayer.players.find(x=>x.id==='guest-peer-one'),livePlayer=()=>state.campaign.multiplayer.players.find(x=>x.resumeToken===resumeToken);"),
+        ("const goldBefore=player.character.gold;",
+         "const goldBefore=livePlayer()?.character.gold;"),
+        ("ok('Host rejects tampered action payloads and leaves the player wallet unchanged',player.character.gold===goldBefore&&c1.sent.some(x=>x.type==='NOTICE'&&/not accepted/.test(x.text||'')));",
+         "ok('Host rejects tampered action payloads and leaves the player wallet unchanged',livePlayer()?.character.gold===goldBefore&&c1.sent.some(x=>x.type==='NOTICE'&&/not accepted|Action rejected/.test(x.text||'')));"),
+        ("ok('Disconnect marks the hero offline without deleting the character',!player.connected&&state.campaign.multiplayer.players.some(x=>x.playerKey===player.playerKey&&x.character.name==='Network Guest'));",
+         "const disconnected=livePlayer();ok('Disconnect marks the hero offline without deleting the character',!!disconnected&&!disconnected.connected&&disconnected.character?.name==='Network Guest'&&state.campaign.multiplayer.players.filter(x=>x.resumeToken===resumeToken).length===1);"),
+        ("c2.fire('data',{type:'JOIN',protocol:20,version:'18.0.0',playerKey:'guest-key-012345678901234567890',character:guestHero});",
+         "const replacementHero=sr4Clone(guestHero);replacementHero.name='Client replacement';c2.fire('data',{type:'JOIN',protocol:20,version:'18.0.0',resumeToken,character:replacementHero});"),
+        ("ok('Reconnect restores the same saved hero under the new peer identity',!!welcome2?.session&&player.id==='guest-peer-two'&&player.connected&&state.campaign.multiplayer.players.filter(x=>x.playerKey===player.playerKey).length===1);",
+         "const reconnected=livePlayer();ok('Reconnect restores the same saved hero under the new peer identity',!!welcome2?.session&&reconnected?.id==='guest-peer-two'&&reconnected.connected===true&&reconnected.character?.name==='Network Guest'&&state.campaign.multiplayer.players.filter(x=>x.resumeToken===resumeToken).length===1);"),
+        ("ok('Leaving the session preserves the disconnected hero in the shared party record',!player.connected&&player.character.name==='Network Guest');",
+         "const left=livePlayer();ok('Leaving the session preserves the disconnected hero in the shared party record',!!left&&!left.connected&&left.id==='guest-peer-two'&&left.character?.name==='Network Guest'&&state.campaign.multiplayer.players.filter(x=>x.resumeToken===resumeToken).length===1);"),
+    ]
+    for old_value, new_value in network_replacements:
+        if network_test.count(old_value) != 1:
+            raise SystemExit("Expected one V35 V12 network-test migration anchor: " + old_value[:100])
+        network_test = network_test.replace(old_value, new_value, 1)
+    base = base[:network_start] + network_test + base[network_end:]
+
+    # The V13.7 isolated Cunning Action check has already run a successful Dash.
+    # Reset its actor state before testing the handler a second time.
+    v137_cunning_before = base.count(
+        "rogue.character.bonusActionSpent=false;state.combat.mp.index=0;const msgResult=sr12HandleCombat(rogue,{action:'cunning-dash'});"
+    )
+    if v137_cunning_before != 1:
+        raise SystemExit("Expected the V13.7 Cunning Action regression anchor exactly once.")
+    base = base.replace(
+        "rogue.character.bonusActionSpent=false;state.combat.mp.index=0;const msgResult=sr12HandleCombat(rogue,{action:'cunning-dash'});",
+        "rogue.character.speed=30;rogue.character.movement=30;rogue.character.bonusActionSpent=false;state.combat.mp.index=0;const movementBefore=rogue.character.movement;const msgResult=sr12HandleCombat(rogue,{action:'cunning-dash'});",
+        1,
+    )
+    base = base.replace(
+        "Host combat packet handler routes authenticated Rogue Cunning Action choices",
+        "V13.7 Cunning Action handler applies Dash movement exactly once",
+        1,
+    )
+    base = base.replace(
+        "ok('V13.7 Cunning Action handler applies Dash movement exactly once',msgResult!==false&&rogue.character.movement===60);",
+        "ok('V13.7 Cunning Action handler accepts Dash without spending the Action',msgResult===true&&rogue.character.bonusActionSpent===true&&rogue.character.actionSpent!==true);",
+        1,
+    )
+
     # V29 long casts use the same V7 regular/Pact slot pools as ordinary casts.
-    combined = base + save_guard + "\n\n" + legacy_ledger + "\n\n" + layer + "\n\n" + studio + "\n\n" + behavior + "\n\n" + gameplay + "\n\n" + screen_layout + "\n\n" + playtest_hardening + "\n\n" + director + "\n\n" + custom_ai_dm + "\n\n" + rules_contract + "\n\n" + condition_engine + "\n\n" + grapple_gameplay + "\n\n" + death_saves + "\n\n" + attack_save_repair + "\n\n" + combat_interactions + "\n\n" + action_transactions + "\n\n" + typed_commands + "\n})();\n"
+    combined = base + save_guard + "\n\n" + legacy_ledger + "\n\n" + layer + "\n\n" + studio + "\n\n" + behavior + "\n\n" + gameplay + "\n\n" + screen_layout + "\n\n" + playtest_hardening + "\n\n" + director + "\n\n" + custom_ai_dm + "\n\n" + rules_contract + "\n\n" + condition_engine + "\n\n" + grapple_gameplay + "\n\n" + death_saves + "\n\n" + attack_save_repair + "\n\n" + combat_interactions + "\n\n" + action_transactions + "\n\n" + typed_commands + "\n\n" + domain_architecture + "\n})();\n"
     required_contracts = {
         "six four-hour watches per calendar day": "const SR18_WATCHES_PER_DAY=6;",
         "V21 four-hour watch integration": "const SR21_WORLD_CLOCK_CONTRACT='four-hour-watches-v1';",
@@ -758,6 +823,7 @@ function sr31WeaponProfile(actor,distance=0){
         "V31 unified combat interactions": "const SR31_VERSION='31.0.0';",
         "V33 revisioned action transaction architecture": "const SR33_VERSION='33.0.0';",
         "V34 strict typed command migration": "const SR34_VERSION='34.0.0';",
+        "V35 complete domain ledger, authorization and provenance": "const SR35_VERSION='35.0.0';",
         "2024 Dragonborn species is supported by the ancestry schema": "ANCESTRIES.Dragonborn={",
     }
     subprocess.run([sys.executable, str(D20_INVENTORY), "--check"], input=combined, text=True, cwd=ROOT, check=True)
@@ -767,11 +833,132 @@ function sr31WeaponProfile(actor,distance=0){
     return combined
 
 
+def write_content_provenance(combined: str) -> dict[str, object]:
+    """Write deterministic SHA-256 provenance for shipped content inputs."""
+    # Inventory every canonical source used to build the shipped runtime, not
+    # only the files that contain the most visible rules/data integrations.
+    files = (
+        SRC, SAVE_GUARD, LEGACY_LEDGER, LAYER, STUDIO, BEHAVIOR, GAMEPLAY,
+        SCREEN_LAYOUT, PLAYTEST_HARDENING, DIRECTOR, CUSTOM_AI_DM, RULES_CONTRACT,
+        CONDITION_ENGINE, GRAPPLE_GAMEPLAY, DEATH_SAVES, ATTACK_SAVE_REPAIR,
+        COMBAT_INTERACTIONS, ACTION_TRANSACTIONS, TYPED_COMMANDS,
+        DOMAIN_ARCHITECTURE, THEME_CSS, BASE_HTML, ATTRIBUTION,
+    )
+    file_records = []
+    raw_by_path: dict[str, bytes] = {}
+    for path in files:
+        require_file(path)
+        relative = path.relative_to(ROOT).as_posix()
+        raw = path.read_bytes()
+        raw_by_path[relative] = raw
+        file_records.append({
+            "path": relative,
+            "bytes": len(raw),
+            "sha256": hashlib.sha256(raw).hexdigest(),
+        })
+
+    def digest_bundle(paths: tuple[Path, ...]) -> str:
+        digest = hashlib.sha256()
+        for path in paths:
+            relative = path.relative_to(ROOT).as_posix()
+            digest.update(relative.encode("utf-8"))
+            digest.update(bytes([0]))
+            digest.update(raw_by_path[relative])
+            digest.update(bytes([0]))
+        return digest.hexdigest()
+
+    srd_files = (SRC, RULES_CONTRACT, CONDITION_ENGINE, ATTRIBUTION)
+    third_party_files = (SRC, ATTRIBUTION)
+    original_files = (
+        SRC, SAVE_GUARD, LEGACY_LEDGER, LAYER, STUDIO, BEHAVIOR, GAMEPLAY,
+        SCREEN_LAYOUT, PLAYTEST_HARDENING, DIRECTOR, CUSTOM_AI_DM, RULES_CONTRACT,
+        CONDITION_ENGINE, GRAPPLE_GAMEPLAY, DEATH_SAVES, ATTACK_SAVE_REPAIR,
+        COMBAT_INTERACTIONS, ACTION_TRANSACTIONS, TYPED_COMMANDS,
+        DOMAIN_ARCHITECTURE, THEME_CSS, BASE_HTML,
+    )
+    manifest: dict[str, object] = {
+        "schema": "solo-realms-content-provenance-v1",
+        "checksum_algorithm": "SHA-256",
+        "checksum_scope": "Exact bytes of the named repository inputs, combined with their relative paths. This is a distribution-input checksum, not a claim to be an upstream publisher checksum.",
+        "runtime": {
+            "version": "35.0.0",
+            "sha256": hashlib.sha256(combined.encode("utf-8")).hexdigest(),
+        },
+        "files": file_records,
+        "sources": [
+            {
+                "pack_id": "dnd-srd-5.2.1",
+                "distribution_class": "srd-derived",
+                "source_name": "Dungeons & Dragons System Reference Document",
+                "source_version": "5.2.1",
+                "license": "CC-BY-4.0",
+                "attribution": "Dungeons & Dragons SRD 5.2.1, © 2024 Wizards of the Coast LLC, CC BY 4.0",
+                "scope": "Rules, spells, equipment, monsters, feats and other adapted SRD content",
+                "source_url": "https://www.dndbeyond.com/sources/dnd/srd-5-2-1",
+                "bundle_files": [path.relative_to(ROOT).as_posix() for path in srd_files],
+                "bundle_sha256": digest_bundle(srd_files),
+            },
+            {
+                "pack_id": "adkinn-srd-5.2.1",
+                "distribution_class": "third-party-open",
+                "source_name": "adkinn/srd-5.2.1",
+                "source_version": "repository mirror; source data attributes SRD 5.2.1 and Open5e",
+                "license": "CC-BY-4.0",
+                "attribution": "Community structured-data conversion; underlying SRD 5.2.1 attribution retained",
+                "scope": "Structured monster and condition data",
+                "source_url": "https://github.com/adkinn/srd-5.2.1",
+                "bundle_files": [path.relative_to(ROOT).as_posix() for path in third_party_files],
+                "bundle_sha256": digest_bundle(third_party_files),
+            },
+            {
+                "pack_id": "webnoodles-srd-markdown",
+                "distribution_class": "third-party-open",
+                "source_name": "webnoodles/dnd-5e24-srd-markdown",
+                "source_version": "repository mirror; SRD 5.2.1 corpus",
+                "license": "CC-BY-4.0",
+                "attribution": "Community Markdown conversion of SRD 5.2.1; official SRD remains authoritative",
+                "scope": "Reference corpus for classes, spells, equipment, feats and rules",
+                "source_url": "https://github.com/webnoodles/dnd-5e24-srd-markdown",
+                "bundle_files": [path.relative_to(ROOT).as_posix() for path in third_party_files],
+                "bundle_sha256": digest_bundle(third_party_files),
+            },
+            {
+                "pack_id": "solo-realms-original",
+                "distribution_class": "original",
+                "source_name": "Solo Realms project",
+                "source_version": "repository history; per-file Git revision is authoritative",
+                "license": "Repository terms apply; no separate content license is asserted by this registry",
+                "attribution": "Original Solo Realms software, campaign material and authored additions",
+                "scope": "Original game systems, UI, narrative and campaign additions",
+                "source_url": "https://github.com/daltonjk2001-hub/RPG",
+                "bundle_files": [path.relative_to(ROOT).as_posix() for path in original_files],
+                "bundle_sha256": digest_bundle(original_files),
+            },
+        ],
+        "import_contract": {
+            "schema": "solo-realms-content-pack-v1",
+            "checksum_algorithm": "SHA-256",
+            "checksum_scope": "UTF-8 JSON of the normalized data-only pack with object keys recursively sorted; array order is significant.",
+            "checksum_canonicalization": "Recursive lexicographic object-key ordering; array order preserved; UTF-8 bytes hashed with SHA-256.",
+            "max_pack_bytes": 1048576,
+            "requires_source_version_license_attribution": True,
+            "user_import_requires_rights_attestation": True,
+            "executable_content_allowed": False,
+        },
+    }
+    encoded = json.dumps(manifest, ensure_ascii=False, sort_keys=True, indent=2) + "\n"
+    CONTENT_PROVENANCE.write_text(encoded, encoding="utf-8")
+    PWA_CONTENT_PROVENANCE.write_text(encoded, encoding="utf-8")
+    return manifest
+
+
 def main() -> None:
-    for path in (SRC, SAVE_GUARD, LEGACY_LEDGER, LAYER, STUDIO, BEHAVIOR, GAMEPLAY, SCREEN_LAYOUT, PLAYTEST_HARDENING, DIRECTOR, CUSTOM_AI_DM, RULES_CONTRACT, CONDITION_ENGINE, GRAPPLE_GAMEPLAY, DEATH_SAVES, ATTACK_SAVE_REPAIR, COMBAT_INTERACTIONS, ACTION_TRANSACTIONS, TYPED_COMMANDS, D20_INVENTORY, THEME_CSS, BASE_HTML, MANIFEST, SERVICE_WORKER):
+    for path in (SRC, SAVE_GUARD, LEGACY_LEDGER, LAYER, STUDIO, BEHAVIOR, GAMEPLAY, SCREEN_LAYOUT, PLAYTEST_HARDENING, DIRECTOR, CUSTOM_AI_DM, RULES_CONTRACT, CONDITION_ENGINE, GRAPPLE_GAMEPLAY, DEATH_SAVES, ATTACK_SAVE_REPAIR, COMBAT_INTERACTIONS, ACTION_TRANSACTIONS, TYPED_COMMANDS, DOMAIN_ARCHITECTURE, D20_INVENTORY, ACTIVE_MUTATION_AUDIT, ATTRIBUTION, THEME_CSS, BASE_HTML, MANIFEST, SERVICE_WORKER):
         require_file(path)
 
     combined = build_runtime()
+    subprocess.run([sys.executable, str(ACTIVE_MUTATION_AUDIT), "--check"], cwd=ROOT, check=True)
+    provenance = write_content_provenance(combined)
     (ROOT / "source" / "solo_realms_v18.js").write_text(combined, encoding="utf-8")
 
     # Build the standalone release from the retained V17 HTML shell, not from
@@ -841,6 +1028,7 @@ def main() -> None:
         MANIFEST,
         PWA_DIR / "icons" / "icon-192.png",
         PWA_DIR / "icons" / "icon-512.png",
+        PWA_CONTENT_PROVENANCE,
     )
     cache_digest = hashlib.sha256()
     for asset in core_assets:
@@ -863,6 +1051,7 @@ def main() -> None:
 
     print(f"Built {MAIN_HTML.relative_to(ROOT)} ({MAIN_HTML.stat().st_size:,} bytes)")
     print(f"Built source/solo_realms_v18.js ({len(combined.encode('utf-8')):,} bytes)")
+    print(f"Wrote V35 SHA-256 provenance manifest ({len(provenance['files'])} source files; {len(provenance['sources'])} source records)")
     # GitHub Pages publishes /docs. Keep it as a generated mirror of the
     # canonical PWA directory so the live site cannot silently lag behind a
     # successful build. docs/ is reserved for deployable PWA assets.

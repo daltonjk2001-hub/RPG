@@ -76,6 +76,9 @@ GitHub Actions runs the complete suite on Node.js 20 and Node.js 22. The Pages p
 - [V27 saving-throw pipeline](V27_SAVING_THROW_PIPELINE.md)
 - [V28 special saving throws](V28_SPECIAL_SAVING_THROWS.md)
 - [V29 condition engine](V29_CONDITION_ENGINE.md)
+- [V35 domain architecture](V35_DOMAIN_ARCHITECTURE.md)
+- [V35 active mutation inventory](V35_ACTIVE_MUTATION_INVENTORY.md)
+- [V35 content provenance](V35_CONTENT_PROVENANCE.md)
 - [D&D rules coverage dashboard](DND_RULES_COVERAGE.md)
 
 Historical release notes and operational guides remain available in the root as `V18_*`, `V19_*`, `V20_*`, and `V21_*` documents.
@@ -89,3 +92,8 @@ Multiplayer requires an internet connection and the PeerJS signaling service. Au
 ## Licensing and attribution
 
 The included SRD 5.2.1 reference material is attributed under CC BY 4.0. See [`V18_ATTRIBUTION.md`](V18_ATTRIBUTION.md). That attribution document identifies third-party material and does not assign a license to the original Solo Realms code.
+
+
+## V35 architecture milestone
+
+V35 adds the revisioned resource/inventory domain-event ledger, pure mutation planners, fail-closed transaction compaction, a canonical active-mutation audit, rules/DC provenance, SHA-256 content provenance, a data-only content import boundary, and host-issued co-op resume credentials. See the three V35 documents above. This is a compatibility migration: remaining pure-effect extraction, exhaustive semantic rules audits, faithful 2014 profile work, live multiplayer/device verification and human playtesting remain open.

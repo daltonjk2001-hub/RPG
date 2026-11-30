@@ -830,7 +830,11 @@ function sr29ConsumeMaterialComponent(character,spell,options={}){
   const item=inventory.find(entry=>{
     const type=String(entry?.type||'').toLowerCase(),name=String(entry?.name||'');
     const qualifying=type==='gem'||type==='material'||/diamond|ruby|pearl|ivory/i.test(name);
-    return qualifying&&Number(entry?.value)>=cost&&Number(entry?.count)>0;
+    const key=Object.prototype.hasOwnProperty.call(entry||{},'count')?'count':
+      Object.prototype.hasOwnProperty.call(entry||{},'quantity')?'quantity':null;
+    const quantity=key?Number(entry[key]):1;
+    return qualifying&&Number.isFinite(Number(entry?.value))&&Number(entry.value)>=cost&&
+      Number.isSafeInteger(quantity)&&quantity>0;
   });
   if(!item){toast(`${spell?.name||'This spell'} requires a material component worth at least ${cost.toLocaleString('en-US')} gp.`);return false;}
   if(options?.consume===false)return true;
@@ -839,8 +843,11 @@ function sr29ConsumeMaterialComponent(character,spell,options={}){
   const consumed=/\bconsum(?:e|ed|es|ption)\b/i.test(components)||
     /\b(?:consum(?:e|ed|es|ption).{0,100}(?:diamond|gem|pearl|ruby|ivory|material)|(?:diamond|gem|pearl|ruby|ivory|material).{0,100}consum(?:e|ed|es|ption))\b/i.test(descriptions);
   if(consumed){
-    item.count=Math.max(0,Number(item.count)-1);
-    if(item.count===0)inventory.splice(inventory.indexOf(item),1);
+    const key=Object.prototype.hasOwnProperty.call(item,'count')?'count':
+      Object.prototype.hasOwnProperty.call(item,'quantity')?'quantity':'count';
+    const remaining=Math.max(0,Number(item[key]??1)-1);
+    item[key]=remaining;
+    if(remaining===0)inventory.splice(inventory.indexOf(item),1);
   }
   return true;
 }

@@ -316,7 +316,24 @@ if(typeof sr133HeroSave==='function'){
   const saveOptions=sr30EffectSaveOptions(character,{...(options||{}),ability});
   const explicitDC=saveOptions?.dc??saveOptions?.saveDC;const dcOption=explicitDC===undefined?undefined:Number(explicitDC);
   const effectiveAttacker=dcOption===undefined?attacker:{...(attacker||{}),saveDC:dcOption};
-  const run=()=>{const result=sr30PriorHeroSave.call(this,character,ability,player,effectiveAttacker,saveOptions);const enhanced=sr30EnhanceSaveResult(result,character,ability);if(sr30NeedsHeroSaveProficiency(character,ability)){const bonus=sr30ProficiencyBonus(character),total=Number(enhanced.total)+bonus,dc=Number(enhanced.dc);return {...enhanced,bonus:Number(enhanced.bonus||0)+bonus,total,success:enhanced.legendaryResistanceUsed===true||(enhanced.autoFail!==true&&Number.isFinite(total)&&Number.isFinite(dc)&&total>=dc),multiclassOrResilientBonus:bonus};}return enhanced;};
+  // Heroes only request Legendary Resistance when their own stat/feature record grants it.
+  // This avoids a no-op resource transaction for ordinary characters while preserving
+  // the opt-in behavior for a hero who actually has Legendary Resistance.
+  if(saveOptions.useLegendaryResistance===true&&typeof sr25LegendaryResistanceSpecification==='function'&&
+    !sr25LegendaryResistanceSpecification(character,saveOptions))saveOptions.useLegendaryResistance=false;
+  const run=()=>{
+   const result=sr30PriorHeroSave.call(this,character,ability,player,effectiveAttacker,saveOptions);
+   // Bind the returned result to the caller's explicit DC. A wrapped legacy
+   // resolver may otherwise retain attacker.saveDC even after receiving options.dc.
+   const resultDC=Number.isFinite(dcOption)?dcOption:Number(result?.dc??effectiveAttacker?.saveDC);
+   const dcBoundResult=Number.isFinite(resultDC)?{...result,dc:resultDC}:result;
+   const enhanced=sr30EnhanceSaveResult(dcBoundResult,character,ability);
+   if(sr30NeedsHeroSaveProficiency(character,ability)){
+    const bonus=sr30ProficiencyBonus(character),total=Number(enhanced.total)+bonus,dc=Number(enhanced.dc);
+    return {...enhanced,bonus:Number(enhanced.bonus||0)+bonus,total,success:enhanced.legendaryResistanceUsed===true||(enhanced.autoFail!==true&&Number.isFinite(total)&&Number.isFinite(dc)&&total>=dc),multiclassOrResilientBonus:bonus};
+   }
+   return enhanced;
+  };
   const initial=run();
   return sr30ApplyIndomitable(initial,character,ability,()=>run(),saveOptions);
  };

@@ -55,8 +55,14 @@ try{
  assert('Switching to Enhanced enables the legacy house-rule package',T25.houseRuleEnabled('classIdentityEdge',fresh.campaign)&&T25.houseRuleEnabled('coverACBonus',fresh.campaign)&&T25.houseRuleEnabled('flankingACBonus',fresh.campaign)&&T25.houseRuleEnabled('travelFatiguePenalty',fresh.campaign)&&T25.houseRuleEnabled('customDCPresets',fresh.campaign));
  T25.setProfile(fresh.campaign,'dnd-2024-srd-5.2.1');
  assert('Switching back to the 2024 core profile disables the legacy house-rule package',T25.houseRules.every(key=>!T25.houseRuleEnabled(key,fresh.campaign)));
+ T25.setProfile(fresh.campaign,'solo-realms-v24-enhanced');
+ T25.setHouseRule(fresh.campaign,'classIdentityEdge',false);
+ assert('An individual house rule can be disabled independently within the Enhanced profile',!T25.houseRuleEnabled('classIdentityEdge',fresh.campaign)&&T25.houseRuleEnabled('coverACBonus',fresh.campaign)&&T25.houseRuleEnabled('flankingACBonus',fresh.campaign)&&T25.houseRuleEnabled('travelFatiguePenalty',fresh.campaign)&&T25.houseRuleEnabled('customDCPresets',fresh.campaign));
  T25.setHouseRule(fresh.campaign,'classIdentityEdge',true);
- assert('Individual house rules can be enabled and persisted independently of the profile',T25.houseRuleEnabled('classIdentityEdge',fresh.campaign));
+ assert('An individual house rule can be re-enabled and retained independently within the Enhanced profile',T25.houseRuleEnabled('classIdentityEdge',fresh.campaign)&&T25.houseRuleEnabled('coverACBonus',fresh.campaign));
+ T25.setProfile(fresh.campaign,'dnd-2024-srd-5.2.1');
+ let strictHouseRuleRejected=false;try{T25.setHouseRule(fresh.campaign,'classIdentityEdge',true);}catch(e){strictHouseRuleRejected=true;}
+ assert('The strict 2024 profile rejects enabling Solo Realms house rules',strictHouseRuleRejected&&!T25.houseRuleEnabled('classIdentityEdge',fresh.campaign));
  let invalidHouseRule=false;try{T25.setHouseRule(fresh.campaign,'unknownRule',true);}catch(e){invalidHouseRule=true;}
  assert('Unknown house-rule keys are rejected',invalidHouseRule);
 

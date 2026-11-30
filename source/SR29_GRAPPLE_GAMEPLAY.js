@@ -540,9 +540,12 @@ if(typeof sr12HandleCombat==='function'){
 }
 if(typeof sr12CombatPage==='function'){
   const sr29MpPriorCombatPage=sr12CombatPage;
-  sr12CombatPage=function(){
+  sr12CombatPage=function(...args){
+    // This renderer owns the multiplayer combat panel. Do not invoke the legacy
+    // multiplayer page for solo combat, where no MP turn state or roster exists.
+    if(!state?.combat?.mp)return '';
     sr29MpPruneGrappleChallenges();
-    let html=sr29MpPriorCombatPage();
+    let html=sr29MpPriorCombatPage.apply(this,args);
     html=html.replace('>Grapple</button>','>Unarmed Strike · Grapple</button>');
     html=html.replace('<button class="btn small" data-action="mp-combat" data-move="escape-grapple">Escape grapple</button>',
       '<button class="btn small" data-action="sr29-mp-escape" data-ability="Athletics">Escape · Athletics</button><button class="btn small" data-action="sr29-mp-escape" data-ability="Acrobatics">Escape · Acrobatics</button>');
@@ -550,7 +553,7 @@ if(typeof sr12CombatPage==='function'){
     const targets=players.filter(p=>p.id!==me&&p.connected&&p.character?.hp>0);
     const mine=sr12CurrentPlayer()?.id===me;
     const targetButtons=mine?targets.map(p=>'<button class="btn small" data-action="sr29-mp-grapple" data-target-id="'+sr29Html(p.id)+'" '+(sr12Distance(sr12PlayerPos(me),sr12PlayerPos(p.id))>5||!mine?'disabled':'')+'>Grapple '+sr29Html(p.name)+'</button>').join(''):'';
-    const challenges=(state.combat.mp.grappleChallenges||[]).filter(item=>item.targetId===me);
+    const challenges=(Array.isArray(state.combat?.mp?.grappleChallenges)?state.combat.mp.grappleChallenges:[]).filter(item=>item.targetId===me);
     const savePrompts=challenges.map(item=>'<section class="card"><h3>Grapple saving throw</h3><p>'+sr29Html(item.attackerName)+' hit you with an Unarmed Strike. Choose Strength or Dexterity against DC '+Number(item.escapeDC)+'.</p><div class="item-actions"><button class="btn primary" data-action="sr29-mp-grapple-save" data-challenge-id="'+sr29Html(item.id)+'" data-ability="STR">Strength save</button><button class="btn primary" data-action="sr29-mp-grapple-save" data-challenge-id="'+sr29Html(item.id)+'" data-ability="DEX">Dexterity save</button></div></section>').join('');
     return html+(targetButtons?'<section class="card"><h3>Grapple a hero</h3><p class="smalltext muted">Select a connected party member within 5 feet. They choose their own Strength or Dexterity saving throw.</p><div class="item-actions">'+targetButtons+'</div></section>':'')+savePrompts+sr29TeleportDestinationPanel();
   };
@@ -1424,18 +1427,33 @@ if(typeof render==='function'){
     return result;
   };
 }
-if(typeof sr12CastSpell==='function'){
-  const sr29PriorLegacyCastSpell=sr12CastSpell;
-  sr12CastSpell=function(player,name,allyId=null,...args){
-    const spell=SRD52_SPELLS?.[name]?null:(SR9_SPELLS?.[name]||SPELLS?.[name]);
-    if(!spell||spell.kind!=='teleport')return sr29PriorLegacyCastSpell.apply(this,[player,name,allyId,...args]);
+// Adapter factory: the legacy resolver invokes it through the V35-owned window bridge.
+function sr29WrapLegacyTeleportCast(sr29PriorLegacyCastSpell){
+  if(typeof sr29PriorLegacyCastSpell!=='function')return sr29PriorLegacyCastSpell;
+  if(sr29PriorLegacyCastSpell.__sr29LegacyTeleportAdapter===true)return sr29PriorLegacyCastSpell;
+  const wrapped=function(player,name,allyId=null,...args){
+    const canonicalSpell=SRD52_SPELLS?.[name]||null;
+    const legacySpell=SR9_SPELLS?.[name]||SPELLS?.[name]||null;
+    const spell=canonicalSpell?null:legacySpell;
+    if(!spell||spell.kind!=='teleport')
+      return sr29PriorLegacyCastSpell.apply(this,[player,name,allyId,...args]);
     if(!state?.combat?.mp){toast('This legacy teleport is only supported in tactical multiplayer combat.');return false;}
     const caster=player?.character;
     const castKind=/bonus action/i.test(String(spell.castingTime||(/misty step/i.test(name)?'Bonus Action':'Action')))?'bonus-action':/reaction/i.test(String(spell.castingTime||''))?'reaction':'action';
     if(!sr29ActionEconomyGate(caster,castKind,true))return false;
     const range=sr29PlayerTeleportRange(name,spell),plan=Number.isFinite(range)&&range>0?sr29PlayerTeleportPlan(player,range):null;
     if(!plan){toast('This legacy teleport has no legal visible destination within its supported range.');return false;}
+    // Normalize the selected caster's structured slot progression before any
+    // legacy rendering/save path can migrate the pool and restore its previous count.
+    if(caster&&typeof sr14EnsureCharacter==='function')sr14EnsureCharacter(caster);
+    if(caster&&typeof sr7RecalcSlots==='function'&&Number(caster.spellSlotProgressionVersion)!==3)
+      sr7RecalcSlots(caster,false);
     const resourcesBefore={actionSpent:caster?.actionSpent,bonusActionSpent:caster?.bonusActionSpent};
+    const selectedSlot=Number(spell.level)>0&&typeof sr14GetCastSlot==='function'?sr14GetCastSlot(caster,Number(spell.level)):null;
+    const selectedSlotLevel=Number(selectedSlot&&typeof selectedSlot==='object'?selectedSlot.level:selectedSlot)||Number(spell.level);
+    const selectedSlotKind=selectedSlot&&typeof selectedSlot==='object'&&selectedSlot.kind==='pact'?'pact':'regular';
+    const selectedSlotMap=selectedSlotKind==='pact'?caster?.pactSlotsByLevel:caster?.spellSlotsByLevel;
+    const selectedSlotCountBefore=Number(selectedSlotMap?.[selectedSlotLevel])||0;
     const spellTable=SR9_SPELLS?.[name]?SR9_SPELLS:SPELLS,originalSpell=spellTable[name];
     const utilitySpell={...originalSpell,kind:'utility'};
     // Reuse the legacy spell's slot, concentration and action flow, but suppress its
@@ -1449,17 +1467,46 @@ if(typeof sr12CastSpell==='function'){
       if(caster){caster.actionSpent=resourcesBefore.actionSpent;caster.bonusActionSpent=resourcesBefore.bonusActionSpent;}
       return false;
     }
-    if(caster){
-      if(castKind==='bonus-action'){caster.actionSpent=resourcesBefore.actionSpent;caster.bonusActionSpent=true;}
-      else if(castKind==='reaction'){caster.actionSpent=resourcesBefore.actionSpent;caster.bonusActionSpent=resourcesBefore.bonusActionSpent;caster.reactionAvailable=false;}
-      if(Number(spell.level)>0&&castKind!=='reaction')caster.spellSlotSpentThisTurn=true;
+    // The nested legacy cast may have crossed a V35 transaction boundary.
+    // Reacquire the authoritative character and player after that boundary;
+    // never debit a stale pre-rollback object reference.
+    const livePlayer=state?.campaign?.multiplayer?.players?.find(item=>String(item?.id)===String(player?.id))||player;
+    const liveCaster=livePlayer?.character||caster;
+    if(liveCaster){
+      if(castKind==='bonus-action'){liveCaster.actionSpent=resourcesBefore.actionSpent;liveCaster.bonusActionSpent=true;}
+      else if(castKind==='reaction'){liveCaster.actionSpent=resourcesBefore.actionSpent;liveCaster.bonusActionSpent=resourcesBefore.bonusActionSpent;liveCaster.reactionAvailable=false;}
+      if(Number(spell.level)>0&&castKind!=='reaction'){
+        // The pre-V7 legacy utility fallback can set the scalar spent flag
+        // without consuming the selected structured slot. Reconcile it once,
+        // but never double-charge if the underlying resolver already decremented it.
+        const slotMap=selectedSlotKind==='pact'?liveCaster.pactSlotsByLevel:liveCaster.spellSlotsByLevel;
+        const countAfter=Number(slotMap?.[selectedSlotLevel])||0;
+        if(selectedSlotLevel>0&&selectedSlotCountBefore>0&&countAfter>=selectedSlotCountBefore){
+          // Use the canonical V7 slot consumer so the structured pool and its
+          // scalar compatibility totals stay in sync. Recomputing totals from
+          // legacy scalar fields here can silently refill the just-spent slot.
+          if(typeof sr7ConsumeCastSlot==='function')
+            sr7ConsumeCastSlot(liveCaster,{level:selectedSlotLevel,kind:selectedSlotKind});
+          const afterCanonicalSpend=Number(slotMap?.[selectedSlotLevel])||0;
+          if(afterCanonicalSpend>=selectedSlotCountBefore){
+            slotMap[selectedSlotLevel]=selectedSlotCountBefore-1;
+            if(selectedSlotKind==='regular'&&Number.isFinite(Number(liveCaster.spellSlots)))
+              liveCaster.spellSlots=Math.max(0,Number(liveCaster.spellSlots)-1);
+          }
+        }
+        liveCaster.spellSlotSpentThisTurn=true;
+      }
     }
-    sr29ApplyPlayerTeleport(player,plan);
+    sr29ApplyPlayerTeleport(livePlayer,plan);
     log(`${player.name} completes the legacy teleport at a legal destination ${plan.travelFeet} feet away.`,'rolllog');
     return result;
   };
+  wrapped.__sr29LegacyTeleportAdapter=true;
+  return wrapped;
 }
-
+// The original multiplayer spell resolver is block-scoped inside the legacy
+// runtime. Publish the factory; the resolver's own scope invokes it at cast time.
+window.__SR29_WRAP_LEGACY_CAST=sr29WrapLegacyTeleportCast;
 function sr29RepeatSaveAfterDamage(target,amount,rolls=null){
   if(Number(amount)<=0||!target)return {attempted:0,ended:0,failed:0,skipped:0};
   const result=sr29ProcessRepeatSaves(target,'damage',sr29NextDamageEventKey(),rolls);

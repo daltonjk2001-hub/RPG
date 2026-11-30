@@ -190,8 +190,35 @@ try{
  assert('A prior state-reference replay does not expose a newer world state as the old result',
   oldWorldReplay.status==='replayed'&&oldWorldReplay.resultAvailable===false&&oldWorldReplay.result===undefined);
 
+ const resultText='r'.repeat(1500);
+ const resultRequest=request('v33:stored-result-1500',T33.revision());
+ const longResult=T33.run(resultRequest,plan(command()),()=>{
+  T33.state.character.gold-=1;
+  return {message:resultText};
+ });
+ const longResultTx=T33.transactions[T33.transactions.length-1];
+ const longResultReplay=T33.run(resultRequest,plan(command()),()=>{throw Error('Stored result replay must not execute.');});
+ assert('Transaction storage accepts and replays a result string within the separate 1,800-character result budget',
+  longResult.status==='committed'&&longResult.result.message===resultText&&
+  longResultTx.result.message===resultText&&longResultReplay.status==='replayed'&&
+  longResultReplay.result.message===resultText);
+
+ const oversizedResultRequest=request('v33:stored-result-over-budget',T33.revision());
+ const goldBeforeOversizedResult=T33.state.character.gold,revisionBeforeOversizedResult=T33.revision();
+ let oversizedResultError='';
+ try{
+  T33.run(oversizedResultRequest,plan(command()),()=>{
+   T33.state.character.gold-=1;
+   return {message:'x'.repeat(1801)};
+  });
+ }catch(error){oversizedResultError=String(error?.message||error);}
+ assert('A stored result beyond the 1,800-character budget is rejected and its gameplay mutation is rolled back',
+  oversizedResultError==='result-string-too-long'&&T33.state.character.gold===goldBeforeOversizedResult&&
+  T33.revision()===revisionBeforeOversizedResult);
+
  const invalidPayload=T33.validatePlan({commands:[{type:'legacy.invoke',actorId:'hero-33',payload:{bad:'x'.repeat(2000)}}]});
- assert('Oversized command payloads fail schema validation',!invalidPayload.ok&&invalidPayload.errors.some(x=>x.includes('payload-string-too-long')));
+ assert('Oversized command payloads still fail the stricter 1,200-character command limit',
+  !invalidPayload.ok&&invalidPayload.errors.some(x=>x.includes('payload-string-too-long')));
 
  const saved=clone(T33.state);
  const validSave=T18.validateSave(saved);

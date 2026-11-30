@@ -11,7 +11,7 @@ assert('PWA registers service worker on secure origins',index.includes("navigato
 assert('Manifest requests standalone display',manifest.display==='standalone');
 assert('Manifest long and short names identify V18',manifest.name.includes('V18')&&manifest.short_name.includes('V18'));
 const cacheDigest=crypto.createHash('sha256');
-for(const relative of ['index.html','manifest.webmanifest','icons/icon-192.png','icons/icon-512.png']){
+for(const relative of ['index.html','manifest.webmanifest','icons/icon-192.png','icons/icon-512.png','content-provenance.json']){
   cacheDigest.update(relative);
   cacheDigest.update(Buffer.from([0]));
   cacheDigest.update(fs.readFileSync(path.join(root,relative)));
@@ -25,6 +25,7 @@ assert('Manifest has 192 and 512 icons',manifest.icons.some(x=>x.sizes==='192x19
 assert('192 icon file is the correct size',JSON.stringify(pngSize(path.join(root,'icons/icon-192.png')))===JSON.stringify({w:192,h:192}));
 assert('512 icon file is the correct size',JSON.stringify(pngSize(path.join(root,'icons/icon-512.png')))===JSON.stringify({w:512,h:512}));
 assert('Service worker caches the main app shell',sw.includes("'./index.html'")&&sw.includes("'./manifest.webmanifest'"));
+assert('Service worker precaches the content provenance manifest',sw.includes("'./content-provenance.json'"));
 assert('Service worker only handles same-origin GET requests',sw.includes("request.method !== 'GET'")&&sw.includes('url.origin !== self.location.origin'));
 assert('Service worker provides offline navigation fallback',sw.includes("cache.match('./index.html')"));
 assert('Install notes explain Android, online multiplayer, and offline solo launch',(()=>{const notes=fs.readFileSync(path.join(root,'README-INSTALL.md'),'utf8');return notes.includes('Android')&&notes.includes('Multiplayer requires internet')&&notes.includes('Solo play');})());

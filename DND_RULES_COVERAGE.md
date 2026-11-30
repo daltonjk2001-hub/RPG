@@ -370,3 +370,16 @@ This dashboard maps the D&D reference PDF's Parts I–III and Appendices A–B t
 - **Resource handling:** the spell is still cast, so the Action and one spell slot are spent once. The occupying creature/object takes no damage.
 - **Damage routing:** player damage uses the hero typed-damage pipeline with Force resistance/immunity/vulnerability; campaign companion damage uses the creature typed-damage pipeline.
 - **Still Partial:** non-combat travel placement, remote multiplayer traveler-consent routing, and arbitrary world-distance coordinates remain open.
+
+
+## V35 — domain ledger, mutation ownership and provenance
+
+- **Added:** V35 persists a domain-event ledger containing before/after resource and inventory state changes, operation paths, transaction IDs, timestamps and ruleset/DC provenance for wrapped mutation owners.
+- **Added:** V33 transaction compaction archives transaction/action IDs, idempotency keys, fingerprints and corresponding events. It refuses compaction when the replay-guard archive is full; it does not evict old idempotency guards to make room.
+- **Added:** source-level direct-write ownership audit for inventory, currency, materials, resource pools, spell slots, Hit Dice, action economy, movement, death state and related field writes. Gameplay owners must be registered with an adapter; normalizers, migrations, readers and tests are classified separately.
+- **Added:** pure precondition/planning functions for common resource, rest, shop, inventory, crafting-material and typed action contracts. Existing legacy effects remain in use inside the outer V33 transaction; this is not yet full pure-domain effect extraction.
+- **Added:** strict 2024 SRD vs Enhanced house-rule boundary and rules/DC provenance on typed d20 results and V33 commands.
+- **Added:** generated SHA-256 source/runtime provenance manifest and a data-only content-import contract with source/version/license/attribution, external HTTPS URL, user rights attestation, and non-executable record validation.
+- **Added:** host-issued co-op resume bearer credentials, per-connection session binding, host-only Director authorization, and snapshot stripping of resume tokens.
+
+**Still partial:** all active rules/DC resolvers and every house-rule caller require semantic caller-by-caller review; full class/feature/spell effects are not all pure deterministic domain handlers; a faithful 2014 rules profile is missing; user rights attestations are declarations only; production identity/host migration, real two-device testing, desktop/mobile testing and campaign playtests remain necessary. See [V35_DOMAIN_ARCHITECTURE.md](V35_DOMAIN_ARCHITECTURE.md) and [V35_CONTENT_PROVENANCE.md](V35_CONTENT_PROVENANCE.md).
