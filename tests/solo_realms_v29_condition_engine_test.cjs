@@ -1658,9 +1658,9 @@ try{
  context.render=turnCastRender;T18.state=soloStateBefore;T18.setActivePlayerId('');
  T18.state.combat=null;T18.state.campaign.sr29.pendingLongCast=null;
  T.gameplay.setSpellData('Raise Dead',{name:'Raise Dead',level:5,classes:['Cleric'],kind:'revive',range:'Touch',castingTime:'1 hour',components:'V, S',description:'Return a dead creature to life.'});
- const sixtyMinuteCaster=actor({id:'six-hundred-turn-caster',name:'Six Hundred Turn Cleric',classId:'Cleric',level:9,classLevels:{Cleric:9},spells:['Raise Dead'],preparedSpells:['Raise Dead'],spellSlotsByLevel:{5:1},spellSlotProgressionVersion:3,spellSlotSpentThisTurn:false,hp:5000,maxHp:5000,stats:{STR:10,DEX:12,CON:30,INT:10,WIS:18,CHA:10}});
+ let sixtyMinuteCaster=actor({id:'six-hundred-turn-caster',name:'Six Hundred Turn Cleric',classId:'Cleric',level:9,classLevels:{Cleric:9},spells:['Raise Dead'],preparedSpells:['Raise Dead'],spellSlotsByLevel:{5:1},spellSlotProgressionVersion:3,spellSlotSpentThisTurn:false,hp:5000,maxHp:5000,stats:{STR:10,DEX:12,CON:30,INT:10,WIS:18,CHA:10}});
  const sixtyMinutePlayer={id:'six-hundred-turn-caster',name:'Six Hundred Turn Cleric',connected:true,character:sixtyMinuteCaster};
- const sixtyMinuteTarget=actor({id:'six-hundred-turn-target',name:'Six Hundred Turn Target',hp:0,maxHp:40,mpDead:true,dead:true,creatureTypeAtDeath:'Humanoid',deathAt:Date.now()-24*60*60*1000,deathFailure:3});
+ let sixtyMinuteTarget=actor({id:'six-hundred-turn-target',name:'Six Hundred Turn Target',hp:0,maxHp:40,mpDead:true,dead:true,creatureTypeAtDeath:'Humanoid',deathAt:Date.now()-24*60*60*1000,deathFailure:3});
  const sixtyMinuteTargetPlayer={id:'six-hundred-turn-target',name:'Six Hundred Turn Target',connected:true,character:sixtyMinuteTarget};
  const sixtyMinuteStateBefore=T18.state;
  T18.state={character:sixtyMinuteCaster,campaign:{day:1,region:'600 Turn Cast Stress',location:'600 Turn Cast Stress',companions:[],npcs:[],sideQuests:[],story:{},flags:{},mainQuest:{kind:'test',title:'600 Turn Cast Stress',goal:'Validate 600 consecutive Magic actions'},multiplayer:{active:true,players:[sixtyMinutePlayer,sixtyMinuteTargetPlayer]},sr18:{clock:{day:1,watch:1,actionTicks:0,minuteOfDay:0,secondOfMinute:0}}},combat:{round:1,mp:{turnOrder:[{kind:'hero',id:sixtyMinutePlayer.id}],index:0,heroPositions:{'six-hundred-turn-caster':{x:1,y:1},'six-hundred-turn-target':{x:2,y:1}}},enemies:[{id:'six-hundred-turn-dummy',name:'Inert Training Dummy',hp:100000,maxHp:100000,attack:0,damage:'1d4',ac:100,pos:{x:2,y:1}}],map:{width:8,height:6,terrain:[]}},log:[]};
@@ -1673,6 +1673,9 @@ try{
  const fiftyNineMinuteState=RV.pendingLongCast(),fiftyNineMinuteClock=RV.campaignClock();
  assert('The first 599 Magic actions advance 59 minutes 54 seconds while the target remains dead and the level-five slot remains reserved',stressTicksOk&&fiftyNineMinuteState?.elapsedSeconds===3594&&fiftyNineMinuteState.requiredSeconds===3600&&fiftyNineMinuteClock.minuteOfDay===59&&fiftyNineMinuteClock.secondOfMinute===54&&sixtyMinuteTarget.hp===0&&sixtyMinuteTarget.mpDead===true&&sixtyMinuteCaster.spellSlotsByLevel[5]===1,JSON.stringify({start:sixtyMinuteStarted,last:stressLastTick,pending:fiftyNineMinuteState,clock:fiftyNineMinuteClock,targetHP:sixtyMinuteTarget.hp,slots:sixtyMinuteCaster.spellSlotsByLevel,lastRejection:context.__SR35_LAST_REJECTION||null,toast:toast.textContent,spellDiagnostics:T.gameplay.spellDiagnostics(sixtyMinuteCaster,'Raise Dead'),actionGate:T.gameplay.actionEconomyGate(sixtyMinuteCaster,'action',true),activeTurn:T18.state.combat?.mp?.turnOrder?.[T18.state.combat?.mp?.index||0]}));
  const sixHundredthMagicAction=RV.continueLongCastCombatTurn(sixtyMinutePlayer);
+ // Each committed combat turn may replace campaign actor references through the transaction snapshot.
+ sixtyMinuteCaster=T18.state.campaign.multiplayer.players.find(player=>player.id===sixtyMinutePlayer.id).character;
+ sixtyMinuteTarget=T18.state.campaign.multiplayer.players.find(player=>player.id===sixtyMinuteTargetPlayer.id).character;
  const oneHourClock=RV.campaignClock();
  assert('The 600th Magic action completes exactly one hour, revives the target, and expends exactly one spell slot',sixHundredthMagicAction?.completed===true&&sixHundredthMagicAction?.result===true&&sixHundredthMagicAction.elapsedSeconds===3600&&oneHourClock.minuteOfDay===60&&oneHourClock.secondOfMinute===0&&sixtyMinuteTarget.hp===1&&sixtyMinuteTarget.mpDead===false&&sixtyMinuteCaster.spellSlotsByLevel[5]===0&&RV.pendingLongCast()===null,JSON.stringify({sixHundredthMagicAction,clock:oneHourClock,targetHP:sixtyMinuteTarget.hp,dead:sixtyMinuteTarget.mpDead,slots:sixtyMinuteCaster.spellSlotsByLevel}));
  assert('Combat completion restores the canonical Raise Dead casting-time definition after resolver handoff',RV.spellCastingTime('Raise Dead')==='1 hour',JSON.stringify({castingTime:RV.spellCastingTime('Raise Dead')}));
@@ -1785,8 +1788,10 @@ try{
   deathHero=T18.state.character;
   const recoveryHours=deathHero.stableRecoveryHours;
   const earlyStableRecovery=D.advanceStableTime(Math.max(0,recoveryHours-1));
+  deathHero=T18.state.character;
   assert('Stable solo recovery waits for the rolled 1d4-hour interval',earlyStableRecovery===false&&deathHero.hp===0&&deathHero.stable===true&&Number(deathHero.stableElapsedHours)===Math.max(0,recoveryHours-1),JSON.stringify({earlyStableRecovery,recoveryHours,hero:deathHero,liveHero:T18.state.character}));
   const completedStableRecovery=D.advanceStableTime(1);
+  deathHero=T18.state.character;
   assert('A stable solo hero regains 1 HP and consciousness after the rolled interval',completedStableRecovery===true&&deathHero.hp===1&&!deathHero.stable&&!deathHero.unconscious&&!T18.state.combat.downed,JSON.stringify({completedStableRecovery,hero:deathHero,liveHero:T18.state.character,combat:T18.state.combat}));
 
   const damagedStableHero=actor({id:'damaged-stable-hero',name:'Damaged Stable Hero',hp:0,maxHp:20,stable:true,unconscious:true,deathFailure:0,stableRecoveryHours:3,stableElapsedHours:2,conditions:[{name:'unconscious',duration:999}]});
