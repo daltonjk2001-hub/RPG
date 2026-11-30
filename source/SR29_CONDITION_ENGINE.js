@@ -1182,7 +1182,8 @@ function sr29ResolveTargetSavingThrow(target,ability,dc,options={}){
       ...opts,ability:key,dc:targetNumber,saveDC:targetNumber,
       useLegendaryResistance:opts.useLegendaryResistance!==false
     });
-    const selected=Number(result?.selected??result?.roll??result?.d1);
+    const selectedValue=result?.selected??result?.roll??result?.d1;
+    const selected=selectedValue===null||selectedValue===undefined?NaN:Number(selectedValue);
     return {
       ...result,source:'player',mechanic:'saving-throw',ability:key,dc:targetNumber,
       targetNumber,targetType:'difficulty-class',die:Number.isFinite(selected)?selected:null,
