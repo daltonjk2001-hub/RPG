@@ -36,11 +36,11 @@ function sr33Id(prefix='tx'){
  if(!value)value=String(Date.now().toString(36))+'-'+Math.floor(Math.random()*0x1fffffff).toString(36)+'-'+Math.floor(Math.random()*0x1fffffff).toString(36);
  return String(prefix)+':'+value;
 }
-function sr33Plain(value,depth=0){
+function sr33Plain(value,depth=0,maxString=SR33_LIMITS.maxString,stringError='payload-string-too-long'){
  if(depth>SR33_LIMITS.maxDepth)throw new Error('payload-too-deep');
  if(value===null||typeof value==='boolean')return value;
  if(typeof value==='string'){
-  if(value.length>SR33_LIMITS.maxString)throw new Error('payload-string-too-long');
+  if(value.length>maxString)throw new Error(stringError);
   return value;
  }
  if(typeof value==='number'){
@@ -49,7 +49,7 @@ function sr33Plain(value,depth=0){
  }
  if(Array.isArray(value)){
   if(value.length>SR33_LIMITS.maxArray)throw new Error('payload-array-too-large');
-  return value.map(item=>sr33Plain(item,depth+1));
+  return value.map(item=>sr33Plain(item,depth+1,maxString,stringError));
  }
  if(!sr33IsRecord(value))throw new Error('payload-must-be-json-data');
  const output={};
@@ -58,7 +58,7 @@ function sr33Plain(value,depth=0){
  for(const key of keys){
   if(SR33_SAFE_KEYS.has(key))throw new Error('payload-contains-reserved-key');
   if(value[key]===undefined)continue;
-  output[key]=sr33Plain(value[key],depth+1);
+  output[key]=sr33Plain(value[key],depth+1,maxString,stringError);
  }
  return output;
 }
@@ -299,7 +299,7 @@ function sr33SafeStoredResult(result,actionType,nextRevision){
  }
  let value;
  if(result===undefined)value={kind:'undefined'};
- else value=sr33Plain(result);
+ else value=sr33Plain(result,0,SR33_MAX_RESULT_CHARS,'result-string-too-long');
  const encoded=JSON.stringify(value);
  if(typeof encoded!=='string'||encoded.length>SR33_MAX_RESULT_CHARS)throw new Error('result-not-replayable-or-too-large');
  return value;
