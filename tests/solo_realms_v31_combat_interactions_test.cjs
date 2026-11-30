@@ -162,6 +162,53 @@ try{
  assert('A successful weapon hit still applies Vex when the target is immune to damage',
   hit===true&&masteryHero.vexTarget==='Immune Target'&&masteryHero.vexAdvantage===true);
 
+
+ // R05 Topple uses the ability modifier from the weapon attack, and a typed
+ // Constitution save using the creature's actual save bonus.
+ const toppleHero=hero('Topple Ranger',{classId:'Ranger',level:5,classLevels:{Ranger:5},
+  stats:{STR:16,DEX:12,CON:12,INT:10,WIS:8,CHA:10},weapon:'Maul',weaponMastery:'Topple',weaponMasteries:['Maul']});
+ const toppleTarget={name:'Topple Test Target',hp:20,maxHp:20,ac:12,
+  stats:{STR:10,DEX:10,CON:10,INT:10,WIS:10,CHA:10},saves:{CON:10},conditions:[]};
+ T31.state={character:toppleHero,campaign:{companions:[]},combat:{round:1,enemies:[toppleTarget],heroPos:{x:1,y:1},map:{width:8,height:6,terrain:[]}},log:[]};
+ const toppleSuccess=withUniforms([4],()=>T31.applyMastery(toppleTarget,toppleHero,'Maul',15,true,0));
+ assert('R05 Topple uses STR attack modifier for DC and typed Constitution save bonus at the exact success boundary',
+  toppleSuccess.value==='Topple'&&toppleHero.lastWeaponMasteryResult?.dc===14&&toppleHero.lastWeaponMasteryResult?.save?.total===14&&toppleHero.lastWeaponMasteryResult?.save?.success===true&&!T31.state.log.some(x=>/falls Prone/.test(x.msg||'')));
+ const toppleFailTarget={name:'Topple Failure Target',hp:20,maxHp:20,ac:12,
+  stats:{STR:10,DEX:10,CON:10,INT:10,WIS:10,CHA:10},saves:{CON:-1},conditions:[]};
+ T31.state={character:toppleHero,campaign:{companions:[]},combat:{round:1,enemies:[toppleFailTarget],heroPos:{x:1,y:1},map:{width:8,height:6,terrain:[]}},log:[]};
+ const toppleFailure=withUniforms([4,12],()=>T31.applyMastery(toppleFailTarget,toppleHero,'Maul',15,true,0));
+ assert('R05 Topple applies Prone only after a failed typed Constitution saving throw',
+  toppleFailure.value==='Topple'&&toppleHero.lastWeaponMasteryResult?.save?.success===false&&T31.state.log.some(x=>/falls Prone/.test(x.msg||''))&&toppleFailTarget.conditions.some(x=>(typeof x==='string'?x:x.name)==='prone'));
+
+ // Cleave is a distinct melee attack against a second creature within 5 feet
+ // of the first and within the wielder's actual reach.
+ const cleaveHero=hero('Cleave Ranger',{weapon:'Halberd',weaponMastery:'Cleave',weaponMasteries:['Halberd'],
+  stats:{STR:16,DEX:12,CON:12,INT:10,WIS:10,CHA:10}});
+ const cleaveFirst={name:'Cleave First Target',hp:20,maxHp:20,ac:10,pos:{x:2,y:1},conditions:[]};
+ const cleaveSecond={name:'Cleave Second Target',hp:20,maxHp:20,ac:12,pos:{x:3,y:1},conditions:['restrained']};
+ T31.state={character:cleaveHero,campaign:{companions:[]},combat:{round:1,enemies:[cleaveFirst,cleaveSecond],heroPos:{x:1,y:1},map:{width:8,height:6,terrain:[]}},log:[]};
+ const cleaveResult=withUniforms([4,18,10],()=>T31.applyMastery(cleaveFirst,cleaveHero,'Halberd',15,true,8));
+ assert('R05 Cleave rolls a condition-aware typed second attack within 10-foot reach and omits positive ability modifier from damage',
+  cleaveResult.value==='Cleave'&&cleaveHero.lastWeaponMasteryResult?.target===cleaveSecond&&cleaveHero.lastWeaponMasteryResult?.attack?.r===18&&cleaveHero.lastWeaponMasteryResult?.attack?.adv===true&&cleaveHero.lastWeaponMasteryResult?.resolution?.success===true&&cleaveSecond.hp===15&&cleaveHero.cleaveUsed===true);
+ const repeatCleave=withUniforms([20],()=>T31.applyMastery(cleaveFirst,cleaveHero,'Halberd',15,true,8));
+ assert('R05 Cleave cannot make a second extra attack in the same turn',repeatCleave.used===0&&cleaveSecond.hp===15);
+
+ const reachHero=hero('Reach Test',{weapon:'Halberd',weaponMastery:'Cleave',weaponMasteries:['Halberd'],
+  stats:{STR:16,DEX:12,CON:12,INT:10,WIS:10,CHA:10}});
+ const reachFirst={name:'Reach First',hp:20,maxHp:20,ac:10,pos:{x:3,y:1},conditions:[]};
+ const beyondReach={name:'Beyond Reach',hp:20,maxHp:20,ac:10,pos:{x:4,y:1},conditions:[]};
+ T31.state={character:reachHero,campaign:{companions:[]},combat:{round:1,enemies:[reachFirst,beyondReach],heroPos:{x:1,y:1},map:{width:8,height:6,terrain:[]}},log:[]};
+ const noReachCleave=withUniforms([10],()=>T31.applyMastery(reachFirst,reachHero,'Halberd',15,true,8));
+ assert('R05 Cleave rejects a second creature outside the wielder reach even when it is within 5 feet of the first target',
+  noReachCleave.used===0&&beyondReach.hp===20&&reachHero.cleaveUsed!==true);
+
+ const turnCleave=hero('Cleave Turn Reset',{cleaveUsed:true});
+ const turnPlayer={id:'cleave-turn',name:'Cleave Turn Reset',character:turnCleave,connected:true};
+ const turnState=installMp({shooter:turnCleave,helper:hero('Other'),target,players:[turnPlayer]});
+ turnState.combat.mp.turnOrder=[{kind:'hero',id:turnPlayer.id}];turnState.combat.mp.index=0;
+ T31.beginHeroTurn(turnPlayer);
+ assert('R05 Cleave availability resets at the start of the wielder next turn',turnCleave.cleaveUsed===false);
+
  assert('Grid movement retains the Manhattan-distance convention',
   T31.distance({x:1,y:1},{x:2,y:2})===10);
  for(const item of checks)console.log((item.pass?'PASS ':'FAIL ')+item.name+(item.detail?' — '+item.detail:''));
