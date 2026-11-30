@@ -1429,10 +1429,65 @@ sr10ResetHeroTurn=function(...args){
  return result;
 };
 sr35InstallMutationBoundary();
-// Keep the V29 integration test surface aligned with the final spell handler.
-// V29 publishes this hook before V30, V33, V34, and V35 add their adapters.
-if(globalThis.__SR29_TEST?.gameplay&&typeof sr14CastSpellComplete==='function')
- globalThis.__SR29_TEST.gameplay.castSpell=sr14CastSpellComplete;
+// V29 publishes its test surface before later domain adapters are installed.
+// Refresh every V29 mutation hook that has a final V35 boundary so integration
+// tests exercise the same handlers used by the live campaign.
+const sr29IntegrationTest=globalThis.__SR29_TEST;
+if(sr29IntegrationTest?.gameplay){
+ const gameplay=sr29IntegrationTest.gameplay;
+ Object.assign(gameplay,{
+  finalizeCastResources:typeof sr29FinalizeCastResources==='function'?sr29FinalizeCastResources:gameplay.finalizeCastResources,
+  runFeature:typeof sr14RunFeature==='function'?sr14RunFeature:gameplay.runFeature,
+  classPower:typeof sr12ClassPower==='function'?sr12ClassPower:gameplay.classPower,
+  heroAction:typeof sr12HeroAction==='function'?sr12HeroAction:gameplay.heroAction,
+  heroAttack:typeof sr12HeroAttack==='function'?sr12HeroAttack:gameplay.heroAttack,
+  castSpell:typeof sr14CastSpellComplete==='function'?sr14CastSpellComplete:gameplay.castSpell,
+  gridAttack:typeof sr9Attack==='function'?()=>{const priorRender=render,priorSave=save;render=()=>{};save=()=>{};try{return sr9Attack();}finally{render=priorRender;save=priorSave;}}:gameplay.gridAttack,
+  gridMove:typeof sr9Move==='function'?sr9Move:gameplay.gridMove,
+  moveHero:typeof sr12MoveHero==='function'?sr12MoveHero:gameplay.moveHero,
+  enemyMove:typeof sr10EnemyMove==='function'?sr10EnemyMove:gameplay.enemyMove,
+  enemyStep:typeof sr12EnemyStep==='function'?sr12EnemyStep:gameplay.enemyStep,
+  resetHeroTurn:typeof sr10ResetHeroTurn==='function'?sr10ResetHeroTurn:gameplay.resetHeroTurn,
+  beginHeroTurn:typeof sr12BeginHeroTurn==='function'?sr12BeginHeroTurn:gameplay.beginHeroTurn,
+  gridEnemyPhase:typeof sr9EnemyPhase==='function'?sr9EnemyPhase:gameplay.gridEnemyPhase,
+  damagePlayer:typeof damagePlayer==='function'?damagePlayer:gameplay.damagePlayer,
+  damageHero:typeof sr12DamageHero==='function'?sr12DamageHero:gameplay.damageHero,
+  damageEnemy:typeof sr12ApplyDamage==='function'?sr12ApplyDamage:gameplay.damageEnemy,
+  enemyTurn:typeof sr12EnemyTurn==='function'?sr12EnemyTurn:gameplay.enemyTurn,
+  beginEnemyTurn:typeof sr29BeginEnemyTurn==='function'?sr29BeginEnemyTurn:gameplay.beginEnemyTurn,
+  endRound:typeof sr12EndRound==='function'?sr12EndRound:gameplay.endRound,
+  playerSpellDisplace:typeof sr29ApplyPlayerSpellDisplacement==='function'?sr29ApplyPlayerSpellDisplacement:gameplay.playerSpellDisplace,
+  applyTeleportForceDamage:typeof sr29TeleportApplyForceDamage==='function'?sr29TeleportApplyForceDamage:gameplay.applyTeleportForceDamage,
+  reconcileAbstractGrapples:typeof sr29ReconcileAbstractGrapples==='function'?sr29ReconcileAbstractGrapples:gameplay.reconcileAbstractGrapples
+ });
+}
+const sr29DeathIntegrationTest=globalThis.__SR29_DEATH_TEST;
+if(sr29DeathIntegrationTest){
+ const death=sr29DeathIntegrationTest;
+ Object.assign(death,{
+  commitLongCastSpellSlot:typeof sr29CommitLongCastSpellSlot==='function'?sr29CommitLongCastSpellSlot:death.commitLongCastSpellSlot,
+  advancePendingLongCast:typeof sr29AdvancePendingLongCast==='function'?sr29AdvancePendingLongCast:death.advancePendingLongCast,
+  continueLongCastCombatTurn:typeof sr29ContinueLongCastCombatTurn==='function'?sr29ContinueLongCastCombatTurn:death.continueLongCastCombatTurn,
+  applyTrueResurrectionEffects:typeof sr29ApplyTrueResurrectionEffects==='function'?sr29ApplyTrueResurrectionEffects:death.applyTrueResurrectionEffects,
+  applyReincarnateSpecies:typeof sr29ApplyReincarnateSpecies==='function'?sr29ApplyReincarnateSpecies:death.applyReincarnateSpecies,
+  clearRevivedState:typeof sr29ClearRevivedState==='function'?sr29ClearRevivedState:death.clearRevivedState,
+  applyLongRestPenaltyRecovery:typeof sr29ApplyLongRestPenaltyRecovery==='function'?sr29ApplyLongRestPenaltyRecovery:death.applyLongRestPenaltyRecovery,
+  setDraconicAncestry:typeof sr29SetDraconicAncestry==='function'?sr29SetDraconicAncestry:death.setDraconicAncestry,
+  dragonbornBreath:typeof sr29DragonbornBreath==='function'?sr29DragonbornBreath:death.dragonbornBreath,
+  markDowned:typeof sr29SoloMarkDowned==='function'?sr29SoloMarkDowned:death.markDowned,
+  deathSave:typeof sr29SoloDeathSave==='function'?sr29SoloDeathSave:death.deathSave,
+  clearDowned:typeof sr29SoloClearDowned==='function'?sr29SoloClearDowned:death.clearDowned,
+  damageAtZero:typeof sr29SoloDamageAtZero==='function'?sr29SoloDamageAtZero:death.damageAtZero,
+  advanceStableTime:typeof sr29SoloAdvanceStableTime==='function'?sr29SoloAdvanceStableTime:death.advanceStableTime,
+  advanceWorld:typeof sr18AdvanceWorld==='function'?sr18AdvanceWorld:death.advanceWorld,
+  multiplayerDeathSave:typeof sr12DeathSave==='function'?sr12DeathSave:death.multiplayerDeathSave,
+  clearMultiplayerDowned:typeof sr131ClearDowned==='function'?sr131ClearDowned:death.clearMultiplayerDowned,
+  multiplayerDamageHero:typeof sr12DamageHero==='function'?sr12DamageHero:death.multiplayerDamageHero,
+  multiplayerEnemyTurn:typeof sr12EnemyTurn==='function'?sr12EnemyTurn:death.multiplayerEnemyTurn,
+  heal:typeof heal==='function'?heal:death.heal,
+  damagePlayer:typeof damagePlayer==='function'?damagePlayer:death.damagePlayer
+ });
+}
 window.__SR35_TEST={
  version:SR35_VERSION,ledgerSchema:SR35_LEDGER_SCHEMA,
  planResourceSpend:sr35PlanResourceSpend,planResourceReset:sr35PlanResourceReset,
