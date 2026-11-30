@@ -1,6 +1,6 @@
 # V25 — D20 Rules Discrepancy Inventory
 
-Audit scope: the live V18–V27 code layers and their retained regression suites, with the V25 typed resolver layered last by the reproducible build. This is the initial inventory for backlog task S0.1; it identifies the known active call paths and known contradictory tests. It is not a claim that every possible branch in the retained V17 monolith has been exhaustively enumerated.
+Audit scope: the V25 typed d20 contract and the V18–V35 source layers/build migrations that call or wrap it. This document began as the initial S0.1 inventory and is continued by the V36 source review in [V36_S0_1_ACTIVE_RULES_DISCREPANCY_AUDIT.md](V36_S0_1_ACTIVE_RULES_DISCREPANCY_AUDIT.md). Neither pass claims that every possible branch in the retained V17 monolith has been exhaustively enumerated.
 
 ## Authoritative mechanic matrix
 
@@ -58,4 +58,11 @@ V26 adds a reproducible-build migration for 13 shared-roll plus ten direct-total
 
 ## Current validation state
 
-V25 through V28 are merged to `main`. The current implementation baseline is V29.78 on main (commit a47660ea9555165b2d70fd10230188b94a9fe7a1). V27 ordinary-save and V28 special-save work are therefore historical merged foundations, not pending proposals. V29 follow-up attack, damage, condition, death/revival, teleport, and long-casting integrations are tracked in V29_CONDITION_ENGINE.md and DND_RULES_COVERAGE.md. Current main Node 20 hardening, Node 22 full regression, and Pages deployment passed on this baseline. These release checks do not close the remaining caller, live-device, multiplayer, or human-play gaps listed above.
+V25–V35 are merged foundations on `main`; V27 ordinary-save and V28 special-save work are historical integrations, not pending proposals. V29–V31 added condition, grapple, death/revival, attack/save and combat-interaction coverage; V33–V35 then integrated the transaction, typed-command, domain-ledger and ruleset-provenance architecture. The V33–V35 integration merge is `a4f128e6477039f9ac22e16b9560e7f5a76a9c40`, followed by release publisher commit `826fe5c82bd4f12da06b317d3777e3cdb1734a93`. The project update reports successful post-merge checks. These release gates do not close the remaining caller, live-device, multiplayer or human-play gaps.
+
+
+## V36 S0.1 — active source-review checkpoint
+
+The V36 source review confirms the common typed authority for ability checks, ordinary/creature saves and attack decisions, and preserves death saves as a separate procedure. It also records two specific integration candidates: the V35-wrapped multiplayer grapple Unarmed Strike still compares its roll to AC inline rather than consuming a V25 typed attack result; Dragonborn Breath calls the player-facing `sr14SavingThrow` adapter against enemy targets instead of explicitly using the creature-save service. A solo grapple counterpart and a retained long-cast concentration helper need reachability classification rather than an assumed defect.
+
+**Disposition:** S0.1 remains partial. See [V36_S0_1_ACTIVE_RULES_DISCREPANCY_AUDIT.md](V36_S0_1_ACTIVE_RULES_DISCREPANCY_AUDIT.md) for source locations, evidence boundaries and the no-gameplay-change checkpoint. The source-review pass did not run the local regression suite and did not modify gameplay code. Add seeded final-runtime scenarios before implementing any correction.
