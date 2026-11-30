@@ -123,10 +123,10 @@ function sr29SoloStartPlayerGrapple(){
   // stronger legal save rather than asking the player controlling the grappler.
   const ability=sr29SoloChooseTargetSaveAbility(e);
   const escapeDC=sr29GrappleEscapeDC(c,{proficiencyBonus:profBonus()});
-  const save=sr29SoloTargetSave(e,ability,escapeDC);
-  const result=sr29StartGrapple(c,e,{attackHit:true,grapplerSize,targetSize,freeHands,activeGrapples,distance,reach,proficiencyBonus:profBonus(),strengthScore:c.stats.STR,targetSave:save,source:'Unarmed Strike',handSlot:'main'});
-  if(result.started)log(`${c.name} grapples ${e.name}; ${ability} save ${save.roll} + ${save.bonus} = ${save.total} vs DC ${result.escapeDC}. The target is Grappled.`,'goodlog');
-  else if(result.reason==='target-saved')log(`${e.name} resists the grapple with a ${ability} save (${save.total} vs DC ${result.escapeDC}).`,'rolllog');
+  const targetSave=sr29SoloTargetSave(e,ability,escapeDC);
+  const result=sr29StartGrapple(c,e,{attackHit:true,grapplerSize,targetSize,freeHands,activeGrapples,distance,reach,proficiencyBonus:profBonus(),strengthScore:c.stats.STR,targetSave,source:'Unarmed Strike',handSlot:'main'});
+  if(result.started)log(`${c.name} grapples ${e.name}; ${ability} save ${targetSave.roll} + ${targetSave.bonus} = ${targetSave.total} vs DC ${result.escapeDC}. The target is Grappled.`,'goodlog');
+  else if(result.reason==='target-saved')log(`${e.name} resists the grapple with a ${ability} save (${targetSave.total} vs DC ${result.escapeDC}).`,'rolllog');
   else log(`Grapple attempt did not apply: ${result.reason||'unknown reason'}.`,'muted');
   afterPlayerAction();render();save();return true;
 }
