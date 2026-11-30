@@ -1244,6 +1244,14 @@ function sr35InstallRulesBoundary(){
    return command;
   };
  }
+  // V25 installs its test API before V35 adds strict profile guards.
+  // Refresh the exposed references so integration tests exercise the final runtime services.
+  const sr25TestApi=globalThis.__SR25_TEST;
+  if(sr25TestApi&&typeof sr25TestApi==='object'){
+   if(typeof sr25EnsureCampaignRules==='function')sr25TestApi.ensureCampaignRules=sr25EnsureCampaignRules;
+   if(typeof sr25SetHouseRule==='function')sr25TestApi.setHouseRule=sr25SetHouseRule;
+   if(typeof sr25ResolveD20==='function')sr25TestApi.resolveD20=sr25ResolveD20;
+  }
 }
 function sr35InstallMultiplayerAuthorization(){
  /* Shape/value validation remains reusable by local controls and regression fixtures.
