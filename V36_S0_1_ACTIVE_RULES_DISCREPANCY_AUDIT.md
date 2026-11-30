@@ -1,96 +1,140 @@
 # V36 — S0.1 Active Rules Discrepancy Inventory
 
-**Status:** Source-review checkpoint; S0.1 is still partial.  
-**Branch:** `v36/s0-1-rules-authority-audit`  
-**Audit baseline:** `main` at `826fe5c82bd4f12da06b317d3777e3cdb1734a93`; V33–V35 integration merge `a4f128e6477039f9ac22e16b9560e7f5a76a9c40`.  
-**Scope:** Identify current d20/check/save/attack rule owners and candidate paths that do not use the canonical typed service. No gameplay source was changed.
+**Status:** Partial source-audit checkpoint; confirmed live bypasses are recorded, but S0.1 is not closed.  
+**Branch:** \`v36/s0-1-rules-authority-audit\`  
+**Audit baseline:** \`main\` at \`826fe5c82bd4f12da06b317d3777e3cdb1734a93\`; V33–V35 integration merge \`a4f128e6477039f9ac22e16b9560e7f5a76a9c40\`.  
+**Scope:** Trace final-runtime d20/check/save/attack paths, distinguish live routes from retained helpers, and classify callers that bypass the typed rules services. **No gameplay source was changed.**
 
-This checkpoint follows V33–V35 integration. The transaction and typed-command architecture provides a boundary around many legacy handlers; it does not by itself prove that every handler uses the correct rules resolver. The purpose here is to keep those two questions separate.
+This checkpoint extends the initial V36 source review. V33–V35 add transaction, typed-command, and domain-operation boundaries; those boundaries do not automatically convert every wrapped legacy handler into a typed rules-resolution path.
 
 ## Method and evidence boundary
 
-Reviewed the canonical build assembly in `tools/build_v18.py`, the generated-runtime d20 inventory guard in `tools/audit_d20_inventory.py`, the V25 rules contract, V26/V27 attack and save migrations, V29 condition/grapple/death-save modules, V30 attack/save repair, V31 combat interactions, and the V34/V35 active inventories.
+Reviewed the generated runtime assembled from \`tools/build_v18.py\`, the V25 rules contract, the V26/V27 attack and save migrations, V29 condition/grapple/death-save modules, V30 attack/save repair, V31 combat interactions, V34 typed commands, V35 domain wrappers, and the corresponding test entry points. For candidate helpers, the audit followed the final function assignment, wrapper order, UI event route, and multiplayer host dispatch where applicable.
 
-The build assembles the rules modules in a fixed order and runs the d20 inventory guard against the combined runtime before generating the release. The guard identifies recognized d20 producers inside named function scopes and fails on unclassified owners. Its allowlist is a review classification—not proof that an owner is reachable, semantically correct, or routed through a typed resolver. It is lexical, not a complete JavaScript call-graph or data-flow analysis.
+The generated-build scanner in \`tools/audit_d20_inventory.py\` is a **lexical guard**, not a semantic call-graph analyzer. It recognizes selected d20 producers inside a function scope that also contains AC/DC context and a comparison. Its allowlist documents review classifications; an allowlisted function may still be an active bypass, and a scanner hit may be a superseded helper. It does not prove reachability, data flow, correct rules semantics, or completeness. It can also miss d20 APIs and comparison forms outside its current pattern set.
 
-This is a source audit, not a local test run. I did not execute `tests/run_v18.sh` or the browser/mobile multiplayer flows in this checkpoint. Existing test evidence remains linked from the V25–V31 audit documents and the V35 architecture notes.
+This is a source-review checkpoint, not a local regression run. \`bash tests/run_v18.sh\` was not executed during this pass. The PR's CI runs are the release validation gate; no result is inferred from a queued or historical run.
 
-## Rules authority map
+## Rules-authority map
 
-| Mechanic | Current authority | Caller responsibilities that remain outside the resolver |
+| Mechanic | Canonical authority | Caller responsibilities |
 |---|---|---|
-| Ability checks | `sr25ResolveAbilityCheck`; the primary Director/player path is `sr21CanonicalCheck`, replaced by `sr29CanonicalAbilityCheck` for condition and Exhaustion handling | Skill selection, proficiency/expertise, DC selection, no-roll decisions, contests/group checks, narrative consequences |
-| Ordinary saving throws | `sr25ResolveSavingThrow` and `sr25ResolveCreatureSavingThrow`; player-facing `sr14SavingThrow` and hero-vs-monster `sr133HeroSave` are compatibility adapters | Save ability/DC parsing, effect-specific Advantage/Disadvantage, target eligibility, Legendary Resistance opt-in, effect/damage application |
-| Attack rolls | `sr25ResolveAttack`, `sr25ResolveAttackRecord`, `sr25ResolveAttackTotal`; compatibility helpers `sr25AttackSuccess` and `sr25AttackTotalSuccess` | Roll production and modifiers, Advantage/Disadvantage sources, range/reach/cover/LOS, target selection, action/reaction cost, critical damage and effects |
-| Death saving throws | Dedicated V29 solo/multiplayer death-save lifecycle; intentionally not an ordinary save | Downed/stable/dead state, natural-1/natural-20 special handling, successes/failures, damage while downed, recovery |
-| Concentration | V30 `sr30ResolveConcentrationCheck` and its save adapter path; long-cast interruption has an additional pending-cast owner | Damage-taken basis, mitigation/Guard/temporary HP ordering, exactly-once triggering, long-cast interruption and logging |
-| Initiative | Existing solo and multiplayer initiative/turn owners | Tie rules, turn reset, actor identity, multiplayer authority and reconnect behavior |
+| Ability checks | \`sr25ResolveAbilityCheck\`; the main Director path uses \`sr21CanonicalCheck\`, with V29 condition/Exhaustion handling through \`sr29CanonicalAbilityCheck\` | Select skill/ability and DC, decide whether a roll is needed, apply proficiency/expertise and feature exceptions, and resolve narrative consequences |
+| Ordinary and creature saves | \`sr25ResolveSavingThrow\` and \`sr25ResolveCreatureSavingThrow\`; compatibility adapters include \`sr14SavingThrow\` and \`sr133HeroSave\` | Choose player-versus-creature adapter, DC, effect-specific Advantage/Disadvantage, missing-ability policy, Legendary Resistance policy, and effect application |
+| Attack rolls | \`sr25ResolveAttack\`, \`sr25ResolveAttackRecord\`, \`sr25ResolveAttackTotal\`; compatibility decisions include \`sr25AttackSuccess\` | Produce the roll and modifiers, select advantage state, enforce range/reach/cover/LOS, spend action/reaction, and apply hit/critical effects |
+| Death saves | Dedicated V29 solo/multiplayer death-save lifecycle | Preserve the separate natural-1/natural-20, success/failure, stable/dead, recovery, and damage-while-downed procedure |
+| Concentration | V30 \`sr30ResolveConcentrationCheck\` and \`sr30LongCastConcentrationCheck\` | Supply post-mitigation damage, ensure one check per qualifying event, and interrupt concentration or pending long casts |
+| Initiative | Existing solo and multiplayer initiative/turn owners | Tie rules, turn order, actor identity, resets, host authority, and reconnect behavior |
 
-The strict profile is `dnd-2024-srd-5.2.1`. `solo-realms-v24-enhanced` remains a separate compatibility profile and is not a faithful 2014 rules profile.
+The strict rules profile remains \`dnd-2024-srd-5.2.1\`. \`solo-realms-v24-enhanced\` is a separate compatibility profile, not a faithful 2014 rules profile.
 
-## Active route inventory
+## Confirmed active discrepancies
 
-| Route family | Current owner/path | Rules routing observed | S0.1 disposition |
-|---|---|---|---|
-| Director/player ability check | `sr23ResolvePlayerAction` → `sr21ResolvePlayerAction` → `sr21CanonicalCheck` / `sr29CanonicalAbilityCheck` | Final check uses `sr25ResolveAbilityCheck`; V29 adds condition/Exhaustion handling | Typed final resolution present; contests, group checks and feature-specific check exceptions remain partial |
-| Solo player weapon attack | `sr11HeroAttack` and generated V25 attack-comparison migrations | Known shared-roll comparison is rewritten to `sr25AttackSuccess` | Typed decision present for inventoried expression; inherited and alternate paths still require reachability proof |
-| Multiplayer player weapon attack | `sr12HeroAttack` / `sr12HeroAction` | V25 typed hit decision; V31 combines supported roll modifiers before die selection; V34 command boundary covers the named attack/action routes | Typed decision present; exact modifier/action/reaction matrix remains partial |
-| Solo legacy monster attack | `sr10EnemyAttack` and V11 roll wrapper | Known active comparison is part of generated V25 migration; V30/V31 add critical and interaction handling | Inventoried path; remaining alternate special/legacy handlers need trace |
-| Multiplayer monster attack | `sr12EnemyTurn` and opportunity-attack movement routes | V25 attack result and critical marker flow into damage owner | Typed decision present for audited forms; verify every special/turn wrapper |
-| Structured stat-block monster action | `sr18ResolveMonsterAction`, `sr18MonsterTurnSolo`, multiplayer turn wrappers | Attacks use `sr25ResolveAttackRecord`; save actions call `sr133HeroSave` with parsed DC and explicit options | Typed attack/save path present; action-specific effects and Legendary Resistance policy remain caller-owned |
-| Player spell attacks | `sr12SpellDamage`, `sr14CastSpell`, `sr14CastSpellComplete` | V26/build migrations use the typed attack resolver for the inventoried AC comparisons | Main named paths typed; retained legacy spell branches and feature-specific critical effects need complete reachability coverage |
-| Opportunity attacks | `sr12MoveHero`, multiplayer enemy-turn and player-reaction paths | Typed attack decisions are present in audited comparisons | Reaction availability and action sequencing remain distributed; cross-mode matrix partial |
-| Companion and direct-total attacks | Ten V26 direct-total expressions; `sr10CompanionTurn` plus retained compatibility owners | `sr25ResolveAttackTotal` returns the typed success/critical record | Migrated expressions are guarded; not every historical direct-die helper is proven unreachable |
-| Ordinary spell/feature saves | Seven V27 exact-count save migrations; V18 save adapter; V29 repeat-save code | Creature-target saves use `sr25ResolveCreatureSavingThrow`; hero saves use `sr133HeroSave` | Named routes typed; each new feature must declare the proper creature/player adapter and Legendary Resistance policy |
-| Grapple/shove | `sr29SoloTargetSave`, `sr29MpResolveGrappleSave`, `sr29MpMonsterAction`, solo/multiplayer grapple initiators | Grapple resistance saves use the creature-save resolver; monster attacks in the grapple adapter use the attack-record resolver | Two Unarmed Strike initiation paths below require explicit typed-attack reconciliation |
-| Death saves | `sr29SoloDeathSave`, `sr12DeathSave` and V29 multiplayer/death lifecycle | Dedicated specialized procedure | Intentionally separate from ordinary saves; preserve its special natural-1/natural-20 rules |
+These findings identify a live route and a rules-resolution gap. A typed-resolver bypass does not automatically prove that every present-day outcome is numerically wrong; the tests below are required to prove parity and preserve feature behavior during correction.
 
-## S0.1 findings
+### V36-R01 — Multiplayer Grapple initiation manually adjudicates its Unarmed Strike
 
-### V36-R01 — Multiplayer grapple Unarmed Strike bypasses the typed attack result
+**Source:** \`source/SR29_GRAPPLE_GAMEPLAY.js\`, \`sr29MpStartGrapple\`.  
+**Reachability:** The V13.1 multiplayer action handler dispatches the Grapple action to this function. V35 wraps the operation as \`combat.grapple.start\`. The function is therefore not just a retained definition.  
+**Observed route:** It obtains an attack roll from \`sr11RollAttack\`, calculates target AC, then uses an inline natural-1/natural-20 and total-versus-AC comparison. It does not consume a typed \`sr25ResolveAttackRecord\` result.
 
-**Source:** `source/SR29_GRAPPLE_GAMEPLAY.js`, `sr29MpStartGrapple` (around lines 315–335).  
-**Reachability evidence:** V35 explicitly wraps this function as `combat.grapple.start`; it is also exposed as the multiplayer grapple-start test API.  
-**Observed behavior:** It produces a roll with `sr11RollAttack`, calculates target AC, then decides hit/miss with an inline `attack.r === 20 || (attack.r !== 1 && attack.total >= targetAC)` comparison. It does not consume `sr25ResolveAttackRecord` or a typed attack result.
+The current inline comparison preserves the basic attack hit rule. The gap is that this live attack bypasses the common typed result, critical metadata, and rules provenance contract. Attack exceptions or downstream consumers can diverge.
 
-The inline expression currently preserves the basic natural-1/natural-20 hit rule, so this is not a claim that every grapple attempt currently returns the wrong hit result. The gap is that this attack bypasses the common typed result/critical metadata contract used by the other attack paths. Future attack exceptions, provenance, or critical-result consumers can diverge here.
+**Required final-runtime cases:** natural 1, natural 20, ordinary hit/miss, Advantage/Disadvantage, condition modifiers, target AC, action spending, and consistency between the attack record and the resulting Grapple state.
 
-**Checkpoint disposition:** Confirmed typed-resolver bypass in a V35-wrapped gameplay operation; gameplay behavior unchanged. Add a final-runtime seeded case for natural 1, natural 20, ordinary hit/miss, action cost, and result metadata before correcting the path.
+### V36-R02 — Solo Grapple initiation uses a raw d20 and manual AC comparison
 
-### V36-R02 — Solo grapple Unarmed Strike retains a manual attack comparator
+**Source:** \`source/SR29_GRAPPLE_GAMEPLAY.js\`, \`sr29SoloStartPlayerGrapple\`, plus the \`data-action="sr29-grapple"\` click handler in the same module.  
+**Reachability:** The solo combat UI click handler calls this function. The function is a live entry point.  
+**Observed route:** It rolls through \`sr7RollD20\`, adds Strength and proficiency, and makes its own natural-1/natural-20 plus AC comparison. It does not use the typed attack roll/result path. Its subsequent target save is separate and does use the creature-save service through \`sr29SoloTargetSave\`.
 
-**Source:** `source/SR29_GRAPPLE_GAMEPLAY.js`, `sr29SoloStartPlayerGrapple` (around lines 109–130).  
-**Observed behavior:** It obtains a numeric die from `sr7RollD20`, adds Strength/proficiency, and applies an inline natural-1/natural-20 plus AC comparison. It does not use the V25 typed attack record.
+**Required final-runtime cases:** the R01 attack matrix plus target creature-save success/failure, missing save ability, relevant conditions, and proof that the attack roll is applied exactly once before the target save.
 
-The function is present in the final assembled source, but this pass did not establish its live UI call site or final reachability with the same confidence as the multiplayer route. Do not classify it as an active defect solely from its definition.
+### V36-R05 — Active V31 weapon-mastery callback retains direct Topple and Cleave adjudication
 
-**Checkpoint disposition:** Retained direct-roll candidate; reachability and parity with the multiplayer grapple path must be established before changing it.
+**Sources:** \`source/SR31_COMBAT_INTERACTIONS.js\`, \`sr31ApplyWeaponMastery\` and its solo/multiplayer attack wrappers; the retained \`sr7ApplyMastery\` helper in the generated V17/V18 runtime.  
+**Reachability:** V31 invokes \`sr7ApplyMastery\` after qualifying solo and multiplayer hero attacks. V29's Push-specific wrapper does not replace the other mastery cases. V35's domain wrapper records the operation but does not replace the underlying d20 adjudication.  
+**Observed routes:**
+- **Topple** rolls a target save through the older \`sr5Save\` helper and uses a Strength save in the retained handler. That helper makes its own natural-1/natural-20 comparison instead of using \`sr25ResolveCreatureSavingThrow\`. The selected ability and save-policy need to be reconciled to the chosen rules profile.
+- **Cleave** makes a follow-up attack roll and decides hit/miss against the second target's AC inside the mastery helper instead of consuming a typed attack result.
 
-### V36-R03 — Dragonborn Breath uses the player save adapter for enemy targets
+Other mastery cases such as Push have a later V29-specific adapter; that does not make Topple/Cleave typed. Existing V31 interaction coverage exercises other mastery behavior but the audited test file does not provide focused final-runtime Topple/Cleave resolution assertions.
 
-**Source:** `source/SR29_DEATH_SAVES.js`, `sr29DragonbornBreath` (around lines 361–405).  
-**Reachability evidence:** V35 wraps this function as `class-feature.dragonborn-breath`.  
-**Observed behavior:** For each affected enemy, it calls `sr14SavingThrow(target, 'DEX', dc)`. The dedicated creature-save service is `sr25ResolveCreatureSavingThrow`; that service accepts the target creature, its save ability/bonus, the DC, and an explicit `useLegendaryResistance` policy.
+**Required final-runtime cases:** each weapon/mastery eligibility gate; Topple save ability, monster save bonus, missing ability, conditions, and Legendary Resistance; Cleave's target eligibility, range/reach, attack modifiers, hit/miss/critical result, and action/once-per-hit semantics. Keep the mastery effect distinct from the initiating hit's HP-loss amount.
 
-The current source review does not prove whether the `sr14SavingThrow` compatibility path supplies every monster save bonus/feature exception expected for this target type, and the call does not explicitly opt into Legendary Resistance. This should be checked against the selected feature rules and the target's stat-block save data rather than assumed correct.
+### V36-R06 — Multiplayer single-target spell saves bypass the creature-save result
 
-**Checkpoint disposition:** Confirmed adapter-family mismatch/candidate omission in a V35-wrapped feature; exact gameplay impact is unverified. Add seeded tests for monster save proficiency/explicit save bonuses, missing ability scores, condition auto-failure, and Legendary Resistance policy before changing the handler.
+**Source:** generated runtime's final V13 override of \`sr12SpellDamage\`; \`sr12CastSpell\` routes single-target \`saveDamage\` and \`saveControl\` effects through it.  
+**Reachability:** The final V13 assignment replaces an earlier implementation that already called \`sr25ResolveCreatureSavingThrow\`. The active override handles the non-area save-damage/save-control branch. The separate area-control path uses the creature resolver and is not included in this finding.  
+**Observed route:** The final override rolls the creature's save, applies the save bonus and Dexterity cover/Dodge Advantage, then compares the result directly with the DC. It bypasses the typed creature-save result, including the explicit Legendary Resistance policy used by the earlier implementation.
 
-### V36-R04 — Retained long-cast concentration helper still needs a reachability classification
+**Required final-runtime cases:** save success/failure for damage and control effects; Dexterity Dodge Advantage and cover; creature save bonuses and missing abilities; condition auto-failure; Legendary Resistance; damage/condition application; and confirmation that the area path remains typed.
 
-**Sources:** `source/SR29_DEATH_SAVES.js`, `sr29LongCastConcentrationCheck`; `source/SR30_ATTACK_SAVE_REPAIR.js`, `sr30ResolveConcentrationCheck` and `sr30LongCastConcentrationCheck`.  
-**Observed behavior:** The retained V29 helper calculates `Math.max(10, floor(damage / 2))` and calls `sr14SavingThrow`; the V30 helper routes through the concentration owner that caps the DC at 30 and applies the V30 save options. The source review did not establish which helper is reached by every damage/long-cast event in the final runtime.
+### V36-R07 — Multiplayer Hide and Flee actions retain inline ability checks
 
-**Checkpoint disposition:** Not a confirmed defect. Trace all callers and prove exactly one concentration save per damage event before promoting or changing this path. The V30 AS-03 repair remains recorded as merged; this note is about retained-helper reachability, not a reversal of that disposition.
+**Source:** generated runtime's V13 \`sr12HeroAction\` dispatcher.  
+**Reachability:** The shared multiplayer combat UI exposes Hide and Flee buttons and routes them to this dispatcher. The later V13.1 wrapper intercepts Grapple, Shove, and escape cases, but Hide and Flee fall through to the older handler. V29's action/condition wrappers do not replace these check calculations.  
+**Observed route:** Hide rolls Stealth against a fixed DC; Flee rolls a Dexterity-based check against its fixed DC. Both decide their outcomes locally rather than returning a typed ability-check result. These DCs are game-specific choices and must be documented as such rather than represented as universal 2024 rules.
 
-## Work still open after this checkpoint
+**Required final-runtime cases:** both results at boundary totals, relevant conditions/automatic failure, skill and ability bonuses, Advantage/Disadvantage policy, action spending, and consistent solo/co-op behavior if a solo counterpart exists.
 
-1. Complete caller-by-caller reachability through the final wrapper order for every player, monster, companion, spell, class-feature, opportunity-attack and condition-triggered d20 path.
-2. Reconcile V36-R01 and R03 with the canonical typed attack/creature-save services; prove or retire R02 and R04.
-3. Map each feature's explicit automatic success/failure, reroll, minimum die, bonus die, Advantage/Disadvantage, and Legendary Resistance policy.
-4. Add failing final-runtime scenarios before any gameplay corrections; retain separate assertions for solo, multiplayer, monster, companion and spell paths.
-5. Keep contests, group checks, passive scores, death-save edge cases, and long-cast concentration in their own rule families; do not collapse them into ordinary d20 checks/saves.
+### V36-R08 — Rogue Cunning Action Hide retains a local Stealth comparison
+
+**Source:** generated runtime's \`sr137CunningAction\` and its button handler.  
+**Reachability:** The Rogue feature UI dispatches to this helper. V29/V35 wrappers gate the feature/action operation, but do not replace the Stealth roll with the canonical ability-check service.  
+**Observed route:** The helper rolls Stealth and compares the total against a locally selected DC. It therefore bypasses \`sr25ResolveAbilityCheck\` / \`sr29CanonicalAbilityCheck\` even though its resource/action boundary is wrapped.
+
+**Required final-runtime cases:** class/level and use eligibility, bonus-action spending, Stealth modifier, DC selection, condition/visibility policy, Advantage/Disadvantage, and successful/failed Hide state.
+
+### V36-R09 — The current Adventure page still exposes a legacy V8 custom-action form
+
+**Sources:** generated runtime's V8 \`customActionForm\` / \`sr8ResolveIntent\` / \`sr8RollCheck\`; V20–V23 Adventure page composition.  
+**Reachability:** The V20 page wrapper preserves the prior Adventure page alongside the newer gameplay panel. V21 and V23 wrap the panel but do not remove the supplementary legacy custom-action form. Its submit handler calls \`customAction\`, which delegates to \`sr8ResolveIntent\`; the multiplayer guest route sends \`CUSTOM\` to the host, which also invokes \`customAction\`.  
+**Observed route:** The main V23 Director form resolves through the V21 canonical check path. The additional legacy form remains separately reachable and uses the older V8 check helper, which treats natural 1 and natural 20 as automatic ability-check failure/success. That differs from the current ordinary ability-check contract.
+
+**Required final-runtime cases:** prove which Adventure form is rendered in solo and co-op, ensure the legacy route either delegates to the same canonical planner or is clearly retired, and assert that ordinary checks do not receive attack-roll natural-1/natural-20 exceptions.
+
+### V36-R10 — V7 exploration/crafting and V5 downtime/social checks use the legacy skill-check adapter
+
+**Sources:** generated runtime's V29 final assignment of \`sr7SkillCheck\` and \`skillCheck\`; V7 Exploration/Crafting page handlers; V5 Downtime and Social actions.  
+**Reachability:** The Exploration and Crafting views are added to navigation and rendered by the active V7 renderer; multiplayer hosts accept the corresponding \`V7_ACTION\` messages. V5 Downtime and Social actions are exposed through the active V5 action panel and multiplayer \`V5_ACTION\` dispatch. These callers reach the V29-replaced \`sr7SkillCheck\` through \`skillCheck\`.  
+**Observed route:** The V29 replacement now uses total-versus-DC ability-check semantics and applies its condition/Exhaustion handling, so this is not the old natural-1/natural-20 outcome bug. However, it still rolls and returns a legacy-shaped result locally instead of issuing a typed SR25 request/result with provenance.
+
+**Required final-runtime cases:** map every active caller to a named check/ability/DC source; preserve each game's established DC and reward consequence; test condition/Exhaustion/Advantage state exactly once; and route through the typed ability-check contract without changing intended outcomes.
+
+### V36-R11 — Legacy V5 Tactics-page Shove retains an opposed raw d20 contest
+
+**Source:** generated runtime's \`sr5TacticsPage\`, \`sr5ApplyV5Action\`, and \`sr5TacticalAction\`.  
+**Reachability:** The Tactics view is exposed by the active V5 navigation/render path. Its action button sends \`data-v5="tactic"\`; \`sr5ApplyV5Action\` calls \`sr5TacticalAction\`. The function remains available alongside the newer V29 solo Shove and V13.1 multiplayer Shove routes.  
+**Observed route:** The legacy Shove branch rolls an Athletics total and compares it to a target value derived from the target's Strength modifier; it does not call the typed creature-save procedure used by the newer Shove implementation. The same legacy tactical helper uses \`skillCheck\` for Hide, which is covered as a typed-metadata gap in R10.
+
+**Required final-runtime cases:** prove whether this page/action should remain supported in the strict 2024 profile; if retained, reconcile its Shove result with the selected creature-save rule and preserve the separate Push/Prone options, eligibility, and action cost. If it is intentionally legacy-only, make that profile boundary explicit and prevent the route from silently applying in the strict profile.
+
+## False positives and paths already reconciled
+
+These are important exclusions: their old source bodies still appear in the generated runtime, but final wrapper order or current dispatch means they are not active discrepancies in the route reviewed.
+
+| Candidate raised during review | Final disposition |
+|---|---|
+| Dragonborn Breath helper (\`sr29DragonbornBreath\`) | **Dormant.** Its definition, test exposure, and V35 domain wrapper exist, but no final-runtime UI or feature-dispatch caller was found. Do not call it a live defect. Re-audit if the feature is activated. |
+| Retained V29 long-cast concentration helper | **Superseded.** V30 rebinds the callback to \`sr30LongCastConcentrationCheck\`; the V29 damage wrapper resolves that reassigned function when invoked. The active V30 path caps the DC at 30 and uses the concentration save options. |
+| Multiplayer Shove prone / 5-foot push | **Typed route.** The V13.1 dispatcher intercepts both actions and calls the V29 maneuver implementation using the creature-save service. The apparent old-dispatcher no-op is not the final route. |
+| Multiplayer Grapple save and player/monster Grapple escape | **Typed route.** The player challenge resolution uses \`sr25ResolveCreatureSavingThrow\`; player and multiplayer monster escape use the canonical ability-check path. |
+| Base solo grid attack (\`sr9Attack\`) | **Superseded.** V11 replaces the base direct comparator with \`sr11HeroAttack\`, which uses \`sr11RollAttack\` and \`sr25AttackSuccess\`. V29's later action-economy wrapper calls that replacement. |
+| Base enemy attack (\`sr10EnemyAttack\`) | **Superseded for the reviewed solo route.** V11 replaces the base comparator with an attack-roll/typed-decision wrapper; the V18 solo structured monster route also uses \`sr18ResolveMonsterAction\`. |
+| Main V23 Director action form | **Typed route.** The primary form resolves through V21's canonical check, with V29 condition/Exhaustion handling. R09 applies only to the additional legacy V8 form still composed into the page. |
+
+## Required work to close S0.1
+
+1. Finish an exhaustive, caller-by-caller inventory of every recognized and unrecognized d20 producer in the final generated runtime. Include player, monster, companion, spell, feature, opportunity, check, save, contest, death-save, and condition-triggered sources.
+2. Trace all legacy entry points still exposed by navigation, panels, forms, class-feature buttons, and multiplayer messages. The current list records confirmed live cases, not proof that no other legacy route remains.
+3. For each active route, record its rules profile, mechanic, ability/skill, DC source, modifier sources, advantage state, auto-success/auto-failure policy, rerolls, bonus dice, critical treatment, Legendary Resistance policy, action/resource cost, and result consumer.
+4. Add deterministic final-runtime regression scenarios for R01/R02 and R05–R11 before any gameplay changes. Tests must exercise the final UI/dispatcher/wrapper path, not only a pure helper.
+5. Keep R03 (dormant) and R04 (superseded) out of the active defect list unless new reachability evidence changes their disposition.
+6. Re-run the generated-runtime inventory and its self-test after scanner/document updates. Then run \`bash tests/run_v18.sh\` and inspect the PR's full regression and hardening checks on the exact branch head.
 
 ## S0.1 checkpoint decision
 
-**S0.1 is not closed.** The shared typed resolvers and many named callers are present, but V36-R01 and V36-R03 need reconciliation, while V36-R02 and V36-R04 still need reachability proof. No gameplay source was changed in this pass. Stop here before S0.2–S0.5 and before any gameplay-code modification.
+**S0.1 remains Partial and open.** The current source review has confirmed live bypasses in solo/multiplayer Grapple initiation, Topple/Cleave mastery follow-ups, multiplayer saveDamage/saveControl spells, multiplayer Hide/Flee, Rogue Cunning Action Hide, the retained V8 custom-action form, V7/V5 legacy skill checks, and the V5 Tactics-page Shove route. The audit also retires several false positives by proving their current dispatch is typed or superseded.
+
+No gameplay source was changed. The d20 scanner remains a lexical guard and the caller inventory is not yet exhaustive. Do not begin S0.2–S0.5 or modify gameplay behavior until the remaining callers are mapped and the seeded final-runtime regression plan is in place.
