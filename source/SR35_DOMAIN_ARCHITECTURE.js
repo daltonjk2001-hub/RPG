@@ -829,10 +829,12 @@ function sr35WrapMutation(original,operation,actorResolver,validator,details){
   sr35CompactTransactions();
   const before=sr35WorldSnapshot(),trace=[operation];
   const payload=typeof details==='function'?details(args,actor,validation):{};
+  let executedResult;
   const execute=()=>{
    SR35_OBSERVER_DEPTH=1;SR35_OBSERVER_TRACE=trace;
    try{
     const result=original.apply(this,args);
+    executedResult=result;
     const after=sr35WorldSnapshot();
     sr35AppendEvent(operation,trace,before,after,{dcSource:payload?.dcSource,dc:payload?.dc});
     return result;
@@ -853,6 +855,10 @@ function sr35WrapMutation(original,operation,actorResolver,validator,details){
    throw error;
   }
   if(tx.status==='committed'||tx.status==='nested')return tx.result;
+  // A no-op transaction is not a rejected action. Preserve the wrapped
+  // function's original return contract (often a useful reconciliation/status
+  // object) rather than converting it to false and poisoning its caller.
+  if(tx.status==='aborted'&&tx.reason==='no-state-change')return executedResult;
   try{globalThis.__SR35_LAST_REJECTION={operation,reason:String(tx.reason||''),errors:sr35Copy(tx.errors||[]),actorId:sr35EntityId(actor)};}catch(error){}
   if(typeof toast==='function')toast('Action was not applied: '+String(tx.reason||tx.errors?.[0]||'transaction rejected'));
   return false;
