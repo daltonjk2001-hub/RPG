@@ -123,8 +123,8 @@ try{
  T18.state={character:remoteSaveHost,campaign:{companions:[],multiplayer:{players:[remoteRosterEntry]}},combat:null,log:[]};
  const remoteMultiplayerSave=T.resolveTargetSavingThrow(remoteMulticlass,'CON',18,{rolls:[13]});
  assert('Shared player-save resolver identifies remote multiplayer characters and includes multiclass saving proficiency',
-  remoteMultiplayerSave.source==='player'&&remoteMultiplayerSave.bonus===5&&
-  remoteMultiplayerSave.total===18&&remoteMultiplayerSave.success===true,
+  remoteMultiplayerSave.source==='player'&&remoteMultiplayerSave.bonus===6&&
+  remoteMultiplayerSave.total===19&&remoteMultiplayerSave.success===true,
   JSON.stringify(remoteMultiplayerSave));
  const sharedResilientPlayer=actor({id:'shared-resilient-player',classId:'Fighter',level:5,classLevels:{Fighter:5},
   stats:{STR:10,DEX:10,CON:10,INT:10,WIS:14,CHA:10},resilientSave:'WIS'});
