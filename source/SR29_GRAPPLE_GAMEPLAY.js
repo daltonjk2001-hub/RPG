@@ -1433,8 +1433,15 @@ function sr29WrapLegacyTeleportCast(sr29PriorLegacyCastSpell){
   if(typeof sr29PriorLegacyCastSpell!=='function')return sr29PriorLegacyCastSpell;
   if(sr29PriorLegacyCastSpell.__sr29LegacyTeleportAdapter===true)return sr29PriorLegacyCastSpell;
   const wrapped=function(player,name,allyId=null,...args){
-    const spell=SRD52_SPELLS?.[name]?null:(SR9_SPELLS?.[name]||SPELLS?.[name]);
-    if(!spell||spell.kind!=='teleport')return sr29PriorLegacyCastSpell.apply(this,[player,name,allyId,...args]);
+    const canonicalSpell=SRD52_SPELLS?.[name]||null;
+    const legacySpell=SR9_SPELLS?.[name]||SPELLS?.[name]||null;
+    const spell=canonicalSpell?null:legacySpell;
+    globalThis.__SR29_LAST_LEGACY_TELEPORT_TRACE={entered:true,name:String(name||''),canonicalSpell:!!canonicalSpell,
+      legacySpellKind:String(legacySpell?.kind||''),selectedLegacy:!canonicalSpell&&!!legacySpell,adapterTag:true};
+    if(!spell||spell.kind!=='teleport'){
+      globalThis.__SR29_LAST_LEGACY_TELEPORT_TRACE.bypassed=true;
+      return sr29PriorLegacyCastSpell.apply(this,[player,name,allyId,...args]);
+    }
     if(!state?.combat?.mp){toast('This legacy teleport is only supported in tactical multiplayer combat.');return false;}
     const caster=player?.character;
     const castKind=/bonus action/i.test(String(spell.castingTime||(/misty step/i.test(name)?'Bonus Action':'Action')))?'bonus-action':/reaction/i.test(String(spell.castingTime||''))?'reaction':'action';
