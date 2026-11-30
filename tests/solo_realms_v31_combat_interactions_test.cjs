@@ -356,6 +356,40 @@ try{
   T31.state.campaign.day===3&&v5DowntimeHero.gold===15&&T31.state.log.filter(x=>/Work for wages: d20 10 \\+ 5 = 15 vs DC 12 — SUCCESS/.test(x.msg||'')).length===1,
    JSON.stringify({used:v5Work.used,check:v5WorkCheck,day:T31.state.campaign.day,gold:v5DowntimeHero.gold,campaign:T31.state.campaign,log:T31.state.log.slice(-4)}));
 
+
+ // R10 also includes the live V7 crafting consumer. A successful recipe
+ // consumes its inputs and time only after the typed Investigation check.
+ const v7Crafter=hero('V7 Crafting Artificer',{id:'v7-crafter',classId:'Artificer',level:3,
+  classLevels:{Artificer:3},gold:60,stats:{STR:10,DEX:12,CON:12,INT:16,WIS:10,CHA:10},
+  proficiencies:['Investigation'],inventory:[]});
+ T31.state={character:v7Crafter,campaign:{difficulty:'Normal',day:1,companions:[],
+  crafting:{materials:{herbs:2,crystal:0,ore:0,hide:0}},social:{contacts:[],reputation:[]},
+  travel:{fatigue:0,weather:'Clear'},bastion:{owned:false,facilities:[],hirelings:0}},combat:null,log:[]};
+ T29.lastLegacySkillCheck=null;
+ const v7Craft=withUniforms(Array(20).fill(15),()=>T35.craftAdvanced('healing-potion'));
+ const v7CraftCheck=T29.lastLegacySkillCheck;
+ assert('R10 live V7 Craft consumes recipe materials and resolves its Investigation check through the typed adapter',
+  v7CraftCheck?.mechanic==='ability-check'&&v7CraftCheck.skill==='Investigation'&&
+  v7CraftCheck.dc===13&&v7CraftCheck.d===15&&v7CraftCheck.bonus===5&&v7CraftCheck.ok===true&&
+  T31.state.campaign.day===2&&v7Crafter.gold===35&&T31.state.campaign.crafting.materials.herbs===0&&
+  v7Crafter.inventory.some(x=>x.name==='Healing potion'));
+
+ // R10 V5 Social uses its real randomized skill selection and preserves the
+ // relationship/memory result while the selected skill roll is typed.
+ const socialHero=hero('V5 Social Bard',{id:'v5-social',classId:'Bard',level:3,
+  classLevels:{Bard:3},stats:{STR:10,DEX:12,CON:10,INT:10,WIS:10,CHA:16},
+  proficiencies:['Persuasion']});
+ const socialContact={name:'R10 Test Contact',relationship:0,attitude:'Indifferent',memory:[]};
+ T31.state={character:socialHero,campaign:{difficulty:'Normal',day:1,companions:[],npcs:[socialContact],
+  social:{contacts:[],reputation:{}},bastion:{owned:false,facilities:[],hirelings:0}},combat:null,log:[]};
+ T29.lastLegacySkillCheck=null;
+ withUniforms([0,10,10,10],()=>T35.v5SocialAction());
+ const socialCheck=T29.lastLegacySkillCheck;
+ assert('R10 live V5 Social resolves its selected Persuasion check through the typed adapter',
+  socialCheck?.mechanic==='ability-check'&&socialCheck.skill==='Persuasion'&&
+  socialCheck.dc===12&&socialCheck.d===10&&socialCheck.bonus===5&&socialCheck.ok===true&&
+  socialContact.relationship===10&&socialContact.memory.length===1);
+
  // R11: V5 Tactics Shove is intercepted by the final dispatcher and uses a target
  // Strength/Dexterity save, not the retired opposed Athletics-versus-Strength roll.
  const v5ShoveHero=hero('V5 Tactics Shove',{id:'v5-shove',classId:'Fighter',level:5,
