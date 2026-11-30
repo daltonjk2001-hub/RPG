@@ -1051,7 +1051,7 @@ function sr35Wrap(name,operation,validator,details,actorResolver){
  }
 }
 function sr35WrapCore(name,operation,validator,details){
- const currentHeroOwners=new Set(['usePotion','srUseBomb','sr5AddMagicItem','sr20ConsumeSupply','sr20AddSupply']);
+ const currentHeroOwners=new Set(['usePotion','srUseBomb','sr5AddMagicItem','sr20ConsumeSupply','sr20AddSupply','sr14CompleteChapter']);
  const resolver=currentHeroOwners.has(name)?()=>state?.character:args=>args?.[0]?.character||args?.[0]||state?.character;
  sr35Wrap(name,operation,validator,details,resolver);
 }
@@ -1196,6 +1196,12 @@ function sr35InstallMutationBoundary(){
  sr29SoloMarkDowned=wrap('death.mark-downed',sr29SoloMarkDowned,()=>state?.character);
  sr29TeleportApplyForceDamage=wrap('spell.teleport.force-damage',sr29TeleportApplyForceDamage,args=>args[0]?.character||args[0],args=>({amount:Number(args[1])||0,asHero:args[2]===true}));
  sr35Wrap('sr30ApplyIndomitable','class-feature.indomitable.reroll',null,args=>({ability:String(args[2]||'')}),args=>args[1]);
+ // Keep test-facing campaign methods aligned with the final wrapped gameplay handlers.
+ if(globalThis.__SR14_TEST&&typeof globalThis.__SR14_TEST==='object'){
+  globalThis.__SR14_TEST.rollChapterChoice=sr14RollChapterChoice;
+  globalThis.__SR14_TEST.completeChapter=sr14CompleteChapter;
+  globalThis.__SR14_TEST.ensureCampaign=sr14EnsureCampaign;
+ }
  // sr133HeroSave is a pure d20 resolver; only actual Indomitable resource use is transacted.
 }
 function sr35InstallRulesBoundary(){
