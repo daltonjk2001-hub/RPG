@@ -335,7 +335,7 @@ try{
   region:'Whisperwood',companions:[],travel:{fatigue:0,weather:'Clear'},
   crafting:{materials:{}},social:{contacts:[]}},combat:null,log:[]};
  T29.lastLegacySkillCheck=null;
- const v7ScoutResult=withUniforms([7],()=>T35.v7ExploreAction('scout'));
+ const v7ScoutResult=withUniforms([7],()=>T29.gameplay.withRenderSuppressed(()=>T35.v7ExploreAction('scout')));
  const v7ScoutCheck=T29.lastLegacySkillCheck;
  assert('R10 live V7 Exploration Scout uses the typed Perception check and records its discovery',
   v7ScoutCheck?.mechanic==='ability-check'&&v7ScoutCheck.skill==='Perception'&&
@@ -348,7 +348,7 @@ try{
  T31.state={character:v5DowntimeHero,campaign:{difficulty:'Normal',day:1,companions:[],
   social:{contacts:[]},bastion:{owned:false,facilities:[],hirelings:0}},combat:null,log:[]};
  T29.lastLegacySkillCheck=null;
- const v5Work=withUniforms([10,4,5],()=>T35.v5DowntimeAction('work'));
+ const v5Work=withUniforms([10,4,5],()=>T29.gameplay.withRenderSuppressed(()=>T35.v5DowntimeAction('work')));
  const v5WorkCheck=T29.lastLegacySkillCheck;
  assert('R10 live V5 Downtime Work uses the typed Persuasion check and preserves wage/time consequences',
   v5WorkCheck?.mechanic==='ability-check'&&v5WorkCheck.skill==='Persuasion'&&
@@ -366,7 +366,7 @@ try{
   crafting:{materials:{herbs:2,crystal:0,ore:0,hide:0}},social:{contacts:[],reputation:[]},
   travel:{fatigue:0,weather:'Clear'},bastion:{owned:false,facilities:[],hirelings:0}},combat:null,log:[]};
  T29.lastLegacySkillCheck=null;
- const v7Craft=withUniforms(Array(20).fill(15),()=>T35.craftAdvanced('healing-potion'));
+ const v7Craft=withUniforms(Array(20).fill(15),()=>T29.gameplay.withRenderSuppressed(()=>T35.craftAdvanced('healing-potion')));
  const v7CraftCheck=T29.lastLegacySkillCheck;
  assert('R10 live V7 Craft consumes recipe materials and resolves its Investigation check through the typed adapter',
   v7CraftCheck?.mechanic==='ability-check'&&v7CraftCheck.skill==='Investigation'&&
@@ -383,7 +383,7 @@ try{
  T31.state={character:socialHero,campaign:{difficulty:'Normal',day:1,companions:[],npcs:[socialContact],
   social:{contacts:[],reputation:{}},bastion:{owned:false,facilities:[],hirelings:0}},combat:null,log:[]};
  T29.lastLegacySkillCheck=null;
- withUniforms([0,10,10,10],()=>T35.v5SocialAction());
+ withUniforms([0,10,10,10],()=>T29.gameplay.withRenderSuppressed(()=>T35.v5SocialAction()));
  const socialCheck=T29.lastLegacySkillCheck;
  assert('R10 live V5 Social resolves its selected Persuasion check through the typed adapter',
   socialCheck?.mechanic==='ability-check'&&socialCheck.skill==='Persuasion'&&
@@ -434,7 +434,7 @@ try{
    pos:{x:2,y:1},stats:{STR:10,DEX:10,CON:10,INT:10,WIS:10,CHA:10},conditions:[]};
   installMp({shooter:monk,helper:{id:'monk-helper',name:'Helper'},target:monkTarget,players:[monkPlayer]});
   T29.lastClassPowerAttackDecision=null;T29.classPowerAttackDecisions=[];
-  const monkFlurry=withUniforms([10,10,4,4],()=>T35.multiplayerClassPower(monkPlayer));
+  const monkFlurry=withUniforms([10,10,4,4],()=>T29.gameplay.withRenderSuppressed(()=>T35.multiplayerClassPower(monkPlayer)));
   assert('R13 Monk Flurry resolves both strikes through the typed attack service',
    monkFlurry.value===true&&monk.bonusActionSpent===true&&
    T29.classPowerAttackDecisions.length===2&&T29.classPowerAttackDecisions.every(x=>x?.mechanic==='attack')&&monkTarget.hp<100,
@@ -447,7 +447,7 @@ try{
    pos:{x:2,y:1},stats:{STR:10,DEX:10,CON:10,INT:10,WIS:10,CHA:10},conditions:[]};
   installMp({shooter:warlock,helper:{id:'warlock-helper',name:'Helper'},target:warlockTarget,players:[warlockPlayer]});
   T29.lastClassPowerAttackDecision=null;T29.classPowerAttackDecisions=[];
-  const warlockPower=withUniforms([20,1,2,3,4],()=>T35.multiplayerClassPower(warlockPlayer));
+  const warlockPower=withUniforms([20,1,2,3,4],()=>T29.gameplay.withRenderSuppressed(()=>T35.multiplayerClassPower(warlockPlayer)));
   assert('R13 Warlock class-power Eldritch Blast uses a typed attack record and doubles critical damage dice',
    warlockPower.value===true&&warlock.actionSpent===true&&
    T29.classPowerAttackDecisions.length===2&&T29.classPowerAttackDecisions.every(x=>x?.mechanic==='attack')&&
@@ -458,7 +458,7 @@ try{
   // old local natural-1/20 comparison.
   warlock.actionSpent=false;warlock.bonusActionSpent=false;warlockTarget.hp=100;
   T29.lastFeatureAttackDecision=null;T29.featureAttackDecisions=[];
-  const featureBlast=withUniforms([10,10,2,4],()=>T35.runClassFeature(warlockPlayer,'eldritchBlast'));
+  const featureBlast=withUniforms([10,10,2,4],()=>T29.gameplay.withRenderSuppressed(()=>T35.runClassFeature(warlockPlayer,'eldritchBlast')));
   assert('R13 feature-panel Eldritch Blast resolves each beam through the typed attack service',
    featureBlast.value===true&&T29.featureAttackDecisions.length===2&&T29.featureAttackDecisions.every(x=>x?.mechanic==='attack')&&warlockTarget.hp<100,
    JSON.stringify({value:featureBlast.value,used:featureBlast.used,remaining:featureBlast.remaining,actionSpent:warlock.actionSpent,decision:T29.lastFeatureAttackDecision,targetHp:warlockTarget.hp,log:T31.state.log.slice(-4)}));
@@ -471,7 +471,7 @@ try{
    pos:{x:2,y:1},stats:{STR:10,DEX:10,CON:10,INT:10,WIS:10,CHA:10},conditions:[]};
   installMp({shooter:cleric,helper:{id:'cleric-helper',name:'Helper'},target:sparkTarget,players:[clericPlayer]});
   T29.lastFeatureSaveDecision=null;
-  const divineSpark=withUniforms([15,2],()=>T35.runClassFeature(clericPlayer,'divineSpark','harm'));
+  const divineSpark=withUniforms([15,2],()=>T29.gameplay.withRenderSuppressed(()=>T35.runClassFeature(clericPlayer,'divineSpark','harm')));
   assert('R13 Divine Spark uses the typed CON save and applies half damage on a successful save',
    divineSpark.value===true&&T29.lastFeatureSaveDecision?.success===true&&
    T29.lastFeatureSaveDecision?.total===15&&sparkTarget.hp===99);
