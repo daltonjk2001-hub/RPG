@@ -476,6 +476,42 @@ try{
    divineSpark.value===true&&T29.lastFeatureSaveDecision?.success===true&&
    T29.lastFeatureSaveDecision?.total===15&&sparkTarget.hp===99);
 
+
+ // R14: Abjure Foes is a live class-feature Wisdom save. It uses the shared
+ // creature-save resolver, including save metadata and Legendary Resistance.
+ const abjurePaladin=hero('Abjure Foes Paladin',{id:'abjure-paladin',classId:'Paladin',level:9,
+  classLevels:{Paladin:9},resourcesByClass:{Paladin:{channel:1}},
+  stats:{STR:16,DEX:10,CON:12,INT:10,WIS:10,CHA:16}});
+ const abjurePlayer={id:'abjure-player',name:'Abjure Paladin',character:abjurePaladin,connected:true};
+ const abjureTarget={id:'abjure-target',name:'Abjure Target',hp:20,maxHp:20,ac:10,
+  stats:{STR:10,DEX:10,CON:10,INT:10,WIS:10,CHA:10},saves:{WIS:-5},conditions:[]};
+ T31.state={character:abjurePaladin,campaign:{difficulty:'Normal',day:1,companions:[],
+  social:{contacts:[],reputation:{}},bastion:{owned:false,facilities:[],hirelings:0}},
+  combat:{round:1,enemies:[abjureTarget],target:0,heroPos:{x:1,y:1},map:{width:8,height:6,terrain:[]}},log:[]};
+ T29.lastAbjureFoesSaveDecision=null;T29.abjureFoesSaveDecisions=[];
+ const abjureFoes=withUniforms(Array(20).fill(10),()=>T35.runClassFeature(abjurePlayer,'abjureFoes'));
+ assert('R14 live Abjure Foes uses a typed Wisdom save, applies Frightened on failure, and spends its feature resources',
+  abjureFoes.value===true&&abjurePaladin.actionSpent===true&&abjurePaladin.resourcesByClass.Paladin.channel===0&&
+  T29.abjureFoesSaveDecisions.length===1&&T29.lastAbjureFoesSaveDecision?.success===false&&
+  T29.lastAbjureFoesSaveDecision?.total===5&&
+  abjureTarget.conditions.some(x=>(typeof x==='string'?x:x.name)==='frightened'));
+
+ // R15: multiplayer Shove must not fall through to the old opposed Athletics
+ // contest. The final MP hero-action route now uses the same typed creature save.
+ const mpShoveHero=hero('Multiplayer Shove Fighter',{id:'mp-shove-character',classId:'Fighter',level:5,
+  classLevels:{Fighter:5},stats:{STR:16,DEX:12,CON:12,INT:10,WIS:10,CHA:10}});
+ const mpShovePlayer={id:'mp-shove-player',name:'MP Shove Fighter',character:mpShoveHero,connected:true};
+ const mpShoveTarget={id:'mp-shove-target',name:'MP Shove Target',hp:20,maxHp:20,ac:10,
+  pos:{x:2,y:1},stats:{STR:10,DEX:10,CON:10,INT:10,WIS:10,CHA:10},saves:{STR:-5,DEX:-5},conditions:[]};
+ installMp({shooter:mpShoveHero,helper:{id:'mp-shove-helper',name:'Helper'},target:mpShoveTarget,players:[mpShovePlayer]});
+ T31.state.combat.mp.turnOrder=[{kind:'hero',id:mpShovePlayer.id}];T31.state.combat.mp.index=0;
+ T29.lastMpShoveSaveDecision=null;
+ const mpShove=withUniforms([1,1,1],()=>T31.mpHeroAction(mpShovePlayer,'shove'));
+ assert('R15 multiplayer Shove reaches the final dispatcher, uses the typed target save, and applies Prone on failure',
+  mpShove.value===true&&mpShoveHero.actionSpent===true&&
+  T29.lastMpShoveSaveDecision?.ability==='STR'&&T29.lastMpShoveSaveDecision?.success===false&&
+  mpShoveTarget.conditions.some(x=>(typeof x==='string'?x:x.name)==='prone'));
+
 assert('Grid movement retains the Manhattan-distance convention',
   T31.distance({x:1,y:1},{x:2,y:2})===10);
  for(const item of checks)console.log((item.pass?'PASS ':'FAIL ')+item.name+(item.detail?' — '+item.detail:''));
