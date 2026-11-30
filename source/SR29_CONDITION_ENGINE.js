@@ -1188,7 +1188,7 @@ function sr29ResolveTargetSavingThrow(target,ability,dc,options={}){
       ...result,source:'player',mechanic:'saving-throw',ability:key,dc:targetNumber,
       targetNumber,targetType:'difficulty-class',die:Number.isFinite(selected)?selected:null,
       rolls:Array.isArray(result?.dice)?result.dice.slice():
-        (result?.advantage||result?.disadvantage?[result?.d1,result?.d2]:[result?.d1])
+        (result?.chosenToFail===true?[]:(result?.advantage||result?.disadvantage?[result?.d1,result?.d2]:[result?.d1]))
     };
   }
 
