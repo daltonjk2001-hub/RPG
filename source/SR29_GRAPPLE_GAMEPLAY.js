@@ -1442,7 +1442,7 @@ if(typeof render==='function'){
 function sr29WrapLegacyTeleportCast(sr29PriorLegacyCastSpell){
   if(typeof sr29PriorLegacyCastSpell!=='function')return sr29PriorLegacyCastSpell;
   if(sr29PriorLegacyCastSpell.__sr29LegacyTeleportAdapter===true)return sr29PriorLegacyCastSpell;
-  const wrapped=function(player,name,allyId=null,...args){
+  const sr29LegacyTeleportCastHandler=function(player,name,allyId=null,...args){
     const canonicalSpell=SRD52_SPELLS?.[name]||null;
     const legacySpell=SR9_SPELLS?.[name]||SPELLS?.[name]||null;
     const spell=canonicalSpell?null:legacySpell;
@@ -1513,7 +1513,7 @@ function sr29WrapLegacyTeleportCast(sr29PriorLegacyCastSpell){
     return result;
   };
   wrapped.__sr29LegacyTeleportAdapter=true;
-  return wrapped;
+  return sr29LegacyTeleportCastHandler;
 }
 // The original multiplayer spell resolver is block-scoped inside the legacy
 // runtime. Publish the factory; the resolver's own scope invokes it at cast time.
