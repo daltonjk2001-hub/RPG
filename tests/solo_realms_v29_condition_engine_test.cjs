@@ -80,11 +80,18 @@ try{
   sharedMonsterDisadvantage.total===12&&sharedMonsterDisadvantage.success===false,
   JSON.stringify(sharedMonsterDisadvantage));
  sharedTargetMonster.activeEffects=[{name:'Save advantage test',saveAdvantage:true,rounds:2}];
- const sharedCancelledModes=T.resolveTargetSavingThrow(sharedTargetMonster,'DEX',15,{rolls:[12]});
- assert('Shared creature-save resolver cancels Advantage against Restrained Dexterity Disadvantage before rolling',
+ const sharedCancelledModes=T.resolveTargetSavingThrow(sharedTargetMonster,'DEX',15,{rolls:[12],advantage:true});
+ assert('Shared creature-save resolver cancels caller Advantage against Restrained Dexterity Disadvantage before rolling',
   sharedCancelledModes.dice.length===1&&sharedCancelledModes.die===12&&
   sharedCancelledModes.advantage===false&&sharedCancelledModes.disadvantage===false,
   JSON.stringify(sharedCancelledModes));
+ const sharedEffectMonster=actor({id:'shared-effect-monster',stats:{STR:10,DEX:14,CON:10,INT:10,WIS:10,CHA:10},
+  activeEffects:[{name:'Blessing of Dexterity',saveAdvantage:true,rounds:2}]});
+ const sharedEffectSave=T.resolveTargetSavingThrow(sharedEffectMonster,'DEX',15,{rolls:[4,16]});
+ assert('Shared creature-save resolver applies active-effect Advantage and keeps the higher d20',
+  sharedEffectSave.advantage===true&&sharedEffectSave.disadvantage===false&&
+  sharedEffectSave.dice.length===2&&sharedEffectSave.die===16,
+  JSON.stringify(sharedEffectSave));
  const sharedStunnedMonster=actor({id:'shared-stunned-monster',conditions:['stunned']});
  const sharedAutoFail=T.resolveTargetSavingThrow(sharedStunnedMonster,'STR',5,{rolls:[20]});
  assert('Shared creature-save resolver preserves automatic failure even on a natural 20',
@@ -96,8 +103,9 @@ try{
  const sharedLegendarySave=T.resolveTargetSavingThrow(sharedLegendaryMonster,'WIS',20,{rolls:[1]});
  assert('Shared creature-save resolver applies and consumes Legendary Resistance only after a failed save',
   sharedLegendarySave.success===true&&sharedLegendarySave.legendaryResistanceUsed===true&&
-  sharedLegendaryMonster.legendaryResistanceRemaining===0&&sharedLegendarySave.die===1,
-  JSON.stringify(sharedLegendarySave));
+  sharedLegendarySave.legendaryResistanceRemaining===0&&
+  sharedLegendaryMonster._sr25LegendaryResistance?.remainingUses===0&&sharedLegendarySave.die===1,
+  JSON.stringify({result:sharedLegendarySave,resource:sharedLegendaryMonster._sr25LegendaryResistance}));
  const sharedPlayerSave=actor({id:'shared-player-save',name:'Shared Player Save',classId:'Fighter',level:5,
   classLevels:{Fighter:5},stats:{STR:10,DEX:10,CON:14,INT:10,WIS:10,CHA:10},
   activeEffects:[{name:'Blessing save bonus',bonusType:'save',bonus:1,saveAdvantage:true,rounds:2}]});
@@ -108,6 +116,16 @@ try{
   sharedPlayerResult.dice.length===2&&sharedPlayerResult.die===15&&
   sharedPlayerResult.bonus===6&&sharedPlayerResult.total===21&&sharedPlayerResult.success===true,
   JSON.stringify(sharedPlayerResult));
+ const remoteSaveHost=actor({id:'remote-save-host'});
+ const remoteMulticlass=actor({id:'remote-save-player',name:'Remote Multiclass Hero',classId:'Wizard',level:10,
+  classLevels:{Wizard:5,Fighter:5},stats:{STR:10,DEX:10,CON:14,INT:14,WIS:10,CHA:10}});
+ const remoteRosterEntry={id:'remote-save-player',name:'Remote Multiclass Hero',connected:true,character:remoteMulticlass};
+ T18.state={character:remoteSaveHost,campaign:{companions:[],multiplayer:{players:[remoteRosterEntry]}},combat:null,log:[]};
+ const remoteMultiplayerSave=T.resolveTargetSavingThrow(remoteMulticlass,'CON',18,{rolls:[13]});
+ assert('Shared player-save resolver identifies remote multiplayer characters and includes multiclass saving proficiency',
+  remoteMultiplayerSave.source==='player'&&remoteMultiplayerSave.bonus===5&&
+  remoteMultiplayerSave.total===18&&remoteMultiplayerSave.success===true,
+  JSON.stringify(remoteMultiplayerSave));
  const sharedResilientPlayer=actor({id:'shared-resilient-player',classId:'Fighter',level:5,classLevels:{Fighter:5},
   stats:{STR:10,DEX:10,CON:10,INT:10,WIS:14,CHA:10},resilientSave:'WIS'});
  T18.state={character:sharedResilientPlayer,campaign:{companions:[],multiplayer:{players:[]}},combat:null,log:[]};
