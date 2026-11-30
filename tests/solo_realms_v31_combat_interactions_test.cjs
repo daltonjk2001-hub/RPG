@@ -326,6 +326,34 @@ try{
  assert('R10 V5 Tactics Hide reaches the typed V7 adapter and completes its turn once',
   v5Hide.used===1&&v5HideTurnCompletions===1&&T31.state.log.some(x=>/Hide: d20 7 \+ 5 = 12 vs DC 12/.test(x.msg||'')));
 
+
+ // Exercise the live V7 exploration consumer and V5 downtime consumer, not just
+ // the common adapter. Both must preserve their established DC and consequences.
+ const v7Scout=hero('V7 Exploration Scout',{id:'v7-scout',classId:'Ranger',level:3,
+  stats:{STR:10,DEX:14,CON:10,INT:10,WIS:16,CHA:10},proficiencies:['Perception']});
+ T31.state={character:v7Scout,campaign:{difficulty:'Normal',day:1,location:'Whisperwood',
+  region:'Whisperwood',companions:[],travel:{fatigue:0,weather:'Clear'},
+  crafting:{materials:{}},social:{contacts:[]}},combat:null,log:[]};
+ T29.lastLegacySkillCheck=null;
+ const v7ScoutResult=withUniforms([7],()=>T35.v7ExploreAction('scout'));
+ const v7Typed=T29.lastLegacySkillCheck;
+ assert('R10 live V7 Exploration Scout uses the typed Perception check and records its discovery',
+  v7ScoutResult.used===1&&v7Typed?.mechanic==='ability-check'&&v7Typed.skill==='Perception'&&
+  v7Typed.dc===12&&v7Typed.d===7&&v7Typed.bonus===5&&v7Typed.ok===true&&
+  T31.state.campaign.day===2&&T31.state.campaign.exploration?.discoveries?.some(x=>x.kind==='scout'));
+
+ const v5DowntimeHero=hero('V5 Downtime Worker',{id:'v5-downtime',classId:'Bard',level:3,
+  stats:{STR:10,DEX:12,CON:10,INT:10,WIS:10,CHA:16},proficiencies:['Persuasion'],gold:0});
+ T31.state={character:v5DowntimeHero,campaign:{difficulty:'Normal',day:1,companions:[],
+  social:{contacts:[]},bastion:{owned:false,facilities:[],hirelings:0}},combat:null,log:[]};
+ T29.lastLegacySkillCheck=null;
+ const v5Work=withUniforms([10,4,5],()=>T35.v5DowntimeAction('work'));
+ const v5WorkCheck=T29.lastLegacySkillCheck;
+ assert('R10 live V5 Downtime Work uses the typed Persuasion check and preserves wage/time consequences',
+  v5Work.used===3&&v5WorkCheck?.mechanic==='ability-check'&&v5WorkCheck.skill==='Persuasion'&&
+  v5WorkCheck.dc===12&&v5WorkCheck.d===10&&v5WorkCheck.bonus===5&&v5WorkCheck.ok===true&&
+  T31.state.campaign.day===3&&v5DowntimeHero.gold>=10);
+
  // R11: V5 Tactics Shove is intercepted by the final dispatcher and uses a target
  // Strength/Dexterity save, not the retired opposed Athletics-versus-Strength roll.
  const v5ShoveHero=hero('V5 Tactics Shove',{id:'v5-shove',classId:'Fighter',level:5,
