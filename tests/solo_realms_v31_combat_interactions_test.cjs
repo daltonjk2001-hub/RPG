@@ -353,7 +353,7 @@ try{
  assert('R10 live V5 Downtime Work uses the typed Persuasion check and preserves wage/time consequences',
   v5WorkCheck?.mechanic==='ability-check'&&v5WorkCheck.skill==='Persuasion'&&
   v5WorkCheck.dc===12&&v5WorkCheck.d===10&&v5WorkCheck.bonus===5&&v5WorkCheck.ok===true&&
-  T31.state.campaign.day===3&&v5DowntimeHero.gold===15&&T31.state.log.filter(x=>/Work for wages: d20 10 \\+ 5 = 15 vs DC 12 — SUCCESS/.test(x.msg||'')).length===1,
+  T31.state.campaign.day===3&&v5DowntimeHero.gold===15&&T31.state.log.filter(x=>/Work for wages: d20 10 \+ 5 = 15 vs DC 12 — SUCCESS/.test(x.msg||'')).length===1,
    JSON.stringify({used:v5Work.used,check:v5WorkCheck,day:T31.state.campaign.day,gold:v5DowntimeHero.gold,campaign:T31.state.campaign,log:T31.state.log.slice(-4)}));
 
 
@@ -492,7 +492,8 @@ try{
  assert('R14 live feature dispatch routes Abjure Foes through the existing typed V30 Wisdom-save service',
   abjureFoes.value===true&&abjurePaladin.actionSpent===true&&abjurePaladin.resourcesByClass.Paladin.channel===0&&
   T31.state.log.some(x=>/Wisdom save against Abjure Foes: 5 vs DC 15 — FAILURE/.test(x.msg||''))&&
-  abjureTarget.conditions.some(x=>(typeof x==='string'?x:x.name)==='frightened'));
+  abjureTarget.conditions.some(x=>(typeof x==='string'?x:x.name)==='frightened'),
+  JSON.stringify({result:abjureFoes,actionSpent:abjurePaladin.actionSpent,channel:abjurePaladin.resourcesByClass.Paladin.channel,conditions:abjureTarget.conditions,log:T31.state.log}));
 
  // R15: multiplayer Shove must not fall through to the old opposed Athletics
  // contest. The final MP hero-action route now uses the same typed creature save.
