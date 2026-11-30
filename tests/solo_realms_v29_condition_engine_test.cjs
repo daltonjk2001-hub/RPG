@@ -1383,6 +1383,55 @@ try{
 
  const priorSoloActionHooks={afterPlayerAction:context.afterPlayerAction,render:context.render,save:context.save};
  context.afterPlayerAction=()=>{};context.render=()=>{};context.save=()=>{};
+ const r02SoloStart=html.slice(html.indexOf('function sr29SoloStartPlayerGrapple'),html.indexOf('function sr29SoloEscapeGrapple'));
+ assert('R02 solo Grapple uses the shared attack-roll producer and typed attack result on the live button path',r02SoloStart.includes('sr11RollAttack(attackBonus,c,e,true)')&&r02SoloStart.includes('sr25ResolveAttackRecord(attack,targetAC)')&&!r02SoloStart.includes('sr7RollD20')&&html.includes("button.dataset.action==='sr29-grapple')sr29SoloStartPlayerGrapple()")&&typeof T.gameplay.soloStartGrapple==='function');
+ const priorSoloGrappleState=T18.state;
+ const r02Run=(attackRecord,targetAC=12,options={})=>{
+  const grappler=actor({id:'r02-grappler',name:'R02 Grappler',classId:'Fighter',level:5,stats:{STR:16,DEX:12,CON:14,INT:10,WIS:10,CHA:10},conditions:options.attackerConditions||[],actionSpent:false,weapon:options.weapon,offHandWeapon:options.offHandWeapon,equipment:options.equipment});
+  const target=actor({id:'r02-target',name:'R02 Target',hp:30,maxHp:30,ac:targetAC,size:options.targetSize||'medium',distance:options.distance??5,stats:options.targetStats||{STR:10,DEX:10,CON:10,INT:10,WIS:10,CHA:10},saves:options.targetSaves||{STR:0,DEX:0},conditions:options.targetConditions||[]});
+  T18.state={character:grappler,campaign:{},combat:{mp:null,enemies:[target],heroPos:{x:1,y:1}},log:[]};
+  let result=null,error=null,attack=null,attackCalls=0,afterCalls=0;
+  const priorAfter=context.afterPlayerAction;
+  context.afterPlayerAction=()=>{afterCalls++;grappler.actionSpent=true;};
+  const attackProvider=()=>{
+   attackCalls++;
+   if(Array.isArray(options.dice)){
+    const bonus=T25.abilityModifier(grappler.stats.STR)+T25.proficiencyBonus(grappler.level);
+    attack=T25.withD20Rolls(options.dice,()=>context.__SR31_TEST.rollAttack(bonus,grappler,target,true));
+   }else attack={...attackRecord};
+   return attack;
+  };
+  try{result=T25.withAttackRoll(attackProvider,()=>T.gameplay.withRenderSuppressed(()=>T.gameplay.soloStartGrapple()));}
+  catch(failure){error=failure;}
+  const output={grappler,target,result,error,attack,attackCalls,afterCalls,grappled:T.has(target,'grappled'),logs:T18.state.log.map(item=>String(item?.msg??item))};
+  context.afterPlayerAction=priorAfter;
+  T18.state=priorSoloGrappleState;
+  return output;
+ };
+ const r02Hit=r02Run({r:10,total:16});
+ assert('R02 ordinary typed hit reaches the existing creature-save stage and starts Grappled when the target save fails',r02Hit.result===true&&r02Hit.afterCalls===1&&r02Hit.grappler.actionSpent===true&&r02Hit.grappled&&r02Hit.logs.some(message=>message.includes('The target is Grappled.')));
+ const r02Miss=r02Run({r:5,total:11});
+ assert('R02 ordinary miss spends the Action once and does not roll a target save or apply Grappled',r02Miss.result===true&&r02Miss.afterCalls===1&&r02Miss.grappler.actionSpent===true&&!r02Miss.grappled&&!r02Miss.logs.some(message=>message.includes('save')));
+ const r02NaturalOne=r02Run({r:1,total:99});
+ assert('R02 natural 1 is an automatic miss even when the mocked total exceeds AC',r02NaturalOne.result===true&&r02NaturalOne.afterCalls===1&&!r02NaturalOne.grappled);
+ const r02NaturalTwenty=r02Run({r:20,total:1},12,{targetSaves:{STR:30,DEX:30}});
+ assert('R02 natural 20 remains a critical hit below AC and continues to the target-save stage',r02NaturalTwenty.result===true&&r02NaturalTwenty.afterCalls===1&&r02NaturalTwenty.logs.some(message=>message.includes('Critical hit.'))&&r02NaturalTwenty.logs.some(message=>message.includes('save')));
+ const r02HighAC=r02Run({r:10,total:16},17);
+ assert('R02 uses the actual target AC instead of a fixed/default AC',r02HighAC.result===true&&r02HighAC.afterCalls===1&&!r02HighAC.grappled);
+ const r02Advantage=r02Run(null,24,{targetConditions:['restrained'],dice:[4,18]});
+ assert('R02 consumes the Advantage-selected attack record against a Restrained target',r02Advantage.attack?.adv===true&&r02Advantage.attack?.r===18&&r02Advantage.attack?.total===24&&r02Advantage.grappled&&r02Advantage.afterCalls===1);
+ const r02Disadvantage=r02Run(null,12,{attackerConditions:['poisoned'],dice:[18,4]});
+ assert('R02 consumes the Disadvantage-selected attack record for a Poisoned attacker',r02Disadvantage.attack?.dis===true&&r02Disadvantage.attack?.r===4&&r02Disadvantage.attack?.total===10&&!r02Disadvantage.grappled&&r02Disadvantage.afterCalls===1);
+ const r02SaveSuccess=r02Run({r:10,total:16},12,{targetSaves:{STR:30,DEX:30}});
+ assert('R02 preserves the typed creature-saving-throw result when the target resists a successful hit',r02SaveSuccess.result===true&&!r02SaveSuccess.grappled&&r02SaveSuccess.logs.some(message=>message.includes('resists the grapple')));
+ const r02Invalid=r02Run({r:21,total:100});
+ assert('R02 rejects an invalid d20 before Action spending or target saving throws',!!r02Invalid.error&&r02Invalid.afterCalls===0&&!r02Invalid.grappler.actionSpent&&!r02Invalid.grappled);
+ const r02NoHand=r02Run({r:10,total:16},12,{weapon:'Dagger',offHandWeapon:'Shortsword'});
+ assert('R02 retains the free-hand eligibility gate before producing an attack roll',r02NoHand.result===false&&r02NoHand.attackCalls===0&&r02NoHand.afterCalls===0&&!r02NoHand.grappler.actionSpent);
+ const r02TooLarge=r02Run({r:10,total:16},12,{targetSize:'Huge'});
+ assert('R02 retains the target-size eligibility gate before producing an attack roll',r02TooLarge.result===false&&r02TooLarge.attackCalls===0&&r02TooLarge.afterCalls===0);
+ const r02OutOfReach=r02Run({r:10,total:16},12,{distance:10});
+ assert('R02 retains the 5-foot reach eligibility gate before producing an attack roll',r02OutOfReach.result===false&&r02OutOfReach.attackCalls===0&&r02OutOfReach.afterCalls===0);
  const priorShoveState=T18.state;
  const shoveHero=actor({id:'solo-shover',name:'Solo Shover',level:1,stats:{STR:16,DEX:10,CON:10,INT:10,WIS:10,CHA:10}});
  const shoveTarget=actor({id:'solo-shove-target',name:'Shove Target',distance:5,size:'medium',saves:{STR:0,DEX:0}});
