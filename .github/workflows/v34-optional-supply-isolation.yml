@@ -1,0 +1,33 @@
+name: V34 Optional Supply Isolation
+on:
+  push:
+    branches:
+      - experiment/v34-optional-supply-dbdf5f4
+    paths:
+      - "source/SR35_DOMAIN_ARCHITECTURE.js"
+      - "tests/solo_realms_v34_typed_commands_test.cjs"
+      - "tools/build_v18.py"
+      - ".github/workflows/v34-optional-supply-isolation.yml"
+permissions:
+  contents: read
+jobs:
+  v34-optional-supply:
+    name: Build and run V34 typed-command regressions
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out isolated checkpoint
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Check V35 source syntax
+        run: node --check source/SR35_DOMAIN_ARCHITECTURE.js
+      - name: Rebuild canonical runtime
+        run: python tools/build_v18.py
+      - name: Run V34 typed-command regression suite
+        run: node tests/solo_realms_v34_typed_commands_test.cjs
