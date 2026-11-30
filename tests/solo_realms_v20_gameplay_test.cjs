@@ -39,11 +39,11 @@ try{
  const campaign=T.ensure(),objective=campaign.objectives.find(x=>x.type==='main');
  const first=T.resolve('I repair the beacon with the spare iron gear',{mode:'campaign',roll:20,dc:5});
  extra('Multi-step objective records first progress without prematurely awarding legacy',first.success&&objective.progress===1&&objective.status==='active'&&campaign.legacy.completedObjectives===0&&campaign.legacy.renown===0);
- const second=T.resolve('I repair the beacon from the opposite side with the spare gear',{mode:'campaign',roll:20,dc:5});
-  console.log('V20_OBJECTIVE_DIAGNOSTIC '+JSON.stringify({first:{success:first.success,mode:first.mode,die:first.die,total:first.total,dc:first.dc},second:{success:second?.success,mode:second?.mode,die:second?.die,total:second?.total,dc:second?.dc,noRoll:second?.noRoll},objective:{...objective},liveObjective:campaign.objectives.find(x=>x.type==='main'),legacy:campaign.legacy,lastRejection:globalThis.__SR35_LAST_REJECTION,resolveSource:T.resolve.toString().slice(0,1200)}));
- extra('Final objective progress completes the quest and awards legacy once',second.success&&objective.progress===2&&objective.status==='completed'&&objective.legacyAwarded===true&&campaign.legacy.completedObjectives===1&&campaign.legacy.renown===10);
+  const nearDuplicate=T.resolve('I repair the beacon from the opposite side with the spare gear',{mode:'campaign',roll:20,dc:5});
+  extra('A paraphrased repeat of the same objective step cannot advance progress twice',nearDuplicate.success&&objective.progress===1&&objective.status==='active'&&campaign.legacy.completedObjectives===0&&campaign.legacy.renown===0);
+  const second=T.resolve("I repair the beacon's focusing lens using a new copper prism",{mode:'campaign',roll:20,dc:5});
+  extra('A distinct objective step completes the quest and awards legacy once',second.success&&objective.progress===2&&objective.status==='completed'&&objective.legacyAwarded===true&&campaign.legacy.completedObjectives===1&&campaign.legacy.renown===10);
  const repeated=T.resolve('I repair the beacon with the spare iron gear',{mode:'campaign',roll:20,dc:5});
-  console.log('V20_REPEAT_DIAGNOSTIC '+JSON.stringify({repeat:{success:repeated?.success,mode:repeated?.mode},objective:campaign.objectives.find(x=>x.type==='main'),legacy:campaign.legacy,lastRejection:globalThis.__SR35_LAST_REJECTION}));
  extra('Repeating a completed objective cannot duplicate its renown or milestone',campaign.legacy.completedObjectives===1&&campaign.legacy.renown===10&&campaign.legacy.milestones.length===1);
  const beforeRest={renown:campaign.legacy.renown,completed:campaign.legacy.completedObjectives,momentum:campaign.momentum,progress:objective.progress};
  const rest=T.resolve('We make camp and rest for the night',{mode:'auto',roll:20});
