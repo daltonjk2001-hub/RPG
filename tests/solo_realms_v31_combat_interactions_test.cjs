@@ -371,7 +371,72 @@ try{
   T31.state.log.some(x=>/attempts to shove V5 Shove Target; (STR|DEX) save .* vs DC 14: failure/.test(x.msg||''))&&
   html.includes("return sr29SoloShove('prone')"));
 
- assert('Grid movement retains the Manhattan-distance convention',
+ 
+  // R12: solo initiative companions use the canonical attack record, including
+  // the shared hit/critical policy, rather than a raw d20-vs-AC comparison.
+  const companionHero=hero('Solo Companion Hero',{id:'solo-companion-hero'});
+  const companion={id:'companion-1',name:'Companion',hp:12,maxHp:12,attack:6,damage:'1d4',
+   conditions:[],stats:{STR:12,DEX:12,CON:12,INT:10,WIS:10,CHA:10},proficiencies:[]};
+  const companionTarget={id:'companion-target',name:'Companion Target',hp:20,maxHp:20,ac:10,
+   pos:{x:2,y:1},stats:{STR:10,DEX:10,CON:10,INT:10,WIS:10,CHA:10},conditions:[]};
+  T31.state={character:companionHero,campaign:{difficulty:'Normal',companions:[companion]},
+   combat:{round:1,heroPos:{x:1,y:1},enemies:[companionTarget],target:0,
+    map:{width:8,height:6,scale:5,terrain:[]}},log:[]};
+  T29.lastCompanionAttackDecision=null;
+  const companionTurn=withUniforms([10,3],()=>T35.soloCompanionTurn({index:0}));
+  assert('R12 solo initiative companion attack resolves through the typed attack service',
+   companionTurn.used===2&&T29.lastCompanionAttackDecision?.success===true&&
+   T29.lastCompanionAttackDecision?.critical===false&&companionTarget.hp===17);
+
+  // R13: Monk Flurry and Warlock class-power attacks now consume typed attack
+  // outcomes, including critical damage dice.
+  const monk=hero('Multiplayer Monk',{id:'monk-character',classId:'Monk',level:5,
+   classLevels:{Monk:5},focus:1,stats:{STR:10,DEX:16,CON:12,INT:10,WIS:12,CHA:10}});
+  const monkPlayer={id:'monk-player',name:'Monk Player',character:monk,connected:true};
+  const monkTarget={id:'monk-target',name:'Monk Target',hp:100,maxHp:100,ac:10,
+   pos:{x:2,y:1},stats:{STR:10,DEX:10,CON:10,INT:10,WIS:10,CHA:10},conditions:[]};
+  installMp({shooter:monk,helper:{id:'monk-helper',name:'Helper'},target:monkTarget,players:[monkPlayer]});
+  T29.lastClassPowerAttackDecision=null;
+  const monkFlurry=withUniforms([],()=>T35.multiplayerClassPower(monkPlayer));
+  assert('R13 Monk Flurry resolves both strikes through the typed attack service',
+   monkFlurry.value===true&&monk.bonusActionSpent===true&&
+   T29.lastClassPowerAttackDecision?.success===true&&monkTarget.hp<100);
+
+  const warlock=hero('Multiplayer Warlock',{id:'warlock-character',classId:'Warlock',level:5,
+   classLevels:{Warlock:5},stats:{STR:10,DEX:12,CON:12,INT:10,WIS:10,CHA:16}});
+  const warlockPlayer={id:'warlock-player',name:'Warlock Player',character:warlock,connected:true};
+  const warlockTarget={id:'warlock-target',name:'Warlock Target',hp:100,maxHp:100,ac:10,
+   pos:{x:2,y:1},stats:{STR:10,DEX:10,CON:10,INT:10,WIS:10,CHA:10},conditions:[]};
+  installMp({shooter:warlock,helper:{id:'warlock-helper',name:'Helper'},target:warlockTarget,players:[warlockPlayer]});
+  T29.lastClassPowerAttackDecision=null;
+  const warlockPower=withUniforms([20,1,2,3,4],()=>T35.multiplayerClassPower(warlockPlayer));
+  assert('R13 Warlock class-power Eldritch Blast uses a typed attack record and doubles critical damage dice',
+   warlockPower.value===true&&warlock.actionSpent===true&&
+   T29.lastClassPowerAttackDecision?.success===true&&T29.lastClassPowerAttackDecision?.critical===true&&
+   warlockTarget.hp===87);
+
+  // The separate class-feature panel route is also live and must not retain its
+  // old local natural-1/20 comparison.
+  warlock.actionSpent=false;warlock.bonusActionSpent=false;warlockTarget.hp=100;
+  T29.lastFeatureAttackDecision=null;
+  const featureBlast=withUniforms([],()=>T35.runClassFeature(warlockPlayer,'eldritchBlast'));
+  assert('R13 feature-panel Eldritch Blast resolves each beam through the typed attack service',
+   featureBlast.value===true&&T29.lastFeatureAttackDecision?.success===true&&warlockTarget.hp<100);
+
+  const cleric=hero('Divine Spark Cleric',{id:'cleric-character',classId:'Cleric',level:2,
+   classLevels:{Cleric:2},resourcesByClass:{Cleric:{channel:1}},
+   stats:{STR:10,DEX:10,CON:12,INT:10,WIS:16,CHA:10}});
+  const clericPlayer={id:'cleric-player',name:'Cleric Player',character:cleric,connected:true};
+  const sparkTarget={id:'spark-target',name:'Spark Target',hp:100,maxHp:100,ac:10,
+   pos:{x:2,y:1},stats:{STR:10,DEX:10,CON:10,INT:10,WIS:10,CHA:10},conditions:[]};
+  installMp({shooter:cleric,helper:{id:'cleric-helper',name:'Helper'},target:sparkTarget,players:[clericPlayer]});
+  T29.lastFeatureSaveDecision=null;
+  const divineSpark=withUniforms([15,2],()=>T35.runClassFeature(clericPlayer,'divineSpark','harm'));
+  assert('R13 Divine Spark uses the typed CON save and applies half damage on a successful save',
+   divineSpark.value===true&&T29.lastFeatureSaveDecision?.success===true&&
+   T29.lastFeatureSaveDecision?.total===15&&sparkTarget.hp===99);
+
+assert('Grid movement retains the Manhattan-distance convention',
   T31.distance({x:1,y:1},{x:2,y:2})===10);
  for(const item of checks)console.log((item.pass?'PASS ':'FAIL ')+item.name+(item.detail?' — '+item.detail:''));
  console.log('\nRESULT '+checks.filter(item=>item.pass).length+'/'+checks.length+' V31 combat interaction assertions passed');
