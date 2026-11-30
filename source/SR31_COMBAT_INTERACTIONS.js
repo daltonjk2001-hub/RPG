@@ -59,6 +59,57 @@ function sr31IsLongRangeAttack(actor){
     (actor?._sr31RangedWeaponAttack===true&&Number(actor._sr31AttackDistance)>0&&
      Number(actor._sr31AttackDistance)>Number(actor._sr31NormalRange||Infinity));
 }
+function sr31WeaponAttackAbility(actor,weapon){
+  const item=WEAPONS?.[weapon]||{};
+  return item.finesse&&mod(actor?.stats?.DEX??10)>mod(actor?.stats?.STR??10)?'DEX':'STR';
+}
+function sr31ApplyTopple(target,actor,weapon){
+  if(!target||!actor||typeof sr29SoloTargetSave!=='function'||typeof sr29Apply!=='function')return false;
+  const ability=sr31WeaponAttackAbility(actor,weapon),dc=8+mod(actor.stats?.[ability]??10)+profBonus();
+  const save=sr29SoloTargetSave(target,'CON',dc);
+  if(save.success){
+    log('Topple: '+target.name+' resists the effect (CON save '+save.total+' vs DC '+dc+').','muted');
+    return {success:true,save,dc};
+  }
+  const applied=sr29Apply(target,'prone',1,'Topple mastery',{sourceId:String(actor.id||actor.name||'weapon-mastery')});
+  if(applied?.applied)log('Topple: '+target.name+' fails its CON save ('+save.total+' vs DC '+dc+') and falls Prone.','goodlog');
+  else if(applied?.immune)log('Topple: '+target.name+' fails its CON save but is immune to Prone.','muted');
+  else log('Topple: '+target.name+' fails its CON save ('+save.total+' vs DC '+dc+'), but Prone was not applied.','muted');
+  return {success:false,save,dc,condition:applied};
+}
+function sr31ApplyCleave(firstTarget,actor,weapon){
+  if(!firstTarget||!actor||actor.cleaveUsed)return false;
+  const origin=sr31ActorPosition(actor),firstPos=firstTarget.pos||firstTarget.position;
+  if(!origin||!firstPos||typeof sr11RollAttack!=='function'||typeof sr25ResolveAttackRecord!=='function')return false;
+  const candidates=Array.isArray(state?.combat?.enemies)?state.combat.enemies:[];
+  for(const other of candidates){
+    if(!other||other===firstTarget||Number(other.hp)<=0||other.mpDead)continue;
+    const secondPos=other.pos||other.position;
+    if(!secondPos||sr31CombatDistance(secondPos,firstPos)>5)continue;
+    const distance=sr31CombatDistance(origin,secondPos),profile=sr31WeaponProfile(actor,distance);
+    if(profile.ranged||!profile.inRange||distance>profile.reach)continue;
+    if(typeof sr11HasLOS==='function'&&!sr11HasLOS(origin,secondPos))continue;
+    actor.cleaveUsed=true;
+    const item=WEAPONS?.[weapon]||{},ability=sr31WeaponAttackAbility(actor,weapon);
+    const abilityModifier=mod(actor.stats?.[ability]??10);
+    const bonus=abilityModifier+profBonus()+(Number(item.bonus)||0)+(Number(actor.attackBuff)||0);
+    const attack=sr11RollAttack(bonus,actor,other,true);
+    const cover=typeof sr11Cover==='function'?sr11Cover(secondPos,origin):0;
+    const targetAC=(Number(other.ac)||10)+cover;
+    const resolution=sr25ResolveAttackRecord(attack,targetAC);
+    log('Cleave follow-up against '+other.name+': d20 '+attack.r+' + '+bonus+' = '+attack.total+' vs AC '+targetAC+'. '+(resolution.critical?'Critical hit.':resolution.success?'Hit.':'Miss.'),resolution.success?'goodlog':'rolllog');
+    if(!resolution.success)return {target:other,attack,resolution,damage:0};
+    const damageDice=item.damage||'1d6';
+    let damage=rollDice(damageDice)+Math.min(0,abilityModifier);
+    if(resolution.critical)damage+=rollDice(damageDice);
+    if(typeof sr7HasCondition==='function'&&sr7HasCondition(other,'petrified'))damage=Math.floor(damage/2);
+    const actual=typeof sr12ApplyDamage==='function'?sr12ApplyDamage(other,Math.max(0,damage),item.damageType||'physical'):(other.hp=Math.max(0,Number(other.hp)||0-Math.max(0,damage)),Math.max(0,damage));
+    log('Cleave deals '+actual+' '+(item.damageType||'weapon')+' damage to '+other.name+(resolution.critical?' (critical hit)':'')+'.','goodlog');
+    if(other.hp<=0)log(other.name+' falls.','goodlog');
+    return {target:other,attack,resolution,damage:actual};
+  }
+  return false;
+}
 function sr31ApplyWeaponMastery(target,actor,weapon,roll,hit,damage){
   if(!target||!actor)return false;
   const mastery=typeof sr29WeaponMasteryFor==='function'?sr29WeaponMasteryFor(actor,weapon):null;
@@ -66,7 +117,8 @@ function sr31ApplyWeaponMastery(target,actor,weapon,roll,hit,damage){
   const priorCharacter=state.character;
   try{
     state.character=actor;
-    if(typeof sr7ApplyMastery==='function')sr7ApplyMastery(target,actor,weapon,true,roll,damage);
+    const masteryResult=mastery==='Topple'?sr31ApplyTopple(target,actor,weapon):mastery==='Cleave'?sr31ApplyCleave(target,actor,weapon):(typeof sr7ApplyMastery==='function'?sr7ApplyMastery(target,actor,weapon,true,roll,damage):null);
+    if(mastery==='Topple'||mastery==='Cleave')actor.lastWeaponMasteryResult=masteryResult;
     else if(mastery==='Vex'){
       actor.vexTarget=target.name;actor.vexAdvantage=true;
       log('Vex: your next attack against '+target.name+' has Advantage.','goodlog');
@@ -144,7 +196,7 @@ if(typeof sr12HeroAction==='function'){
 if(typeof sr12BeginHeroTurn==='function'){
   const sr31PriorBeginHeroTurn=sr12BeginHeroTurn;
   sr12BeginHeroTurn=function(player,...args){
-    if(player?.character)player.character.sr31TurnCount=(Number(player.character.sr31TurnCount)||0)+1;
+    if(player?.character){player.character.sr31TurnCount=(Number(player.character.sr31TurnCount)||0)+1;player.character.cleaveUsed=false;}
     if(player&&state?.combat?.helpedById&&String(state.combat.helpedById)===String(player.id))sr31ClearHelp(state.combat);
     else if(player&&state?.combat?.helpedBy&&!state.combat.helpedById&&String(state.combat.helpedBy)===String(player.name))sr31ClearHelp(state.combat);
     return sr31PriorBeginHeroTurn.call(this,player,...args);
@@ -166,6 +218,7 @@ if(typeof sr10ResetHeroTurn==='function'){
   sr10ResetHeroTurn=function(...args){
     const result=sr31PriorSoloBeginTurn.apply(this,args);
     state.character.sr31TurnCount=(Number(state.character.sr31TurnCount)||0)+1;
+    state.character.cleaveUsed=false;
     return result;
   };
 }
