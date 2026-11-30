@@ -94,6 +94,7 @@ ALLOWLIST = {
     "sr25ResolveAttackRecord": "canonical typed attack-record adapter",
     "sr25ResolveAttackTotal": "canonical typed direct-total attack adapter",
     "sr29SoloStartPlayerGrapple": "active solo Grapple UI route; uses sr11RollAttack plus sr25ResolveAttackRecord for typed hit/critical adjudication (V36-R02 corrected)",
+    "sr31ApplyCleave": "active V31 Cleave follow-up attack; condition-aware sr11RollAttack plus sr25ResolveAttackRecord typed adjudication and reach/target checks (V36-R05 corrected)",
     "sr29SoloShove": "Unarmed Strike Shove saving throw",
     "sr29MpStartGrapple": "active multiplayer Grapple route; uses sr11RollAttack plus sr25ResolveAttackRecord for typed hit/critical adjudication (V36-R01 corrected)",
     "sr29MpResolveGrappleSave": "multiplayer Grapple saving throw",
