@@ -1448,6 +1448,11 @@ function sr29WrapLegacyTeleportCast(sr29PriorLegacyCastSpell){
     if(!sr29ActionEconomyGate(caster,castKind,true))return false;
     const range=sr29PlayerTeleportRange(name,spell),plan=Number.isFinite(range)&&range>0?sr29PlayerTeleportPlan(player,range):null;
     if(!plan){toast('This legacy teleport has no legal visible destination within its supported range.');return false;}
+    // Normalize the selected caster's structured slot progression before any
+    // legacy rendering/save path can migrate the pool and restore its previous count.
+    if(caster&&typeof sr14EnsureCharacter==='function')sr14EnsureCharacter(caster);
+    if(caster&&typeof sr7RecalcSlots==='function'&&Number(caster.spellSlotProgressionVersion)!==3)
+      sr7RecalcSlots(caster,false);
     const resourcesBefore={actionSpent:caster?.actionSpent,bonusActionSpent:caster?.bonusActionSpent};
     const selectedSlot=Number(spell.level)>0&&typeof sr14GetCastSlot==='function'?sr14GetCastSlot(caster,Number(spell.level)):null;
     const selectedSlotLevel=Number(selectedSlot&&typeof selectedSlot==='object'?selectedSlot.level:selectedSlot)||Number(spell.level);
