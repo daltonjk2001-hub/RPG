@@ -1452,6 +1452,8 @@ if(sr29DeathIntegrationTest){
  if(typeof sr29SoloDeathSave==='function')death.deathSave=sr29SoloDeathSave;
  if(typeof sr29SoloClearDowned==='function')death.clearDowned=sr29SoloClearDowned;
  if(typeof sr29SoloDamageAtZero==='function')death.damageAtZero=sr29SoloDamageAtZero;
+ if(typeof sr29SoloAdvanceStableTime==='function')death.advanceStableTime=sr29SoloAdvanceStableTime;
+ if(typeof sr29ContinueLongCastCombatTurn==='function')death.continueLongCastCombatTurn=sr29ContinueLongCastCombatTurn;
 }
 window.__SR35_TEST={
  version:SR35_VERSION,ledgerSchema:SR35_LEDGER_SCHEMA,
