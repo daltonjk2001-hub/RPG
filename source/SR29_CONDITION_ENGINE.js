@@ -1118,8 +1118,9 @@ if(typeof sr133HeroSave==='function'&&!sr133HeroSave.__sr29ConditionSaveModes){
       d2=d1;
     }
     const selected=advantage?Math.max(d1,d2):disadvantage?Math.min(d1,d2):d1;
-    const autoFail=result.autoFail===true||sr29AutoFailSave(target,key);
-    const bonus=Number(result.bonus)||0,cover=Number(result.cover)||0;
+    const autoFail=opts.autoFail===true||result.autoFail===true||sr29AutoFailSave(target,key);
+    const bonus=(Number(result.bonus)||0)+(Number(opts.bonus)||0);
+    const cover=(Number(result.cover)||0)+(Number(opts.coverBonus)||0);
     const dcValue=opts.dc??opts.saveDC??result.dc??attacker?.saveDC;
     const dc=Number.isFinite(Number(dcValue))?Number(dcValue):0;
     const total=result.legendaryResistanceUsed===true?Number(result.total):
@@ -1232,22 +1233,44 @@ function sr29ResolveTargetSavingThrow(target,ability,dc,options={}){
   else if(key==='DEX'&&opts.attacker?.pos&&target?.pos&&typeof sr11Cover==='function'){
     cover=Number(sr11Cover(target.pos,opts.attacker.pos))||0;
   }
-  const sourceStats=target?.stats||target?.abilityScores||{};
-  const normalizedStats={...sourceStats};
+  const targetHadStats=Object.prototype.hasOwnProperty.call(target,'stats');
+  const originalStats=target.stats;
+  const normalizedStats={...(target?.stats||target?.abilityScores||{})};
   if(score!==null)normalizedStats[key]=score;
-  const saveTarget={...target,stats:normalizedStats};
-  const autoFail=opts.autoFail===true||sr29AutoFailSave(target,key);
-  const resolveOptions={
-    ...opts,advantage,disadvantage,autoFail,
-    useLegendaryResistance:opts.useLegendaryResistance!==false
-  };
+  const needsTemporaryStats=!target.stats||typeof target.stats!=='object'||
+    (score!==null&&Number(target.stats[key]??target.stats[key.toLowerCase()])!==score);
+  const autoFail=opts.autoFail===true||sr29AutoFailSave(target,key)||
+    (typeof sr25HasSaveAbility==='function'&&!sr25HasSaveAbility({...target,stats:normalizedStats},key));
+  const chooseToFail=typeof sr25ConsumeNextSavingThrowChoice==='function'
+    ?sr25ConsumeNextSavingThrowChoice(target,opts):opts.chooseToFail===true;
+  const useLegendaryResistance=opts.useLegendaryResistance!==false;
   let resolved;
-  if(typeof sr25ResolveCreatureSavingThrow==='function'){
-    resolved=sr25ResolveCreatureSavingThrow(saveTarget,key,rolls,bonus+cover,targetNumber,resolveOptions);
-  }else{
-    const selected=advantage?Math.max(...rolls):disadvantage?Math.min(...rolls):rolls[0];
-    const total=selected+bonus+cover;
-    resolved={dice:rolls,die:selected,total,success:!autoFail&&total>=targetNumber,autoFail};
+  try{
+    if(needsTemporaryStats)target.stats=normalizedStats;
+    const typedOptions={advantage,disadvantage,autoFail,chooseToFail};
+    resolved=typeof sr25ResolveSavingThrow==='function'
+      ?sr25ResolveSavingThrow(chooseToFail?[]:rolls,bonus+cover,targetNumber,typedOptions)
+      :(()=>{
+        const selected=advantage?Math.max(...rolls):disadvantage?Math.min(...rolls):rolls[0];
+        const total=selected+bonus+cover;
+        return {dice:rolls,die:selected,total,success:!autoFail&&!chooseToFail&&total>=targetNumber,autoFail,chosenToFail:chooseToFail};
+      })();
+    if(!resolved.success&&!resolved.chosenToFail&&useLegendaryResistance&&typeof sr25ConsumeLegendaryResistance==='function'){
+      const resistance=sr25ConsumeLegendaryResistance(target,{inLair:opts.inLair===true});
+      if(resistance.consumed){
+        resolved={
+          ...resolved,success:true,legendaryResistanceUsed:true,
+          legendaryResistanceRemaining:resistance.remainingUses,
+          legendaryResistanceMax:resistance.maxUses,
+          overcameAutoFail:resolved.autoFail===true
+        };
+      }
+    }
+  }finally{
+    if(needsTemporaryStats){
+      if(targetHadStats)target.stats=originalStats;
+      else delete target.stats;
+    }
   }
   return {
     ...resolved,source:'creature',mechanic:'saving-throw',ability:key,dc:targetNumber,
