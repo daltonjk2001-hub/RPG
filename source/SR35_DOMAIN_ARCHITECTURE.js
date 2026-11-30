@@ -47,7 +47,6 @@ const SR35_AUDITED_MUTATORS=Object.freeze([
  'sr29ApplyReincarnateSpecies','sr29ApplyTrueResurrectionEffects','sr29ChangeExhaustion',
  'sr29ClearRevivedState','sr29MultiplayerAdvanceStableTime','sr29SetDraconicAncestry',
  'sr29SoloAdvanceStableTime','sr29SoloClearDowned','sr29SoloDamageAtZero','sr29SoloMarkDowned',
- 'skillCheck','sr14ApplyDerived','sr29FinalRunFeature','srAIContext',
  'sr29TeleportApplyForceDamage','sr30ApplyIndomitable'
 ]);
 const SR35_NON_GAMEPLAY_MUTATORS=Object.freeze([
@@ -68,7 +67,8 @@ const SR35_NON_GAMEPLAY_MUTATORS=Object.freeze([
  'sr34ValidateSpecific','sr14NormalizeConditions','sr3LoadSlot','makeEnemy','sr9MonsterForLevel',
  'sr6RulesPage','sr7SkillCheck','sr15WithClass','sr11RunTests','sr16RunTests',
  'ensure','sr14FeaturePanel','sr14SubclassActions','srGMPage','sr133HeroSave','sr18InferSpellEffect','sr21EnsureLegacy','sr25LegendaryResistanceStatus',
- 'sr29CanonicalAbilityCheck','sr29WrapLegacyTeleportCast','sr30InitIndomitable','sr7RefreshProgression'
+ 'sr29CanonicalAbilityCheck','sr29WrapLegacyTeleportCast','sr29LegacyTeleportCastHandler','sr30InitIndomitable','sr7RefreshProgression',
+ 'skillCheck','sr14ApplyDerived','sr29FinalRunFeature','srAIContext'
 ]);
 const SR35_RESET_POLICY=Object.freeze({
  turn:Object.freeze({action:true,bonusAction:true,reaction:true,movement:true}),
