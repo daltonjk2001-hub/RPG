@@ -1,0 +1,25 @@
+name: AS-06 targeted isolation
+on:
+  push:
+    branches:
+      - "experiment/as06-isolation-4bc52c2"
+permissions:
+  contents: read
+jobs:
+  as06:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out tested branch
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.x"
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - name: Build canonical runtime
+        run: python tools/build_v18.py
+      - name: Run focused V30 attack/save suite
+        run: node tests/solo_realms_v30_p1_attack_save_repair_test.cjs
