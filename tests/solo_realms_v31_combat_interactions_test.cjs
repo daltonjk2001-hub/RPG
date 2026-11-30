@@ -235,6 +235,50 @@ try{
  assert('R06 single-target saveControl consumes Legendary Resistance through the typed creature resolver',
   legendarySave.value===0&&resistantCreature.hp===20&&resistantCreature._sr25LegendaryResistance?.remainingUses===0&&resistantCreature.conditions.length===0);
 
+
+ // R07 multiplayer Hide/Flee now consume canonical typed ability-check results.
+ const mpHideHero=hero('MP Hide',{id:'mp-hide',stats:{STR:10,DEX:30,CON:10,INT:10,WIS:10,CHA:10},proficiencies:['Stealth']});
+ const mpHidePlayer={id:'mp-hide',name:'MP Hide',character:mpHideHero,connected:true};
+ const mpHideTarget={name:'MP Hide Target',hp:20,maxHp:20,ac:10,pos:{x:3,y:1},conditions:[]};
+ installMp({shooter:mpHideHero,helper:hero('MP Hide Helper'),target:mpHideTarget,players:[mpHidePlayer]});
+ const mpHide=withUniforms([1],()=>T31.mpHeroAction(mpHidePlayer,'hide'));
+ assert('R07 multiplayer Hide uses the typed ability-check result without natural-1 auto-failure and still spends the Action',
+  mpHide.value===true&&mpHideHero.actionSpent===true&&mpHideHero.hidden===true&&T31.state.log.some(x=>/Stealth 14 vs DC 12/.test(x.msg||'')));
+
+ const fleeSuccessHero=hero('MP Flee Success',{id:'flee-success',stats:{STR:10,DEX:30,CON:10,INT:10,WIS:10,CHA:10}});
+ const fleeSuccessPlayer={id:'flee-success',name:'MP Flee Success',character:fleeSuccessHero,connected:true};
+ const fleeTarget={name:'Flee Target',hp:20,maxHp:20,ac:10,pos:{x:3,y:1},conditions:[]};
+ installMp({shooter:fleeSuccessHero,helper:hero('Flee Helper'),target:fleeTarget,players:[fleeSuccessPlayer]});
+ const fleeSuccess=withUniforms([5],()=>T31.mpHeroAction(fleeSuccessPlayer,'flee'));
+ assert('R07 multiplayer Flee uses the typed Dexterity check at its fixed DC 15 and preserves encounter-ending success',
+  fleeSuccess.value===true&&T31.state.combat===null&&fleeSuccessHero.actionSpent===false);
+
+ const fleeFailHero=hero('MP Flee Failure',{id:'flee-failure',stats:{STR:10,DEX:10,CON:10,INT:10,WIS:10,CHA:10},conditions:['poisoned']});
+ const fleeFailPlayer={id:'flee-failure',name:'MP Flee Failure',character:fleeFailHero,connected:true};
+ installMp({shooter:fleeFailHero,helper:hero('Flee Helper'),target:fleeTarget,players:[fleeFailPlayer]});
+ const fleeFailure=withUniforms([18,1],()=>T31.mpHeroAction(fleeFailPlayer,'flee'));
+ assert('R07 multiplayer Flee applies condition Disadvantage and spends the Action only on failure',
+  fleeFailure.value===true&&T31.state.combat?.mp?.index===0&&fleeFailHero.actionSpent===true&&T31.state.log.some(x=>/DEX 1 vs DC 15/.test(x.msg||'')));
+
+ // R08 Cunning Action retains its Rogue/bonus-action/visibility gates but
+ // sends Stealth through the same typed check contract.
+ const cunningHero=hero('Cunning Rogue',{id:'cunning-rogue',classId:'Rogue',level:2,classLevels:{Rogue:2},
+  stats:{STR:10,DEX:16,CON:10,INT:10,WIS:10,CHA:10},proficiencies:['Stealth'],bonusActionSpent:false});
+ const cunningPlayer={id:'cunning-rogue',name:'Cunning Rogue',character:cunningHero,connected:true};
+ const concealedTarget={name:'Concealed Target',hp:0,maxHp:20,ac:10,pos:{x:3,y:1},conditions:[]};
+ installMp({shooter:cunningHero,helper:hero('Cunning Helper'),target:concealedTarget,players:[cunningPlayer]});
+ const cunningHide=withUniforms([20],()=>T31.mpHeroAction(cunningPlayer,'cunning-hide'));
+ assert('R08 Rogue Cunning Action Hide uses the typed Stealth result and spends only its Bonus Action',
+  cunningHide.value===true&&cunningHero.bonusActionSpent===true&&cunningHero.actionSpent===false&&cunningHero.hidden===true&&T31.state.log.some(x=>/Stealth 26 \(DC 15\)/.test(x.msg||'')));
+
+ const cunningPoisoned=hero('Poisoned Rogue',{id:'poisoned-rogue',classId:'Rogue',level:2,classLevels:{Rogue:2},
+  stats:{STR:10,DEX:16,CON:10,INT:10,WIS:10,CHA:10},proficiencies:['Stealth'],conditions:['poisoned'],bonusActionSpent:false});
+ const poisonedPlayer={id:'poisoned-rogue',name:'Poisoned Rogue',character:cunningPoisoned,connected:true};
+ installMp({shooter:cunningPoisoned,helper:hero('Cunning Helper'),target:concealedTarget,players:[poisonedPlayer]});
+ const cunningDisadvantage=withUniforms([20,1],()=>T31.mpHeroAction(poisonedPlayer,'cunning-hide'));
+ assert('R08 Cunning Action Hide applies Disadvantage from Poisoned through the typed check service',
+  cunningDisadvantage.value===true&&cunningDisadvantage.used===2&&cunningPoisoned.bonusActionSpent===true&&cunningPoisoned.hidden!==true&&T31.state.log.some(x=>/Stealth 7 \(DC 15\)/.test(x.msg||'')));
+
  assert('Grid movement retains the Manhattan-distance convention',
   T31.distance({x:1,y:1},{x:2,y:2})===10);
  for(const item of checks)console.log((item.pass?'PASS ':'FAIL ')+item.name+(item.detail?' — '+item.detail:''));
