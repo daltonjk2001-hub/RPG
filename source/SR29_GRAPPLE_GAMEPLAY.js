@@ -1503,9 +1503,6 @@ function sr29WrapLegacyTeleportCast(sr29PriorLegacyCastSpell){
   wrapped.__sr29LegacyTeleportAdapter=true;
   return wrapped;
 }
-if(typeof sr12CastSpell==='function')
-  sr12CastSpell=sr29WrapLegacyTeleportCast(sr12CastSpell);
-
 function sr29RepeatSaveAfterDamage(target,amount,rolls=null){
   if(Number(amount)<=0||!target)return {attempted:0,ended:0,failed:0,skipped:0};
   const result=sr29ProcessRepeatSaves(target,'damage',sr29NextDamageEventKey(),rolls);
