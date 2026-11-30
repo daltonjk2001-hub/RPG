@@ -1384,15 +1384,14 @@ try{
  const priorSoloActionHooks={afterPlayerAction:context.afterPlayerAction,render:context.render,save:context.save};
  context.afterPlayerAction=()=>{};context.render=()=>{};context.save=()=>{};
  const r02SoloStart=html.slice(html.indexOf('function sr29SoloStartPlayerGrapple'),html.indexOf('function sr29SoloEscapeGrapple'));
- assert('R02 solo Grapple uses the shared attack-roll producer and typed attack result on the live button path',r02SoloStart.includes('sr11RollAttack(attackBonus,c,e,true)')&&r02SoloStart.includes('sr25ResolveAttackRecord(attack,targetAC)')&&!r02SoloStart.includes('sr7RollD20')&&html.includes("button.dataset.action==='sr29-grapple')sr29SoloStartPlayerGrapple()")&&typeof T.gameplay.soloStartGrapple==='function');
+ assert('R02 solo Grapple uses the shared attack-roll producer and typed attack result on the live button path',r02SoloStart.includes('sr11RollAttack(attackBonus,c,e,true)')&&r02SoloStart.includes('sr25ResolveAttackRecord(attack,targetAC)')&&!r02SoloStart.includes('sr7RollD20')&&html.includes("button.dataset.action==='sr29-grapple')sr29SoloStartPlayerGrapple()")&&typeof T.gameplay.soloStartGrapple==='function'&&typeof T.gameplay.withAfterPlayerAction==='function');
  const priorSoloGrappleState=T18.state;
  const r02Run=(attackRecord,targetAC=12,options={})=>{
   const grappler=actor({id:'r02-grappler',name:'R02 Grappler',classId:'Fighter',level:5,stats:{STR:16,DEX:12,CON:14,INT:10,WIS:10,CHA:10},conditions:options.attackerConditions||[],actionSpent:false,weapon:options.weapon,offHandWeapon:options.offHandWeapon,equipment:options.equipment});
   const target=actor({id:'r02-target',name:'R02 Target',hp:30,maxHp:30,ac:targetAC,size:options.targetSize||'medium',distance:options.distance??5,stats:options.targetStats||{STR:10,DEX:10,CON:10,INT:10,WIS:10,CHA:10},saves:options.targetSaves||{STR:0,DEX:0},conditions:options.targetConditions||[]});
   T18.state={character:grappler,campaign:{},combat:{mp:null,enemies:[target],heroPos:{x:1,y:1}},log:[]};
   let result=null,error=null,attack=null,attackCalls=0,afterCalls=0;
-  const priorAfter=context.afterPlayerAction;
-  context.afterPlayerAction=()=>{afterCalls++;grappler.actionSpent=true;};
+  const actionCompletion=()=>{afterCalls++;grappler.actionSpent=true;};
   const attackProvider=()=>{
    attackCalls++;
    if(Array.isArray(options.dice)){
@@ -1401,10 +1400,9 @@ try{
    }else attack={...attackRecord};
    return attack;
   };
-  try{result=T25.withAttackRoll(attackProvider,()=>T.gameplay.withRenderSuppressed(()=>T.gameplay.soloStartGrapple()));}
+  try{result=T.gameplay.withAfterPlayerAction(actionCompletion,()=>T25.withAttackRoll(attackProvider,()=>T.gameplay.withRenderSuppressed(()=>T.gameplay.soloStartGrapple())));}
   catch(failure){error=failure;}
   const output={grappler,target,result,error,attack,attackCalls,afterCalls,grappled:T.has(target,'grappled'),logs:T18.state.log.map(item=>String(item?.msg??item))};
-  context.afterPlayerAction=priorAfter;
   T18.state=priorSoloGrappleState;
   return output;
  };
