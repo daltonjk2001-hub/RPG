@@ -1,0 +1,220 @@
+{
+  "checksum_algorithm": "SHA-256",
+  "checksum_scope": "Exact bytes of the named repository inputs, combined with their relative paths. This is a distribution-input checksum, not a claim to be an upstream publisher checksum.",
+  "files": [
+    {
+      "bytes": 1175055,
+      "path": "source/solo_realms_v17.js",
+      "sha256": "67ca3800ee7ca7e055cddbbf2ca7fa59537a129da72bc3989ccd08c7c1323c49"
+    },
+    {
+      "bytes": 11180,
+      "path": "source/SR22_SAVE_GUARD.js",
+      "sha256": "531e9f3bcc2a6102ec8923247e50bb07eb55ec170d1cf6fade3d946897acdc55"
+    },
+    {
+      "bytes": 2816,
+      "path": "source/SR22_LEGACY_LEDGER.js",
+      "sha256": "d3058ddd09194716dd28fd9ca4563547eb11f28d7fb3f5d15fd4f3a520e9225a"
+    },
+    {
+      "bytes": 84765,
+      "path": "source/SR18_SYSTEMS_LAYER.js",
+      "sha256": "e0a3bf78c5168e98a14e4c5ffe1210c83df8821057b8a231f933f0e4cd116c7e"
+    },
+    {
+      "bytes": 20208,
+      "path": "source/SR19_DIRECTOR_STUDIO.js",
+      "sha256": "6c21b2462cfa1cf0c5066565cbd3bb91ff145130e74378a614968e7879040a10"
+    },
+    {
+      "bytes": 18613,
+      "path": "source/SR19_REACTIVE_WORLD.js",
+      "sha256": "4d7a5e5be5e153ef658e50ae89033da491af99c7e006049afc12f53edfaff043"
+    },
+    {
+      "bytes": 51066,
+      "path": "source/SR20_GAMEPLAY_ENGINE.js",
+      "sha256": "f1708254af3e92f17e5a6707b43be0276289470f7a9afc8a209bdb7db3230e61"
+    },
+    {
+      "bytes": 1360,
+      "path": "source/SR20_SCREEN_LAYOUT.js",
+      "sha256": "56da37c06b26fa0409eaac96ed2b482192b45a0cacace0b2e2aebd06cc9d0a48"
+    },
+    {
+      "bytes": 38010,
+      "path": "source/SR21_PLAYTEST_HARDENING.js",
+      "sha256": "35e2d1d095402fc83c1910836907a1ef6222a71cbaa34a57f30ec05ca978fc29"
+    },
+    {
+      "bytes": 52560,
+      "path": "source/SR23_DUNGEON_MASTER.js",
+      "sha256": "fc1bd07770ea7c08bbd6b9443452ebcf7626fbb4ed0b428c5b88b1f5eea15c9c"
+    },
+    {
+      "bytes": 26741,
+      "path": "source/SR24_CUSTOM_AI_DM.js",
+      "sha256": "b08a12a21865bf506d52cde395494d880913397397c256b0d0edd885bc7d16ab"
+    },
+    {
+      "bytes": 43522,
+      "path": "source/SR25_RULES_CONTRACT.js",
+      "sha256": "9513cfcc5049bd4d9aeffcddfbfb39b64626b85832903554ab2f413d22eddd5a"
+    },
+    {
+      "bytes": 67955,
+      "path": "source/SR29_CONDITION_ENGINE.js",
+      "sha256": "403cac8ef1626f4371b5d38805bb1d2a5caa16fd0f39395ef0711d83e42ec8dd"
+    },
+    {
+      "bytes": 129151,
+      "path": "source/SR29_GRAPPLE_GAMEPLAY.js",
+      "sha256": "970e3bd6a2f217da87fb57b5ce161afa417ce09122cf82ac1634ebe8558606ca"
+    },
+    {
+      "bytes": 84739,
+      "path": "source/SR29_DEATH_SAVES.js",
+      "sha256": "817cfe0afbd9ae02bf3a299d55ea83f4d332725d00745f103d8d74d75d90797b"
+    },
+    {
+      "bytes": 28828,
+      "path": "source/SR30_ATTACK_SAVE_REPAIR.js",
+      "sha256": "b0bb07fe0146e3eab62017e57e77ec90a879d427660d7e1dd072f5553d6c5980"
+    },
+    {
+      "bytes": 12677,
+      "path": "source/SR31_COMBAT_INTERACTIONS.js",
+      "sha256": "2d7bb509500f05671d53a5a810b0ffb73c2123826b9e08506db85b2c8ce7d3f7"
+    },
+    {
+      "bytes": 40247,
+      "path": "source/SR33_ACTION_TRANSACTIONS.js",
+      "sha256": "5e8b60149cace056b703a323406b9a9c01994f2d78cf990f8b501fdd4d940c80"
+    },
+    {
+      "bytes": 34804,
+      "path": "source/SR34_TYPED_COMMANDS.js",
+      "sha256": "86860453df50e197b85d7d785cd695434aa18a3e28a3d5b06d41a5d4bfb7eb91"
+    },
+    {
+      "bytes": 111894,
+      "path": "source/SR35_DOMAIN_ARCHITECTURE.js",
+      "sha256": "a7981051653c6138f2e993027f31915c97cdd44843d0ff306216952c7a298423"
+    },
+    {
+      "bytes": 59636,
+      "path": "source/SR20_UI_THEME.css",
+      "sha256": "69ac22cf3510b1b84969a0a7138e913213a0d5f19619a6f7ec6c3318ca9cc995"
+    },
+    {
+      "bytes": 1218661,
+      "path": "build-inputs/Solo_Realms_V17_Main.html",
+      "sha256": "b5825462f7c3f02a6b6228c7f1b47ffaee38f74569e3fabe3aa7e85277aa46e3"
+    },
+    {
+      "bytes": 1403,
+      "path": "V18_ATTRIBUTION.md",
+      "sha256": "e784b37a39018a8dcdbb15c03ee264fcc047cb8936cd3ce017e18354b0ca5c50"
+    }
+  ],
+  "import_contract": {
+    "checksum_algorithm": "SHA-256",
+    "checksum_canonicalization": "Recursive lexicographic object-key ordering; array order preserved; UTF-8 bytes hashed with SHA-256.",
+    "checksum_scope": "UTF-8 JSON of the normalized data-only pack with object keys recursively sorted; array order is significant.",
+    "executable_content_allowed": false,
+    "max_pack_bytes": 1048576,
+    "requires_source_version_license_attribution": true,
+    "schema": "solo-realms-content-pack-v1",
+    "user_import_requires_rights_attestation": true
+  },
+  "runtime": {
+    "sha256": "1c940a484dc2fff69c6d9cf482ec0bc7d6ff0b716a30164b13e5e5dded1ea9b8",
+    "version": "35.0.0"
+  },
+  "schema": "solo-realms-content-provenance-v1",
+  "sources": [
+    {
+      "attribution": "Dungeons & Dragons SRD 5.2.1, © 2024 Wizards of the Coast LLC, CC BY 4.0",
+      "bundle_files": [
+        "source/solo_realms_v17.js",
+        "source/SR25_RULES_CONTRACT.js",
+        "source/SR29_CONDITION_ENGINE.js",
+        "V18_ATTRIBUTION.md"
+      ],
+      "bundle_sha256": "359f2d1eb07b07c8ebe892b4814ded15e8b0498d5f932dd5432f61bd7590ed45",
+      "distribution_class": "srd-derived",
+      "license": "CC-BY-4.0",
+      "pack_id": "dnd-srd-5.2.1",
+      "scope": "Rules, spells, equipment, monsters, feats and other adapted SRD content",
+      "source_name": "Dungeons & Dragons System Reference Document",
+      "source_url": "https://www.dndbeyond.com/sources/dnd/srd-5-2-1",
+      "source_version": "5.2.1"
+    },
+    {
+      "attribution": "Community structured-data conversion; underlying SRD 5.2.1 attribution retained",
+      "bundle_files": [
+        "source/solo_realms_v17.js",
+        "V18_ATTRIBUTION.md"
+      ],
+      "bundle_sha256": "a8c82d127e70397b67d7e8a0cf21d54e855b3f369784f738587886d477859588",
+      "distribution_class": "third-party-open",
+      "license": "CC-BY-4.0",
+      "pack_id": "adkinn-srd-5.2.1",
+      "scope": "Structured monster and condition data",
+      "source_name": "adkinn/srd-5.2.1",
+      "source_url": "https://github.com/adkinn/srd-5.2.1",
+      "source_version": "repository mirror; source data attributes SRD 5.2.1 and Open5e"
+    },
+    {
+      "attribution": "Community Markdown conversion of SRD 5.2.1; official SRD remains authoritative",
+      "bundle_files": [
+        "source/solo_realms_v17.js",
+        "V18_ATTRIBUTION.md"
+      ],
+      "bundle_sha256": "a8c82d127e70397b67d7e8a0cf21d54e855b3f369784f738587886d477859588",
+      "distribution_class": "third-party-open",
+      "license": "CC-BY-4.0",
+      "pack_id": "webnoodles-srd-markdown",
+      "scope": "Reference corpus for classes, spells, equipment, feats and rules",
+      "source_name": "webnoodles/dnd-5e24-srd-markdown",
+      "source_url": "https://github.com/webnoodles/dnd-5e24-srd-markdown",
+      "source_version": "repository mirror; SRD 5.2.1 corpus"
+    },
+    {
+      "attribution": "Original Solo Realms software, campaign material and authored additions",
+      "bundle_files": [
+        "source/solo_realms_v17.js",
+        "source/SR22_SAVE_GUARD.js",
+        "source/SR22_LEGACY_LEDGER.js",
+        "source/SR18_SYSTEMS_LAYER.js",
+        "source/SR19_DIRECTOR_STUDIO.js",
+        "source/SR19_REACTIVE_WORLD.js",
+        "source/SR20_GAMEPLAY_ENGINE.js",
+        "source/SR20_SCREEN_LAYOUT.js",
+        "source/SR21_PLAYTEST_HARDENING.js",
+        "source/SR23_DUNGEON_MASTER.js",
+        "source/SR24_CUSTOM_AI_DM.js",
+        "source/SR25_RULES_CONTRACT.js",
+        "source/SR29_CONDITION_ENGINE.js",
+        "source/SR29_GRAPPLE_GAMEPLAY.js",
+        "source/SR29_DEATH_SAVES.js",
+        "source/SR30_ATTACK_SAVE_REPAIR.js",
+        "source/SR31_COMBAT_INTERACTIONS.js",
+        "source/SR33_ACTION_TRANSACTIONS.js",
+        "source/SR34_TYPED_COMMANDS.js",
+        "source/SR35_DOMAIN_ARCHITECTURE.js",
+        "source/SR20_UI_THEME.css",
+        "build-inputs/Solo_Realms_V17_Main.html"
+      ],
+      "bundle_sha256": "118b9ba4795d0fcfa77a4786caf1f0d567f65ba420722efe99473b5e402864bc",
+      "distribution_class": "original",
+      "license": "Repository terms apply; no separate content license is asserted by this registry",
+      "pack_id": "solo-realms-original",
+      "scope": "Original game systems, UI, narrative and campaign additions",
+      "source_name": "Solo Realms project",
+      "source_url": "https://github.com/daltonjk2001-hub/RPG",
+      "source_version": "repository history; per-file Git revision is authoritative"
+    }
+  ]
+}
