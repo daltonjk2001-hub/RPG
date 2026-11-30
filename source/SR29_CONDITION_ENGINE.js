@@ -976,8 +976,8 @@ function sr29CanonicalAbilityCheck(target,skill,dc,options={},fatiguePenalty=0) 
  * same typed ability-check contract as the Director. */
 function sr29LegacySkillCheck(target,skill,dc,context='',options={}) {
   if(!target)return {ok:false,d:null,total:null,bonus:0,dc:Number(dc)||0,mode:'missing-target',skill};
-  const extras=Number(options?.extraBonus)||0,checkOptions={...(options||{})};
-  delete checkOptions.extraBonus;
+  const extras=Number(options?.extraBonus)||0,legacyV8Log=options?.legacyV8===true,checkOptions={...(options||{})};
+  delete checkOptions.extraBonus;delete checkOptions.legacyV8;
   const finalDC=Math.max(5,Math.min(30,Number(dc)+sr7DifficultyShift()));
   const skillProfile=typeof sr21SkillBonus==='function'?sr21SkillBonus(target,skill):{total:0};
   const legacyStealthBonus=String(skill||'').toLowerCase()==='stealth'?(Number(target.stealthBuff)||0):0;
@@ -989,7 +989,8 @@ function sr29LegacySkillCheck(target,skill,dc,context='',options={}) {
   const rollText=result.autoFail?'the required sense is unavailable; the check automatically fails':
     'd20 '+result.roll+(mode==='advantage'?' (advantage)':mode==='disadvantage'?' (disadvantage)':'')+
     ' + '+result.bonus+' = '+result.total;
-  log((context||skill)+': '+rollText+' vs DC '+finalDC+' — '+(success?'SUCCESS':'FAILURE')+'.',success?'goodlog':'badlog');
+  const label=legacyV8Log?((typeof SR8_SKILL_NAMES!=='undefined'&&SR8_SKILL_NAMES[skill])||skill)+' check':(context||skill);
+  log(label+': '+rollText+' vs DC '+finalDC+' — '+(success?'SUCCESS':'FAILURE')+'.',success?'goodlog':'badlog');
   return {ok:success,d:result.roll,total:result.total,bonus:result.bonus,dc:finalDC,mode,skill,
     check:result.check,d20,mechanic:'ability-check',autoFail:result.autoFail===true};
 }
@@ -1000,7 +1001,8 @@ if(typeof sr8RollCheck==='function') {
     if(!c)return sr29PriorV8RollCheck.call(this,skill,dc,context,forcedAdvantage);
     const result=sr29LegacySkillCheck(c,skill,dc,context,{
       advantage:!!forcedAdvantage||!!c.nextCheckAdvantage||!!c.helped,
-      extraBonus:Number(c.nextCheckBonus)||0
+      extraBonus:Number(c.nextCheckBonus)||0,
+      legacyV8:true
     });
     c.nextCheckBonus=0;c.nextCheckAdvantage=false;c.helped=false;
     return result;
