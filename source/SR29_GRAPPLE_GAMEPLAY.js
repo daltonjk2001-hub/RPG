@@ -1512,7 +1512,7 @@ function sr29WrapLegacyTeleportCast(sr29PriorLegacyCastSpell){
     log(`${player.name} completes the legacy teleport at a legal destination ${plan.travelFeet} feet away.`,'rolllog');
     return result;
   };
-  wrapped.__sr29LegacyTeleportAdapter=true;
+  sr29LegacyTeleportCastHandler.__sr29LegacyTeleportAdapter=true;
   return sr29LegacyTeleportCastHandler;
 }
 // The original multiplayer spell resolver is block-scoped inside the legacy
