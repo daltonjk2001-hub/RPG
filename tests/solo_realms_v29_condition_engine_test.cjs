@@ -352,7 +352,8 @@ try{
  const mistyDestinationChoice=T.gameplay.resolvePendingTeleport(mistyPlayer,1,2);
  const mistyDestination=T18.state.combat.heroPos;
  assert('Confirming a destination commits Misty Step, spends one slot and its Bonus Action, and avoids the legacy zero-coordinate position',mistyDestinationChoice===true&&mistyDestination.x===1&&mistyDestination.y===2&&!Object.prototype.hasOwnProperty.call(mistyCaster,'position')&&Number(mistyCaster.spellSlotsByLevel[2])===1&&mistyCaster.bonusActionSpent===true&&mistyCaster.actionSpent!==true&&mistyCaster.spellSlotSpentThisTurn===true&&T.gameplay.pendingTeleport()===null,JSON.stringify({mistyPreflight,mistyDestinationChoice,mistyDestination,legacyPosition:mistyCaster.position,slots:mistyCaster.spellSlotsByLevel,actionSpent:mistyCaster.actionSpent,bonusActionSpent:mistyCaster.bonusActionSpent}));
- mistyCaster.bonusActionSpent=false;mistyCaster.spellSlotSpentThisTurn=false;T18.state.combat.heroPos={x:1,y:3};
+ // The previous no-op transaction restores a JSON snapshot, so reacquire the live actor before starting another cast.
+ mistyCaster=T18.state.character;mistyCaster.bonusActionSpent=false;mistyCaster.spellSlotSpentThisTurn=false;T18.state.combat.heroPos={x:1,y:3};
  const selectedMistyCast=T.gameplay.castSpell({id:'solo',name:'Misty Caster',character:mistyCaster},'Misty Step',null,false,{destination:{x:1,y:2}});
  mistyCaster=T18.state.character;
  const liveMistyCaster=mistyCaster;
