@@ -336,10 +336,10 @@ try{
   crafting:{materials:{}},social:{contacts:[]}},combat:null,log:[]};
  T29.lastLegacySkillCheck=null;
  const v7ScoutResult=withUniforms([7],()=>T35.v7ExploreAction('scout'));
- const v7Typed=T29.lastLegacySkillCheck;
+ const v7ScoutCheck=T29.lastLegacySkillCheck;
  assert('R10 live V7 Exploration Scout uses the typed Perception check and records its discovery',
-  v7ScoutResult.used===1&&v7Typed?.mechanic==='ability-check'&&v7Typed.skill==='Perception'&&
-  v7Typed.dc===12&&v7Typed.d===7&&v7Typed.bonus===5&&v7Typed.ok===true&&
+  v7ScoutResult.used===1&&v7ScoutCheck?.mechanic==='ability-check'&&v7ScoutCheck.skill==='Perception'&&
+  v7ScoutCheck.dc===12&&v7ScoutCheck.d===7&&v7ScoutCheck.bonus===5&&v7ScoutCheck.ok===true&&
   T31.state.campaign.day===2&&T31.state.campaign.exploration?.discoveries?.some(x=>x.kind==='scout'));
 
  const v5DowntimeHero=hero('V5 Downtime Worker',{id:'v5-downtime',classId:'Bard',level:3,
