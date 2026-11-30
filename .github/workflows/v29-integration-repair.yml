@@ -1,0 +1,46 @@
+name: Solo Realms V29 Integration Repair
+on:
+  push:
+    branches: [v29/integration-repair]
+  pull_request:
+    branches: [v35/complete-domain-architecture]
+    paths:
+      - "source/SR29_GRAPPLE_GAMEPLAY.js"
+      - "source/SR35_DOMAIN_ARCHITECTURE.js"
+      - "tests/solo_realms_v27_saving_throw_test.cjs"
+      - "tests/solo_realms_v28_special_saving_throw_test.cjs"
+      - "tests/solo_realms_v29_condition_engine_test.cjs"
+      - "tests/solo_realms_v33_action_transactions_test.cjs"
+      - "tests/solo_realms_v35_resource_reset_test.cjs"
+      - "tools/build_v18.py"
+      - ".github/workflows/v29-integration-repair.yml"
+permissions:
+  contents: read
+jobs:
+  focused-regression:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Build final runtime
+        run: python tools/build_v18.py
+      - name: Protect Dexterity saving-throw regressions
+        run: |
+          node tests/solo_realms_v27_saving_throw_test.cjs
+          node tests/solo_realms_v28_special_saving_throw_test.cjs
+      - name: Run V29 integration regression
+        run: node tests/solo_realms_v29_condition_engine_test.cjs
+      - name: Protect V33 transaction storage regression
+        if: always()
+        run: node tests/solo_realms_v33_action_transactions_test.cjs
+      - name: Protect V35 resource and reset regression
+        if: always()
+        run: node tests/solo_realms_v35_resource_reset_test.cjs

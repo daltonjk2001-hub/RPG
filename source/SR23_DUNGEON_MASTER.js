@@ -450,9 +450,19 @@ function sr23InstallConnectedAdjudication() {
       target: $('sr20-action-target')?.value || ''
     };
     const resolved = typeof sr21ResolveOptions === 'function' ? sr21ResolveOptions(options) : options;
+    // Pin the adjudication proposal to the campaign revision observed before the async request.
+    // A second action committed while the model is responding makes this proposal stale.
+    const actionId = typeof sr20Id === 'function' ? sr20Id() : 'action-' + Date.now();
+    const expectedRevision = typeof sr33Revision === 'function'
+      ? sr33Revision()
+      : Math.max(0, Number(state?.campaign?.sr33?.revision) || 0);
+    resolved.actionId = actionId;
+    resolved.idempotencyKey = actionId;
+    resolved.expectedRevision = expectedRevision;
     if (typeof toast === 'function') toast('The Director is considering the action…');
     sr23RequestModelPlan(action, resolved).then(plan => {
       const outcome = sr23ResolvePlayerAction(action, { ...resolved, directorPlan: plan });
+      if (outcome === false) return;
       if (typeof render === 'function') render();
       if (typeof toast === 'function') {
         toast((outcome.success ? 'Success' : 'Complication') + ' · ' +

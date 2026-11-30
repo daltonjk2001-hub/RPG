@@ -37,14 +37,18 @@ try{
   log:[],combat:null,view:'adventure'
  };
  const campaign=T.ensure(),objective=campaign.objectives.find(x=>x.type==='main');
- const first=T.resolve('I repair the beacon with the spare iron gear',{mode:'campaign',roll:20,dc:5});
+ const resolveAction=context.__SR23_TEST?.resolve||T.resolve;
+ const first=resolveAction('I repair the beacon with the spare iron gear',{mode:'campaign',roll:20,dc:5});
  extra('Multi-step objective records first progress without prematurely awarding legacy',first.success&&objective.progress===1&&objective.status==='active'&&campaign.legacy.completedObjectives===0&&campaign.legacy.renown===0);
- const second=T.resolve('I repair the beacon from the opposite side with the spare gear',{mode:'campaign',roll:20,dc:5});
- extra('Final objective progress completes the quest and awards legacy once',second.success&&objective.progress===2&&objective.status==='completed'&&objective.legacyAwarded===true&&campaign.legacy.completedObjectives===1&&campaign.legacy.renown===10);
- T.resolve('I repair the beacon with the spare iron gear',{mode:'campaign',roll:20,dc:5});
+  const nearDuplicate=resolveAction('I fix the beacon with the spare iron gear',{mode:'campaign',roll:20,dc:5});
+  extra('A paraphrased repeat of the same objective step cannot advance progress twice',nearDuplicate.success&&objective.progress===1&&objective.status==='active'&&campaign.legacy.completedObjectives===0&&campaign.legacy.renown===0);
+  const secondAction='I repair the beacon at the ruined tower by aligning its copper lens';
+  const second=resolveAction('I repair the beacon at the ruined tower by aligning its copper lens',{mode:'campaign',roll:20,dc:5});
+  extra('A distinct objective step completes the quest and awards legacy once',second.success&&objective.progress===2&&objective.status==='completed'&&objective.legacyAwarded===true&&campaign.legacy.completedObjectives===1&&campaign.legacy.renown===10);
+ const repeated=resolveAction('I repair the beacon with the spare iron gear',{mode:'campaign',roll:20,dc:5});
  extra('Repeating a completed objective cannot duplicate its renown or milestone',campaign.legacy.completedObjectives===1&&campaign.legacy.renown===10&&campaign.legacy.milestones.length===1);
  const beforeRest={renown:campaign.legacy.renown,completed:campaign.legacy.completedObjectives,momentum:campaign.momentum,progress:objective.progress};
- const rest=T.resolve('We make camp and rest for the night',{mode:'auto',roll:20});
+ const rest=resolveAction('We make camp and rest for the night',{mode:'auto',roll:20});
  extra('A no-roll long rest advances no objective or legacy progression',rest.noRoll&&campaign.legacy.renown===beforeRest.renown&&campaign.legacy.completedObjectives===beforeRest.completed&&campaign.momentum===beforeRest.momentum&&objective.progress===beforeRest.progress);
  T.state={character:{name:'Returning Hero',level:3,stats:{INT:12},inventory:[]},campaign:{day:12,sr20:{version:'20.0.0',customMigrationField:{keep:true}}},log:[],combat:null};
  const migrated=T.ensure();
