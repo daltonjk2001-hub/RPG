@@ -1457,23 +1457,28 @@ if(typeof sr12CastSpell==='function'){
       if(caster){caster.actionSpent=resourcesBefore.actionSpent;caster.bonusActionSpent=resourcesBefore.bonusActionSpent;}
       return false;
     }
-    if(caster){
-      if(castKind==='bonus-action'){caster.actionSpent=resourcesBefore.actionSpent;caster.bonusActionSpent=true;}
-      else if(castKind==='reaction'){caster.actionSpent=resourcesBefore.actionSpent;caster.bonusActionSpent=resourcesBefore.bonusActionSpent;caster.reactionAvailable=false;}
+    // The nested legacy cast may have crossed a V35 transaction boundary.
+    // Reacquire the authoritative character and player after that boundary;
+    // never debit a stale pre-rollback object reference.
+    const livePlayer=state?.campaign?.multiplayer?.players?.find(item=>String(item?.id)===String(player?.id))||player;
+    const liveCaster=livePlayer?.character||caster;
+    if(liveCaster){
+      if(castKind==='bonus-action'){liveCaster.actionSpent=resourcesBefore.actionSpent;liveCaster.bonusActionSpent=true;}
+      else if(castKind==='reaction'){liveCaster.actionSpent=resourcesBefore.actionSpent;liveCaster.bonusActionSpent=resourcesBefore.bonusActionSpent;liveCaster.reactionAvailable=false;}
       if(Number(spell.level)>0&&castKind!=='reaction'){
         // The pre-V7 legacy utility fallback can set the scalar spent flag
         // without consuming the selected structured slot. Reconcile it once,
         // but never double-charge if the underlying resolver already decremented it.
-        const slotMap=selectedSlotKind==='pact'?caster.pactSlotsByLevel:caster.spellSlotsByLevel;
+        const slotMap=selectedSlotKind==='pact'?liveCaster.pactSlotsByLevel:liveCaster.spellSlotsByLevel;
         const countAfter=Number(slotMap?.[selectedSlotLevel])||0;
         if(selectedSlotLevel>0&&selectedSlotCountBefore>0&&countAfter>=selectedSlotCountBefore){
           slotMap[selectedSlotLevel]=selectedSlotCountBefore-1;
-          if(typeof sr7UpdateSlotTotals==='function')sr7UpdateSlotTotals(caster);
+          if(typeof sr7UpdateSlotTotals==='function')sr7UpdateSlotTotals(liveCaster);
         }
-        caster.spellSlotSpentThisTurn=true;
+        liveCaster.spellSlotSpentThisTurn=true;
       }
     }
-    sr29ApplyPlayerTeleport(player,plan);
+    sr29ApplyPlayerTeleport(livePlayer,plan);
     log(`${player.name} completes the legacy teleport at a legal destination ${plan.travelFeet} feet away.`,'rolllog');
     return result;
   };
