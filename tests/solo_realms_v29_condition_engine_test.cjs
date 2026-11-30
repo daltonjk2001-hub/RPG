@@ -1407,9 +1407,9 @@ try{
   return output;
  };
  const r02Hit=r02Run({r:10,total:16});
- assert('R02 ordinary typed hit reaches the existing creature-save stage and starts Grappled when the target save fails',r02Hit.result===true&&r02Hit.afterCalls===1&&r02Hit.grappler.actionSpent===true&&r02Hit.grappled&&r02Hit.logs.some(message=>message.includes('The target is Grappled.')));
+ assert('R02 ordinary typed hit invokes the attack producer once, reaches the creature-save stage, completes the Action once, and starts Grappled when the target save fails',r02Hit.result===true&&r02Hit.attackCalls===1&&r02Hit.afterCalls===1&&r02Hit.grappler.actionSpent===true&&r02Hit.grappled&&r02Hit.logs.some(message=>message.includes('The target is Grappled.')));
  const r02Miss=r02Run({r:5,total:11});
- assert('R02 ordinary miss spends the Action once and does not roll a target save or apply Grappled',r02Miss.result===true&&r02Miss.afterCalls===1&&r02Miss.grappler.actionSpent===true&&!r02Miss.grappled&&!r02Miss.logs.some(message=>message.includes('save')));
+ assert('R02 ordinary miss invokes the attack producer once, spends the Action once, and does not roll a target save or apply Grappled',r02Miss.result===true&&r02Miss.attackCalls===1&&r02Miss.afterCalls===1&&r02Miss.grappler.actionSpent===true&&!r02Miss.grappled&&!r02Miss.logs.some(message=>message.includes('save')));
  const r02NaturalOne=r02Run({r:1,total:99});
  assert('R02 natural 1 is an automatic miss even when the mocked total exceeds AC',r02NaturalOne.result===true&&r02NaturalOne.afterCalls===1&&!r02NaturalOne.grappled);
  const r02NaturalTwenty=r02Run({r:20,total:1},12,{targetSaves:{STR:30,DEX:30}});
@@ -1422,6 +1422,8 @@ try{
  assert('R02 consumes the Disadvantage-selected attack record for a Poisoned attacker',r02Disadvantage.attack?.dis===true&&r02Disadvantage.attack?.r===4&&r02Disadvantage.attack?.total===10&&!r02Disadvantage.grappled&&r02Disadvantage.afterCalls===1);
  const r02SaveSuccess=r02Run({r:10,total:16},12,{targetSaves:{STR:30,DEX:30}});
  assert('R02 preserves the typed creature-saving-throw result when the target resists a successful hit',r02SaveSuccess.result===true&&!r02SaveSuccess.grappled&&r02SaveSuccess.logs.some(message=>message.includes('resists the grapple')));
+ const r02MissingAbility=r02Run({r:10,total:16},12,{targetStats:{},targetSaves:{}});
+ assert('R02 preserves typed automatic failure when the target lacks the selected Strength/Dexterity save ability score',r02MissingAbility.result===true&&r02MissingAbility.grappled&&r02MissingAbility.logs.some(message=>message.includes('STR save')));
  const r02Invalid=r02Run({r:21,total:100});
  assert('R02 rejects an invalid d20 before Action spending or target saving throws',!!r02Invalid.error&&r02Invalid.afterCalls===0&&!r02Invalid.grappler.actionSpent&&!r02Invalid.grappled);
  const r02NoHand=r02Run({r:10,total:16},12,{weapon:'Dagger',offHandWeapon:'Shortsword'});
