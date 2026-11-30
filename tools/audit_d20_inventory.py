@@ -30,7 +30,7 @@ COMPARISON = re.compile(r"(?:>=|<=|===|!==|(?<![=!<>])>(?![=])|(?<![=!<>])<(?![=
 # bypasses, and superseded/dormant helpers. Allowlisting prevents duplicate scanner
 # noise; it does not mean the path is correct or unreachable.
 ALLOWLIST = {
-    "skillCheck": "ability check",
+    "skillCheck": "active V7/V5 legacy ability-check adapter; total-versus-DC semantics retained but typed result/provenance is missing (V36-R10)",
     "sr7SkillCheck": "active V7 exploration/crafting and legacy skillCheck adapter; typed-metadata gap (V36-R10)",
     "srAIApplyDecision": "legacy Director path; current V23 main action flow is typed",
     "srAIApplyPresetV43": "Director ability check / reroll",
@@ -131,10 +131,10 @@ ALLOWLIST = {
     "sr4HeroAction": "superseded multiplayer action handler",
     "sr137CunningAction": "active Rogue Cunning Action Hide; Stealth d20/DC comparison remains local (V36-R08)",
     "sr131EnemyStep": "monster grapple/escape contested check",
-    "sr131EscapeGrapple": "Athletics/Acrobatics ability check",
+    "sr131EscapeGrapple": "legacy V13 escape helper; active V29 multiplayer routes use canonical ability checks",
     "sr3EnemyStrike": "superseded legacy enemy attack",
     "sr12ClassPower": "active class feature attacks",
-    "sr12HeroAction": "active multiplayer hero action dispatcher",
+    "sr12HeroAction": "active multiplayer dispatcher; Hide/Flee retain local checks; Shove/Grapple routes are intercepted by typed handlers (V36-R07)",
     "sr12MoveHero": "multiplayer movement and opportunity attack",
     "sr29SoloEscapeGrapple": "solo Athletics or Acrobatics ability check",
     "sr133HeroSave": "active typed player-versus-monster saving throw",
