@@ -1427,8 +1427,7 @@ if(typeof render==='function'){
     return result;
   };
 }
-// Adapter factory only: its mutations execute inside the V35-owned sr12CastSpell action.
-// The final installer wraps that action after every module has defined its entry points.
+// Adapter factory: the legacy resolver invokes it through the V35-owned window bridge.
 function sr29WrapLegacyTeleportCast(sr29PriorLegacyCastSpell){
   if(typeof sr29PriorLegacyCastSpell!=='function')return sr29PriorLegacyCastSpell;
   if(sr29PriorLegacyCastSpell.__sr29LegacyTeleportAdapter===true)return sr29PriorLegacyCastSpell;
@@ -1436,12 +1435,8 @@ function sr29WrapLegacyTeleportCast(sr29PriorLegacyCastSpell){
     const canonicalSpell=SRD52_SPELLS?.[name]||null;
     const legacySpell=SR9_SPELLS?.[name]||SPELLS?.[name]||null;
     const spell=canonicalSpell?null:legacySpell;
-    globalThis.__SR29_LAST_LEGACY_TELEPORT_TRACE={entered:true,name:String(name||''),canonicalSpell:!!canonicalSpell,
-      legacySpellKind:String(legacySpell?.kind||''),selectedLegacy:!canonicalSpell&&!!legacySpell,adapterTag:true};
-    if(!spell||spell.kind!=='teleport'){
-      globalThis.__SR29_LAST_LEGACY_TELEPORT_TRACE.bypassed=true;
+    if(!spell||spell.kind!=='teleport')
       return sr29PriorLegacyCastSpell.apply(this,[player,name,allyId,...args]);
-    }
     if(!state?.combat?.mp){toast('This legacy teleport is only supported in tactical multiplayer combat.');return false;}
     const caster=player?.character;
     const castKind=/bonus action/i.test(String(spell.castingTime||(/misty step/i.test(name)?'Bonus Action':'Action')))?'bonus-action':/reaction/i.test(String(spell.castingTime||''))?'reaction':'action';
@@ -1477,9 +1472,6 @@ function sr29WrapLegacyTeleportCast(sr29PriorLegacyCastSpell){
     // never debit a stale pre-rollback object reference.
     const livePlayer=state?.campaign?.multiplayer?.players?.find(item=>String(item?.id)===String(player?.id))||player;
     const liveCaster=livePlayer?.character||caster;
-    const legacyTeleportTrace={playerId:String(player?.id||''),livePlayerId:String(livePlayer?.id||''),livePlayerFound:!!livePlayer,
-      liveCasterId:String(liveCaster?.id||''),spellLevel:Number(spell.level),selectedSlotLevel,selectedSlotKind,
-      selectedSlotCountBefore,slotMapPresent:!!(selectedSlotKind==='pact'?liveCaster?.pactSlotsByLevel:liveCaster?.spellSlotsByLevel)};
     if(liveCaster){
       if(castKind==='bonus-action'){liveCaster.actionSpent=resourcesBefore.actionSpent;liveCaster.bonusActionSpent=true;}
       else if(castKind==='reaction'){liveCaster.actionSpent=resourcesBefore.actionSpent;liveCaster.bonusActionSpent=resourcesBefore.bonusActionSpent;liveCaster.reactionAvailable=false;}
@@ -1503,12 +1495,9 @@ function sr29WrapLegacyTeleportCast(sr29PriorLegacyCastSpell){
           }
         }
         liveCaster.spellSlotSpentThisTurn=true;
-        legacyTeleportTrace.countAfterSpend=Number(slotMap?.[selectedSlotLevel])||0;
       }
     }
-    globalThis.__SR29_LAST_LEGACY_TELEPORT_TRACE=legacyTeleportTrace;
     sr29ApplyPlayerTeleport(livePlayer,plan);
-    legacyTeleportTrace.countAfterTeleport=Number((selectedSlotKind==='pact'?liveCaster?.pactSlotsByLevel:liveCaster?.spellSlotsByLevel)?.[selectedSlotLevel])||0;
     log(`${player.name} completes the legacy teleport at a legal destination ${plan.travelFeet} feet away.`,'rolllog');
     return result;
   };
