@@ -112,7 +112,7 @@ ALLOWLIST = {
     "sr8RollCheck": "active supplementary legacy V8 custom-action form; old nat-1/nat-20 check exception bypasses current ability-check contract (V36-R09)",
     "castSpell": "superseded early spell save handler; final complete spell resolver supersedes it",
     "sr8Esc": "legacy combat d20 helper retained by the final compatibility layer",
-    "sr12SpellDamage": "active MP spell resolver; saveDamage/saveControl override compares save total directly (V36-R06); attack path is typed",
+    "sr12SpellDamage": "active MP spell resolver; final single-target saveDamage/saveControl override uses sr25ResolveCreatureSavingThrow, preserving Dodge Advantage, cover, condition auto-failure and Legendary Resistance (V36-R06 corrected); attack/area paths retain their own typed handling",
     "sr12RunTests": "test-only multiplayer attack fixtures",
     "sr13ProcessEnemyGroup": "V29 multiplayer enemy-group wrapper uses canonical ability check for grapple escape; older fallback is superseded on MP route",
     "sr29SoloTargetSave": "typed solo Grapple/Shove creature saving throw path",
