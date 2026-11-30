@@ -294,6 +294,7 @@ globalThis.__SR31_TEST={
   consumeHelp:sr31ConsumeHelpAdvantage,clearHelp:sr31ClearHelp,applyMastery:sr31WeaponAttackMastery,
   clearExpiredVex:sr31ClearExpiredVex,rollHit:sr31RollHit,rollAttack:sr11RollAttack,
   heroAttack:(...args)=>sr11HeroAttack(...args),mpHeroAttack:(...args)=>sr12HeroAttack(...args),
+  mpHeroAction:(...args)=>sr12HeroAction(...args),cunningAction:(...args)=>sr137CunningAction(...args),
   enemyAttack:(...args)=>sr10EnemyAttack(...args),monsterAction:(...args)=>sr18ResolveMonsterAction(...args),
   beginHeroTurn:(...args)=>sr12BeginHeroTurn(...args),advanceIndex:(...args)=>sr12AdvanceIndex(...args),
   spellDamage:(...args)=>sr12SpellDamage(...args),
