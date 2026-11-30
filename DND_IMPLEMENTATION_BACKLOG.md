@@ -1,8 +1,8 @@
 # Solo Realms — D&D Reference-to-Implementation Backlog
 
 **Document type:** Current implementation audit and dependency-ordered work backlog  
-**Audit baseline:** V34 typed-command-migration branch, stacked on V33 transaction architecture; V34 CI/merge pending  
-**Audit date:** 29 November 2026  
+**Audit baseline:** V33–V35 integrated architecture merged to `main`; V36 source-audit checkpoint branched from `826fe5c82bd4f12da06b317d3777e3cdb1734a93`  
+**Audit date:** 30 November 2026  
 **Rules baseline:** Dungeons & Dragons 2024 Systems Reference Document 5.2.1 for the strict supported profile  
 **Purpose:** Translate the six-pillar D&D Complete Master Reference into evidence-linked Solo Realms work, acceptance criteria, and a safe implementation order.
 
@@ -83,9 +83,9 @@ A work item may move to Implemented only when applicable evidence covers:
 | Director-first action flow | SR23_DUNGEON_MASTER.js and V23_DM_DESIGN.md | Natural-language-first Adventure flow, local no-roll/check planner, feasibility safeguards, multi-step action guards, and bounded memory retrieval exist. Intent coverage remains partial and heuristic in important areas. |
 | Connected AI Director | SR24_CUSTOM_AI_DM.js, worker/src/index.mjs, CUSTOM_AI_DUNGEON_MASTER.md | The Chronicler client, provider adapters, task allowlists, request bounds, server-side secret handling, Turnstile checks, and IP rate limiting are represented. Repository presence and deployment instructions do not prove that a production Worker and private secrets are configured. |
 | Campaign rules profiles | SR25_RULES_CONTRACT.js, V25_RULES_CONTRACT.md | Persisted strict 2024 SRD 5.2.1 and Solo Realms Enhanced profiles, named house-rule switches, typed d20 request/result contracts, and DC provenance exist. Enhanced is not a faithful 2014 rules profile. |
-| D20 resolution | SR25_RULES_CONTRACT.js, V25_D20_RULES_AUDIT.md, V30_ATTACK_SAVE_SOURCE_AUDIT.md, tools/audit_d20_inventory.py | Typed ability-check, saving-throw, and attack semantics exist; V30 repairs the nine named findings and the generated-build scanner rejects newly unclassified AC/DC d20 owners. The full active/legacy source inventory, feature exceptions, contests, and scanner coverage limits remain open. |
-| Attack pipeline | V26_ATTACK_PIPELINE.md, V30_ATTACK_SAVE_SOURCE_AUDIT.md, V31_COMBAT_INTERACTION_REPAIR.md | The inventoried attack-vs-AC paths use typed resolution; V30 direct-total callers preserve typed critical results; V31 combines Advantage/Disadvantage sources and repairs Help, Vex, weapon mastery dispatch, cover, threat, reach, and normal/long/thrown range. Companion/legacy handlers and broader feature-specific effect coverage remain under audit. |
-| Saving throws | V27_SAVING_THROW_PIPELINE.md, V28_SPECIAL_SAVING_THROWS.md, V30_ATTACK_SAVE_SOURCE_AUDIT.md | Typed ordinary/special save paths exist; V30 repairs Parry/natural-20 interaction, Abjure Foes, concentration, Indomitable, Resilient, monster-action DC propagation, and save-options forwarding. Player-facing voluntary-failure UI, complete monster-rest lifecycle, all feature-specific save callers, and spell/monster wording coverage remain partial. |
+| D20 resolution | SR25_RULES_CONTRACT.js, V25_D20_RULES_AUDIT.md, V30_ATTACK_SAVE_SOURCE_AUDIT.md, V36_S0_1_ACTIVE_RULES_DISCREPANCY_AUDIT.md, tools/audit_d20_inventory.py | Typed ability-check, saving-throw, and attack services are integrated and the generated-build scanner rejects unclassified recognized AC/DC d20 owners. V36 S0.1 identified typed-resolver bypass/candidate paths in multiplayer grapple and Dragonborn Breath, plus two retained paths requiring reachability proof. S0.1 remains partial; the lexical scanner is not semantic proof. |
+| Attack pipeline | V26_ATTACK_PIPELINE.md, V30_ATTACK_SAVE_SOURCE_AUDIT.md, V31_COMBAT_INTERACTION_REPAIR.md, V36_S0_1_ACTIVE_RULES_DISCREPANCY_AUDIT.md | The inventoried shared-roll and direct-total paths use typed resolution; V30 preserves direct-total critical results; V31 integrates Help, Vex, Advantage/Disadvantage, weapon mastery, cover, threat, reach and normal/long/thrown range. V36-R01 records the V35-wrapped multiplayer grapple Unarmed Strike's inline AC comparison; companion/legacy reachability and feature-specific effects remain under audit. |
+| Saving throws | V27_SAVING_THROW_PIPELINE.md, V28_SPECIAL_SAVING_THROWS.md, V30_ATTACK_SAVE_SOURCE_AUDIT.md, V36_S0_1_ACTIVE_RULES_DISCREPANCY_AUDIT.md | Typed ordinary/creature/hero save services exist; V30 repairs the named save findings and options forwarding. V36-R03 records Dragonborn Breath's use of the player save adapter against enemy targets as a creature-save integration candidate. Voluntary-failure UI, complete monster-rest reset, and feature-specific save policies remain partial. |
 | Conditions and tactical effects | SR29_CONDITION_ENGINE.js, SR29_GRAPPLE_GAMEPLAY.js, V29_CONDITION_ENGINE.md | Fifteen-condition registry, independent condition instances/durations, legacy migration, Exhaustion, source-aware effects, grapple/shove/push/pull, tactical teleport support, and condition-driven action/movement/attack effects have substantial coverage. The full system remains partial. |
 | Death, revival, and long casting | SR29_DEATH_SAVES.js and V29 condition-engine notes | Solo/multiplayer death-save foundations, revival windows, selected resurrection effects/materials, stable recovery, persisted long casts, and turn-by-turn Magic actions exist. Alternate revival paths, world placement, and live-device continuation remain open. |
 | Character creation and progression | V17 base runtime, SR18 systems layer, SR21 hardening, V25 contract, V29 revival/species integrations | Core class/species/background/level data and tested progression foundations exist. Full 2024 class/subclass/feat/ASI/multiclass feature parity is not established. |
@@ -96,15 +96,11 @@ A work item may move to Implemented only when applicable evidence covers:
 
 ### 3.2 Latest release evidence
 
-On V31 main commit `6f4de9e71dc8daace64ae0621bb37ed97aeae3e3`, the post-merge GitHub Actions runs completed successfully for:
+The V33–V35 architecture stack is merged to `main` in integration commit `a4f128e6477039f9ac22e16b9560e7f5a76a9c40`. The subsequent release-assets publisher commit is `826fe5c82bd4f12da06b317d3777e3cdb1734a93`. The project update reports that the post-merge checks passed. The V35 architecture record also documents successful Node 20 hardening and Node 22 full regression on the integrated candidate head before merge.
 
-- Node.js 22 full regression.
-- Node.js 20 V18 hardening and rebuild/regression.
-- GitHub Pages build and deployment.
+The complete local test command remains **bash tests/run_v18.sh**. It rebuilds the standalone runtime and PWA outputs, synchronizes docs/ from pwa/, checks syntax/build integrity and the generated-runtime d20 inventory, and runs the V18 compatibility suites plus the V20–V35 gameplay, Director, rules, save-integrity, player-journey, layout, gateway, and release-integrity suites.
 
-The complete local test command is **bash tests/run_v18.sh**. It rebuilds the standalone runtime and PWA outputs, synchronizes docs/ from pwa/, checks syntax/build integrity and the generated-runtime d20 inventory, and runs the V18 compatibility suites plus the V20–V31 gameplay, Director, rules, save-integrity, player-journey, layout, gateway, and release-integrity suites.
-
-V30 P1/P2 repairs and V31 combat-interaction repairs are merged in PRs #46–#48. The latest Node 22 full regression (run 974), Node 20 hardening (run 1203), Pages build/deployment (run 71), and post-regression publisher (run 39) all succeeded for this main revision. These results demonstrate automated build and regression success. They do **not** prove every D&D rule is implemented, the AI gateway is deployed with production secrets, Android/touch interactions are reliable, two-device play is correct under real networks, encounters are balanced, or a long campaign is enjoyable.
+The merge and published release do **not** prove every D&D rule is implemented, the AI gateway is deployed with production secrets, Android/touch interactions are reliable, two-device play is correct under real networks, encounters are balanced, or a long campaign is enjoyable. The remaining active-rules caller audit is now tracked as V36 S0.1; see `V36_S0_1_ACTIVE_RULES_DISCREPANCY_AUDIT.md`.
 
 ### 3.3 Architectural constraints that shape the plan
 
@@ -999,12 +995,11 @@ The Complete Master Reference is a research/subject map. For mechanics that affe
 
 ---
 
-**Current recommendation:** Execute S0.1–S0.7 as the first V30 cross-system integration sprint. Finish source inventories, action economy, and damage/effect transactions before broadening the rules catalog or adding autonomous world systems.
+**Current V36 recommendation:** Complete S0.1 only. Reconcile the active rules call paths, confirm or retire the specific candidates in `V36_S0_1_ACTIVE_RULES_DISCREPANCY_AUDIT.md`, and add failing final-runtime scenarios before making gameplay corrections. Stop at that checkpoint; do not start S0.2–S0.5 or another architecture layer until S0.1 is closed.
 
+## V35 — merged domain ledger and remaining architecture boundary
 
-## V35 — remaining P0 architecture work (current implementation branch)
-
-The V35 branch now implements the next architecture increment:
+The merged V35 increment implements:
 
 - A persisted resource/inventory/turn-state domain-event ledger with bounded active/archive storage and fail-closed archive exhaustion.
 - V33 transaction compaction with archived idempotency keys/fingerprints retained as replay guards; new mutations stop rather than silently dropping old guards when archive capacity is exhausted.
@@ -1016,4 +1011,4 @@ The V35 branch now implements the next architecture increment:
 
 **Remaining P0/P1 work is explicitly not closed by V35:** pure deterministic effect handlers have not replaced every legacy effect owner; the mutation scanner is lexical rather than a semantic proof; not every ad-hoc DC/rules caller and house-rule consumer has been individually verified; there is no faithful 2014 profile; user rights attestation is not legal verification; account identity, host migration, production two-device reconnect/concurrency tests and human playtests remain open. Review [V35_DOMAIN_ARCHITECTURE.md](V35_DOMAIN_ARCHITECTURE.md), [V35_ACTIVE_MUTATION_INVENTORY.md](V35_ACTIVE_MUTATION_INVENTORY.md) and [V35_CONTENT_PROVENANCE.md](V35_CONTENT_PROVENANCE.md).
 
-The source audit and full regression are part of `tests/run_v18.sh`; do not call this milestone complete until Node 20 hardening, Node 22 full regression and release integrity have passed on the final branch head.
+The source audit and full regression are part of `tests/run_v18.sh`. V35 is merged; its remaining architectural limits are open follow-on work, not a pending merge gate. V36 S0.1 is being tracked separately on its own branch, with no gameplay changes in this checkpoint.
