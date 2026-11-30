@@ -95,7 +95,7 @@ ALLOWLIST = {
     "sr25ResolveAttackTotal": "canonical typed direct-total attack adapter",
     "sr29SoloStartPlayerGrapple": "active solo Grapple UI route; uses sr11RollAttack plus sr25ResolveAttackRecord for typed hit/critical adjudication (V36-R02 corrected)",
     "sr29SoloShove": "Unarmed Strike Shove saving throw",
-    "sr29MpStartGrapple": "active multiplayer Grapple route; sr11RollAttack record manually compared to AC (V36-R01)",
+    "sr29MpStartGrapple": "active multiplayer Grapple route; uses sr11RollAttack plus sr25ResolveAttackRecord for typed hit/critical adjudication (V36-R01 corrected)",
     "sr29MpResolveGrappleSave": "multiplayer Grapple saving throw",
     "sr29MpMonsterAction": "monster grapple action attack/save",
     "sr29MpMonsterAttack": "monster grapple action attack/save",
