@@ -1190,8 +1190,10 @@ function sr29ResolveTargetSavingThrow(target,ability,dc,options={}){
     };
   }
 
-  const effects=typeof sr18ActiveEffect==='function'?sr18ActiveEffect(target):
-    (Array.isArray(target.activeEffects)?target.activeEffects.filter(effect=>effect&&Number(effect.rounds)!==0):[]);
+  const primaryEffects=typeof sr18ActiveEffect==='function'?sr18ActiveEffect(target):[];
+  const storedEffects=Array.isArray(target.activeEffects)?target.activeEffects.filter(effect=>
+    effect&&(!Number.isFinite(Number(effect.rounds))||Number(effect.rounds)!==0)): [];
+  const effects=[...new Set([...(Array.isArray(primaryEffects)?primaryEffects:[]),...storedEffects])];
   const hasAdvantage=opts.advantage===true||opts.saveAdvantage===true||opts.mode==='advantage'||
     (key==='DEX'&&target.dodging===true&&Number(target.speed??target.movement??30)!==0)||
     effects.some(effect=>effect?.saveAdvantage===true);
@@ -1250,7 +1252,7 @@ function sr29ResolveTargetSavingThrow(target,ability,dc,options={}){
   return {
     ...resolved,source:'creature',mechanic:'saving-throw',ability:key,dc:targetNumber,
     targetNumber,targetType:'difficulty-class',roll:resolved.die,
-    bonus,cover,modifier:bonus+cover,autoFail:resolved.autoFail===true
+    advantage,disadvantage,bonus,cover,modifier:bonus+cover,autoFail:resolved.autoFail===true
   };
 }
 
