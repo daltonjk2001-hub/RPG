@@ -1434,12 +1434,16 @@ sr10ResetHeroTurn=function(...args){
  }
  return result;
 };
-// The legacy V29 spell source may be loaded before the multiplayer cast
-// entry point exists. Install its adapter at the final V35 boundary, before
-// V35 wraps the command in the campaign transaction owner.
-if(typeof sr12CastSpell==='function'&&typeof sr29WrapLegacyTeleportCast==='function')
- sr12CastSpell=sr29WrapLegacyTeleportCast(sr12CastSpell);
 sr35InstallMutationBoundary();
+// Install the legacy teleport adapter after all modules have defined the active
+// multiplayer cast handler. Give the adapter its own V35 transaction owner so
+// slot, Bonus Action, position and log changes commit atomically.
+if(typeof sr12CastSpell==='function'&&typeof sr29WrapLegacyTeleportCast==='function'){
+ const adapted=sr29WrapLegacyTeleportCast(sr12CastSpell);
+ sr12CastSpell=sr35WrapMutation(adapted,'multiplayer.legacy-teleport-cast',
+  args=>args?.[0]?.character||state?.character,null,
+  args=>({spellName:String(args?.[1]||''),playerId:String(args?.[0]?.id||'')}));
+}
 // V29 publishes its test surface before later adapters are installed.
 // Refresh only the handlers whose integration boundary changes the behavior
 // exercised by the V29 combat/spell regression fixtures.
