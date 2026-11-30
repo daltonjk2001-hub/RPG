@@ -427,13 +427,23 @@ function sr25ResolveCreatureSavingThrow(target, ability, rolls, modifier, dc, op
   if (options.useLegendaryResistance !== undefined && typeof options.useLegendaryResistance !== 'boolean') {
     throw new Error('Legendary Resistance selection must be a boolean.');
   }
+  const trace={targetId:String(target?.id||''),sameBefore:state?.character===target};
   const chooseToFail = sr25ConsumeNextSavingThrowChoice(target, options);
+  trace.sameAfterChoice=state?.character===target;
   const autoFail = options.autoFail === true || !sr25HasSaveAbility(target, ability);
+  trace.sameAfterAutoFail=state?.character===target;
   const result = sr25ResolveSavingThrow(chooseToFail ? [] : rolls, modifier, dc, {
     ...options, autoFail, chooseToFail
   });
-  if (result.success || result.chosenToFail || options.useLegendaryResistance !== true) return result;
+  trace.sameAfterD20=state?.character===target;
+  if (result.success || result.chosenToFail || options.useLegendaryResistance !== true) {
+    if(globalThis.__SR25_TEST)globalThis.__SR25_TEST.lastCreatureSaveIdentity=trace;
+    return result;
+  }
   const resistance = sr25ConsumeLegendaryResistance(target, options);
+  trace.sameAfterResistance=state?.character===target;
+  trace.resistanceConsumed=resistance.consumed===true;
+  if(globalThis.__SR25_TEST)globalThis.__SR25_TEST.lastCreatureSaveIdentity=trace;
   if (!resistance.consumed) return result;
   return {
     ...result,
