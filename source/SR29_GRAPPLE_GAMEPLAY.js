@@ -1439,6 +1439,11 @@ if(typeof sr12CastSpell==='function'){
     const range=sr29PlayerTeleportRange(name,spell),plan=Number.isFinite(range)&&range>0?sr29PlayerTeleportPlan(player,range):null;
     if(!plan){toast('This legacy teleport has no legal visible destination within its supported range.');return false;}
     const resourcesBefore={actionSpent:caster?.actionSpent,bonusActionSpent:caster?.bonusActionSpent};
+    const selectedSlot=Number(spell.level)>0&&typeof sr14GetCastSlot==='function'?sr14GetCastSlot(caster,Number(spell.level)):null;
+    const selectedSlotLevel=Number(selectedSlot&&typeof selectedSlot==='object'?selectedSlot.level:selectedSlot);
+    const selectedSlotKind=selectedSlot&&typeof selectedSlot==='object'&&selectedSlot.kind==='pact'?'pact':'regular';
+    const selectedSlotMap=selectedSlotKind==='pact'?caster?.pactSlotsByLevel:caster?.spellSlotsByLevel;
+    const selectedSlotCountBefore=Number(selectedSlotMap?.[selectedSlotLevel])||0;
     const spellTable=SR9_SPELLS?.[name]?SR9_SPELLS:SPELLS,originalSpell=spellTable[name];
     const utilitySpell={...originalSpell,kind:'utility'};
     // Reuse the legacy spell's slot, concentration and action flow, but suppress its
@@ -1455,7 +1460,18 @@ if(typeof sr12CastSpell==='function'){
     if(caster){
       if(castKind==='bonus-action'){caster.actionSpent=resourcesBefore.actionSpent;caster.bonusActionSpent=true;}
       else if(castKind==='reaction'){caster.actionSpent=resourcesBefore.actionSpent;caster.bonusActionSpent=resourcesBefore.bonusActionSpent;caster.reactionAvailable=false;}
-      if(Number(spell.level)>0&&castKind!=='reaction')caster.spellSlotSpentThisTurn=true;
+      if(Number(spell.level)>0&&castKind!=='reaction'){
+        // The pre-V7 legacy utility fallback can set the scalar spent flag
+        // without consuming the selected structured slot. Reconcile it once,
+        // but never double-charge if the underlying resolver already decremented it.
+        const slotMap=selectedSlotKind==='pact'?caster.pactSlotsByLevel:caster.spellSlotsByLevel;
+        const countAfter=Number(slotMap?.[selectedSlotLevel])||0;
+        if(selectedSlotLevel>0&&selectedSlotCountBefore>0&&countAfter>=selectedSlotCountBefore){
+          slotMap[selectedSlotLevel]=selectedSlotCountBefore-1;
+          if(typeof sr7UpdateSlotTotals==='function')sr7UpdateSlotTotals(caster);
+        }
+        caster.spellSlotSpentThisTurn=true;
+      }
     }
     sr29ApplyPlayerTeleport(player,plan);
     log(`${player.name} completes the legacy teleport at a legal destination ${plan.travelFeet} feet away.`,'rolllog');
