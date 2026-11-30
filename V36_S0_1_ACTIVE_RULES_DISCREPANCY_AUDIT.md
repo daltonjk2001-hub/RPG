@@ -3,7 +3,7 @@
 **Status:** Partial source-audit checkpoint; confirmed live bypasses are recorded, but S0.1 is not closed.  
 **Branch:** `v36/s0-1-rules-authority-audit`  
 **Audit baseline:** `main` at `826fe5c82bd4f12da06b317d3777e3cdb1734a93`; V33–V35 integration merge `a4f128e6477039f9ac22e16b9560e7f5a76a9c40`.  
-**Scope:** Trace final-runtime d20/check/save/attack paths, distinguish live routes from retained helpers, and classify callers that bypass the typed rules services. **No gameplay source was changed.**
+**Scope:** Trace final-runtime d20/check/save/attack paths, distinguish live routes from retained helpers, and classify callers that bypass the typed rules services. R01 received one isolated gameplay correction on this branch; the other discrepancy routes remain untouched.
 
 This checkpoint extends the initial V36 source review. V33–V35 add transaction, typed-command, and domain-operation boundaries; those boundaries do not automatically convert every wrapped legacy handler into a typed rules-resolution path.
 
@@ -32,15 +32,15 @@ The strict rules profile remains `dnd-2024-srd-5.2.1`. `solo-realms-v24-enhanced
 
 These findings identify a live route and a rules-resolution gap. A typed-resolver bypass does not automatically prove that every present-day outcome is numerically wrong; the tests below are required to prove parity and preserve feature behavior during correction.
 
-### V36-R01 — Multiplayer Grapple initiation manually adjudicates its Unarmed Strike
+### V36-R01 — Multiplayer Grapple initiation (corrected on this branch)
 
 **Source:** `source/SR29_GRAPPLE_GAMEPLAY.js`, `sr29MpStartGrapple`.  
 **Reachability:** The V13.1 multiplayer action handler dispatches the Grapple action to this function. V35 wraps the operation as `combat.grapple.start`. The function is therefore not just a retained definition.  
-**Observed route:** It obtains an attack roll from `sr11RollAttack`, calculates target AC, then uses an inline natural-1/natural-20 and total-versus-AC comparison. It does not consume a typed `sr25ResolveAttackRecord` result.
+**Original observed route:** It obtained an attack roll from `sr11RollAttack`, calculated target AC, then made an inline natural-1/natural-20 and total-versus-AC comparison rather than consuming the typed `sr25ResolveAttackRecord` result.
 
-The current inline comparison preserves the basic attack hit rule. The gap is that this live attack bypasses the common typed result, critical metadata, and rules provenance contract. Attack exceptions or downstream consumers can diverge.
+**Branch correction:** `sr29MpStartGrapple` now calls `sr25ResolveAttackRecord(attack,targetAC)` and takes both hit/miss and critical metadata from that typed result. The existing attack-roll producer still owns roll generation and condition/feature modifiers; the existing action spending and pending Grapple saving-throw challenge remain downstream of the typed decision.
 
-**Required final-runtime cases:** natural 1, natural 20, ordinary hit/miss, Advantage/Disadvantage, condition modifiers, target AC, action spending, and consistency between the attack record and the resulting Grapple state.
+**Final-runtime regression coverage:** The test invokes the multiplayer `heroAction` wrapper used by the live dispatch path. Fixed-die cases cover natural 1, natural 20, ordinary hit/miss, actual target AC, Advantage against a Restrained target, Disadvantage for a Poisoned attacker, malformed d20 rejection, Action spending, and pending challenge creation. Current branch head `6a4405d365d0848e9716f8502ed4ca8ce4e572cd` passed full regression #1013 and V18 hardening #1400; the V29 suite reports 474/474 assertions passed.
 
 ### V36-R02 — Solo Grapple initiation uses a raw d20 and manual AC comparison
 
@@ -129,12 +129,12 @@ These are important exclusions: their old source bodies still appear in the gene
 1. Finish an exhaustive, caller-by-caller inventory of every recognized and unrecognized d20 producer in the final generated runtime. Include player, monster, companion, spell, feature, opportunity, check, save, contest, death-save, and condition-triggered sources.
 2. Trace all legacy entry points still exposed by navigation, panels, forms, class-feature buttons, and multiplayer messages. The current list records confirmed live cases, not proof that no other legacy route remains.
 3. For each active route, record its rules profile, mechanic, ability/skill, DC source, modifier sources, advantage state, auto-success/auto-failure policy, rerolls, bonus dice, critical treatment, Legendary Resistance policy, action/resource cost, and result consumer.
-4. Add deterministic final-runtime regression scenarios for R01/R02 and R05–R11 before any gameplay changes. Tests must exercise the final UI/dispatcher/wrapper path, not only a pure helper.
+4. Add deterministic final-runtime regression scenarios one route at a time. R01 now has an isolated typed-resolution correction and passing final-runtime coverage. R02 and R05–R11 still need their seeded scenarios before their respective gameplay fixes; tests must exercise the final UI/dispatcher/wrapper path, not only a pure helper.
 5. Keep R03 (dormant) and R04 (superseded) out of the active defect list unless new reachability evidence changes their disposition.
 6. Re-run the generated-runtime inventory and its self-test after scanner/document updates. Then run `bash tests/run_v18.sh` and inspect the PR's full regression and hardening checks on the exact branch head.
 
 ## S0.1 checkpoint decision
 
-**S0.1 remains Partial and open.** The current source review has confirmed live bypasses in solo/multiplayer Grapple initiation, Topple/Cleave mastery follow-ups, multiplayer saveDamage/saveControl spells, multiplayer Hide/Flee, Rogue Cunning Action Hide, the retained V8 custom-action form, V7/V5 legacy skill checks, and the V5 Tactics-page Shove route. The audit also retires several false positives by proving their current dispatch is typed or superseded.
+**S0.1 remains Partial and open.** R01 multiplayer Grapple was a confirmed live bypass and is corrected on this branch. The remaining confirmed live bypasses are R02 solo Grapple, R05 Topple/Cleave mastery follow-ups, R06 multiplayer single-target spell saves, R07–R08 multiplayer Hide/Flee and Rogue Cunning Action Hide, R09 the supplementary V8 custom-action form, R10 active V7/V5 legacy skill checks, and R11 the V5 Tactics-page Shove route. The audit also retires several false positives by proving their current dispatch is typed or superseded.
 
-No gameplay source was changed. The d20 scanner remains a lexical guard and the caller inventory is not yet exhaustive. Do not begin S0.2–S0.5 or modify gameplay behavior until the remaining callers are mapped and the seeded final-runtime regression plan is in place.
+The R01 fix and its final-runtime regression matrix are isolated to the multiplayer Grapple path; no other gameplay route was changed. The d20 scanner remains a lexical guard and the caller inventory is not yet exhaustive. Continue one route at a time; do not begin S0.2–S0.5 or another architecture layer until the remaining callers are mapped and S0.1 closes.
