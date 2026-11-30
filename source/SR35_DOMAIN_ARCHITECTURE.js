@@ -1195,7 +1195,7 @@ function sr35InstallMutationBoundary(){
  sr29SoloDamageAtZero=wrap('death.damage-at-zero',sr29SoloDamageAtZero,()=>state?.character,args=>({amount:Number(args[0])||0}));
  sr29SoloMarkDowned=wrap('death.mark-downed',sr29SoloMarkDowned,()=>state?.character);
  sr29TeleportApplyForceDamage=wrap('spell.teleport.force-damage',sr29TeleportApplyForceDamage,args=>args[0]?.character||args[0],args=>({amount:Number(args[1])||0,asHero:args[2]===true}));
- sr30ApplyIndomitable=wrap('class-feature.indomitable.reroll',sr30ApplyIndomitable,args=>args[1],args=>({ability:String(args[2]||'')}));
+ sr35Wrap('sr30ApplyIndomitable','class-feature.indomitable.reroll',null,args=>({ability:String(args[2]||'')}),args=>args[1]);
  // sr133HeroSave is a pure d20 resolver; only actual Indomitable resource use is transacted.
 }
 function sr35InstallRulesBoundary(){
