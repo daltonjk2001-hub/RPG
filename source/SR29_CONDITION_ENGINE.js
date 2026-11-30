@@ -1221,8 +1221,10 @@ function sr29ResolveTargetSavingThrow(target,ability,dc,options={}){
   }
   const explicitBonus=sr29TargetSaveExplicitBonus(target,key);
   const score=sr29TargetSaveAbilityScore(target,key);
+  const exhaustion=Math.max(0,Math.min(6,Math.floor(Number(target?.exhaustion)||0)));
   let bonus=Number.isFinite(Number(opts.bonusOverride))?Number(opts.bonusOverride):
     (explicitBonus!==null?explicitBonus:(score===null?0:sr25AbilityModifier(score)));
+  bonus-=2*exhaustion;
   if(opts.applyEffects!==false){
     for(const effect of effects){
       if(['save','attackSave'].includes(String(effect?.bonusType||''))){
