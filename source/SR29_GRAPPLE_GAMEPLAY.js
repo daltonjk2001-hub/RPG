@@ -1472,8 +1472,17 @@ if(typeof sr12CastSpell==='function'){
         const slotMap=selectedSlotKind==='pact'?liveCaster.pactSlotsByLevel:liveCaster.spellSlotsByLevel;
         const countAfter=Number(slotMap?.[selectedSlotLevel])||0;
         if(selectedSlotLevel>0&&selectedSlotCountBefore>0&&countAfter>=selectedSlotCountBefore){
-          slotMap[selectedSlotLevel]=selectedSlotCountBefore-1;
-          if(typeof sr7UpdateSlotTotals==='function')sr7UpdateSlotTotals(liveCaster);
+          // Use the canonical V7 slot consumer so the structured pool and its
+          // scalar compatibility totals stay in sync. Recomputing totals from
+          // legacy scalar fields here can silently refill the just-spent slot.
+          if(typeof sr7ConsumeCastSlot==='function')
+            sr7ConsumeCastSlot(liveCaster,{level:selectedSlotLevel,kind:selectedSlotKind});
+          const afterCanonicalSpend=Number(slotMap?.[selectedSlotLevel])||0;
+          if(afterCanonicalSpend>=selectedSlotCountBefore){
+            slotMap[selectedSlotLevel]=selectedSlotCountBefore-1;
+            if(selectedSlotKind==='regular'&&Number.isFinite(Number(liveCaster.spellSlots)))
+              liveCaster.spellSlots=Math.max(0,Number(liveCaster.spellSlots)-1);
+          }
         }
         liveCaster.spellSlotSpentThisTurn=true;
       }
