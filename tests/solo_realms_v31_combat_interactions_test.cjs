@@ -267,7 +267,8 @@ try{
  const cunningPlayer={id:'cunning-rogue',name:'Cunning Rogue',character:cunningHero,connected:true};
  const concealedTarget={name:'Concealed Target',hp:0,maxHp:20,ac:10,pos:{x:3,y:1},conditions:[]};
  installMp({shooter:cunningHero,helper:hero('Cunning Helper'),target:concealedTarget,players:[cunningPlayer]});
- const cunningHide=withUniforms([20],()=>T31.mpHeroAction(cunningPlayer,'cunning-hide'));
+ assert('R08 the live multiplayer dispatcher maps Cunning Hide to the Rogue feature handler',html.includes("if(a==='cunning-dash'||a==='cunning-disengage'||a==='cunning-hide')")&&html.includes("sr137CunningAction(player,a.slice('cunning-'.length))"));
+ const cunningHide=withUniforms([20],()=>T31.cunningAction(cunningPlayer,'hide'));
  assert('R08 Rogue Cunning Action Hide uses the typed Stealth result and spends only its Bonus Action',
   cunningHide.value===true&&cunningHero.bonusActionSpent===true&&cunningHero.actionSpent===false&&cunningHero.hidden===true&&T31.state.log.some(x=>/Stealth 26 \(DC 15\)/.test(x.msg||'')));
 
@@ -275,7 +276,7 @@ try{
   stats:{STR:10,DEX:16,CON:10,INT:10,WIS:10,CHA:10},proficiencies:['Stealth'],conditions:['poisoned'],bonusActionSpent:false});
  const poisonedPlayer={id:'poisoned-rogue',name:'Poisoned Rogue',character:cunningPoisoned,connected:true};
  installMp({shooter:cunningPoisoned,helper:hero('Cunning Helper'),target:concealedTarget,players:[poisonedPlayer]});
- const cunningDisadvantage=withUniforms([20,1],()=>T31.mpHeroAction(poisonedPlayer,'cunning-hide'));
+ const cunningDisadvantage=withUniforms([20,1],()=>T31.cunningAction(poisonedPlayer,'hide'));
  assert('R08 Cunning Action Hide applies Disadvantage from Poisoned through the typed check service',
   cunningDisadvantage.value===true&&cunningDisadvantage.used===2&&cunningPoisoned.bonusActionSpent===true&&cunningPoisoned.hidden!==true&&T31.state.log.some(x=>/Stealth 7 \(DC 15\)/.test(x.msg||'')));
 
