@@ -619,6 +619,36 @@ function sr31WeaponProfile(actor,distance=0){
             )
         base = base.replace(old_check, new_check)
 
+    # V36-R07 — multiplayer Hide and Flee keep their game-defined DCs and
+    # action consequences but consume typed canonical ability-check results.
+    mp_hide_check = "case'hide':{const roll=die(20)+skillBonus('Stealth');c.actionSpent=true;if(roll>=12){"
+    if base.count(mp_hide_check) != 1:
+        raise SystemExit("Expected one live multiplayer Hide check in sr12HeroAction.")
+    base = base.replace(
+        mp_hide_check,
+        "case'hide':{const check=sr29CanonicalAbilityCheck(c,'Stealth',12,{bonusOverride:skillBonus('Stealth')}),roll=check.total;c.actionSpent=true;if(check.success){",
+        1,
+    )
+    mp_flee_check = "case'flee':{const roll=die(20)+mod(player.character.stats.DEX);if(roll>=15){"
+    if base.count(mp_flee_check) != 1:
+        raise SystemExit("Expected one live multiplayer Flee check in sr12HeroAction.")
+    base = base.replace(
+        mp_flee_check,
+        "case'flee':{const check=sr29CanonicalAbilityCheck(c,'DEX',15,{bonusOverride:mod(c.stats.DEX)}),roll=check.total;if(check.success){",
+        1,
+    )
+
+    # V36-R08 — Rogue Cunning Action Hide keeps its concealment and bonus-action
+    # gates, while Stealth adjudication is routed through the typed check service.
+    cunning_hide_check = "const roll=die(20)+skillBonus('Stealth');c.bonusActionSpent=true;\\n      if(roll>=15){"
+    if base.count(cunning_hide_check) != 1:
+        raise SystemExit("Expected one Cunning Action Hide local Stealth comparison.")
+    base = base.replace(
+        cunning_hide_check,
+        "const check=sr29CanonicalAbilityCheck(c,'Stealth',15,{bonusOverride:skillBonus('Stealth')}),roll=check.total;c.bonusActionSpent=true;\\n      if(check.success){",
+        1,
+    )
+
     # A monster can attack an Unconscious hero at 0 HP. Do not stop the
     # active V11 monster action or turn dispatcher merely because the hero is down.
     solo_v11_attack_guard = "const c=state.character;if(!e||c.hp<=0)return;"
