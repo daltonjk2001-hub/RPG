@@ -97,6 +97,18 @@ try{
  assert('Shared creature-save resolver preserves automatic failure even on a natural 20',
   sharedAutoFail.autoFail===true&&sharedAutoFail.die===20&&sharedAutoFail.success===false,
   JSON.stringify(sharedAutoFail));
+ const sharedExhaustedMonster=actor({id:'shared-exhausted-monster',stats:{STR:10,DEX:10,CON:10,INT:10,WIS:14,CHA:10},exhaustion:2});
+ const sharedExhaustionSave=T.resolveTargetSavingThrow(sharedExhaustedMonster,'WIS',15,{rolls:[15]});
+ assert('Shared creature-save resolver applies the 2024 -2-per-level Exhaustion penalty to saving throws',
+  sharedExhaustionSave.bonus===-2&&sharedExhaustionSave.total===13&&sharedExhaustionSave.success===false,
+  JSON.stringify(sharedExhaustionSave));
+ const sharedChooseFailMonster=actor({id:'shared-voluntary-fail-monster',stats:{STR:10,DEX:10,CON:10,INT:10,WIS:10,CHA:10},
+  _sr25NextSaveChoice:'fail'});
+ const sharedVoluntaryFailure=T.resolveTargetSavingThrow(sharedChooseFailMonster,'WIS',10);
+ assert('Shared creature-save resolver honors a queued voluntary failure without rolling or allowing Legendary Resistance',
+  sharedVoluntaryFailure.chosenToFail===true&&sharedVoluntaryFailure.dice.length===0&&
+  sharedChooseFailMonster._sr25NextSaveChoice===undefined&&sharedVoluntaryFailure.legendaryResistanceUsed!==true,
+  JSON.stringify(sharedVoluntaryFailure));
  const sharedLegendaryMonster=actor({id:'shared-legendary-monster',stats:{STR:10,DEX:10,CON:10,INT:10,WIS:10,CHA:10},
   special_abilities:[{name:'Legendary Resistance (1/Day)',desc:'If the creature fails a saving throw, it can choose to succeed instead.'}],
   legendaryResistanceRemaining:1});
