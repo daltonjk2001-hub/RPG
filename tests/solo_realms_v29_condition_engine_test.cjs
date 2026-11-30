@@ -1430,6 +1430,7 @@ try{
  assert('R02 retains the target-size eligibility gate before producing an attack roll',r02TooLarge.result===false&&r02TooLarge.attackCalls===0&&r02TooLarge.afterCalls===0);
  const r02OutOfReach=r02Run({r:10,total:16},12,{distance:10});
  assert('R02 retains the 5-foot reach eligibility gate before producing an attack roll',r02OutOfReach.result===false&&r02OutOfReach.attackCalls===0&&r02OutOfReach.afterCalls===0);
+ console.log('R02_DEBUG '+JSON.stringify(Object.fromEntries(Object.entries({hit:r02Hit,miss:r02Miss,naturalOne:r02NaturalOne,naturalTwenty:r02NaturalTwenty,highAC:r02HighAC,advantage:r02Advantage,disadvantage:r02Disadvantage,saveSuccess:r02SaveSuccess}).map(([key,value])=>[key,{result:value.result,error:value.error?.stack||String(value.error||''),attack:value.attack,attackCalls:value.attackCalls,afterCalls:value.afterCalls,actionSpent:value.grappler.actionSpent,grappled:value.grappled,logs:value.logs}]))));
  const priorShoveState=T18.state;
  const shoveHero=actor({id:'solo-shover',name:'Solo Shover',level:1,stats:{STR:16,DEX:10,CON:10,INT:10,WIS:10,CHA:10}});
  const shoveTarget=actor({id:'solo-shove-target',name:'Shove Target',distance:5,size:'medium',saves:{STR:0,DEX:0}});
