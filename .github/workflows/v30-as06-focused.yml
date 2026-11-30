@@ -1,4 +1,4 @@
-name: Solo Realms V30 focused attack/save verification
+name: Solo Realms V30/V34 focused compatibility verification
 
 on:
   push:
@@ -11,8 +11,8 @@ on:
       - "source/SR25_RULES_CONTRACT.js"
       - "source/SR35_DOMAIN_ARCHITECTURE.js"
       - "tests/solo_realms_v30_p1_attack_save_repair_test.cjs"
+      - "tests/solo_realms_v34_typed_commands_test.cjs"
       - "tools/build_v18.py"
-      - ".github/workflows/v30-as06-focused.yml"
 
 permissions:
   contents: read
@@ -22,8 +22,8 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  v30-attack-save:
-    name: Build and run focused V30 P1 attack/save tests
+  focused-compatibility:
+    name: Build and run focused V30/V34 compatibility tests
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -45,3 +45,6 @@ jobs:
 
       - name: Run V30 P1 attack/save regression suite
         run: node tests/solo_realms_v30_p1_attack_save_repair_test.cjs
+
+      - name: Run V34 typed-command regression suite
+        run: node tests/solo_realms_v34_typed_commands_test.cjs
