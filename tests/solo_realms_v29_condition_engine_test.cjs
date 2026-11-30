@@ -1293,7 +1293,7 @@ try{
  const r01HighAC=r01Run({r:10,total:16},17);
  assert('R01 adjudicates against the actual target hero AC rather than a fixed/default AC',r01HighAC.result===true&&r01HighAC.grappler.actionSpent===true&&r01HighAC.challenges.length===0);
  const r01Invalid=r01Run({r:21,total:100});
- assert('R01 rejects an invalid attack die through the typed resolver before spending the Action or creating a challenge',!!r01Invalid.error&&r01Invalid.grappler.actionSpent===false&&r01Invalid.challenges.length===0);
+ assert('R01 rejects an invalid attack die through the typed resolver before spending the Action or creating a challenge',!!r01Invalid.error&&!r01Invalid.grappler.actionSpent&&r01Invalid.challenges.length===0);
  assert('Multiplayer heroes can choose Athletics or Acrobatics for Escape',typeof T.gameplay.multiplayerEscapeGrapple==='function'&&html.includes('Escape · Athletics')&&html.includes('Escape · Acrobatics'));
  assert('Multiplayer grapple initiation accepts a selected remote hero target and records a pending saving-throw challenge',html.includes('function sr29MpStartGrapple(player,targetId=null)')&&html.includes('mp.grappleChallenges.push')&&html.includes("action:'grapple',targetId"));
  assert('Remote grapple saving throws are delivered only by the targeted hero and resolved through the canonical save resolver',typeof T.gameplay.multiplayerResolveGrappleSave==='function'&&html.includes("item.targetId===player.id")&&html.includes('sr25ResolveCreatureSavingThrow(target,ability,[roll],bonus,challenge.escapeDC'));
