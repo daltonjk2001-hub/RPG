@@ -49,6 +49,8 @@ ALLOWLIST = {
     "sr25ResolveSavingThrow": "canonical typed saving-throw resolver",
     "sr25ResolveCreatureSavingThrow": "canonical typed creature-saving-throw resolver",
     "sr29ResolveRepeatSave": "condition repeat saving throw",
+    "sr29HeroSaveWithConditionModes": "player save Advantage / Disadvantage adapter",
+    "sr29ResolveTargetSavingThrow": "shared player / creature target saving-throw resolver",
     "sr18ResolveMonsterAction": "structured monster action attack/save",
     "sr14EnemySpecialTurn": "structured monster action attack/save",
     "sr30ResolveAbjureFoes": "Paladin Abjure Foes typed saving throw",
