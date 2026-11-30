@@ -1,0 +1,43 @@
+name: Solo Realms V30 focused attack/save verification
+
+on:
+  push:
+    branches:
+      - v30/as06-action-dc
+    paths:
+      - "source/SR30_ATTACK_SAVE_REPAIR.js"
+      - "tests/solo_realms_v30_p1_attack_save_repair_test.cjs"
+      - "tools/build_v18.py"
+      - ".github/workflows/v30-as06-focused.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: v30-as06-focused-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  v30-attack-save:
+    name: Build and run focused V30 P1 attack/save tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check out isolated AS-06 repair branch
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Build canonical game runtime
+        run: python tools/build_v18.py
+
+      - name: Run V30 P1 attack/save regression suite
+        run: node tests/solo_realms_v30_p1_attack_save_repair_test.cjs
