@@ -6,6 +6,10 @@ on:
       - v30/as06-action-dc
     paths:
       - "source/SR30_ATTACK_SAVE_REPAIR.js"
+      - "source/SR29_DEATH_SAVES.js"
+      - "source/SR29_CONDITION_ENGINE.js"
+      - "source/SR25_RULES_CONTRACT.js"
+      - "source/SR35_DOMAIN_ARCHITECTURE.js"
       - "tests/solo_realms_v30_p1_attack_save_repair_test.cjs"
       - "tools/build_v18.py"
       - ".github/workflows/v30-as06-focused.yml"

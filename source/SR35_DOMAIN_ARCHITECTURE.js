@@ -805,9 +805,32 @@ function sr35InstallTransactionCompaction(){
   return normalized;
  };
 }
+function sr35HasAvailableLegendaryResistance(target,options={}){
+ if(typeof sr25LegendaryResistanceSpecification!=='function'||!target||typeof target!=='object')return false;
+ const specification=sr25LegendaryResistanceSpecification(target,options);
+ if(!specification)return false;
+ const isRecord=value=>value!==null&&typeof value==='object'&&!Array.isArray(value);
+ const stored=target._sr25LegendaryResistance;
+ if(isRecord(stored)){
+  const remaining=Number(stored.remainingUses);
+  return (Number.isFinite(remaining)?Math.max(0,Math.min(specification.maxUses,Math.floor(remaining))):specification.maxUses)>0;
+ }
+ const explicitResource=isRecord(target.legendaryResistance)?target.legendaryResistance:
+  isRecord(target.legendary_resistance)?target.legendary_resistance:{};
+ const importedRemaining=Number(target.legendaryResistanceRemaining??
+  target.legendary_resistance_remaining??target.legendary_resistance_uses_remaining??
+  explicitResource.remainingUses??explicitResource.remaining_uses);
+ const remainingUses=Number.isFinite(importedRemaining)
+  ?Math.max(0,Math.min(specification.maxUses,Math.floor(importedRemaining)))
+  :specification.maxUses;
+ return remainingUses>0;
+}
 function sr35WrapMutation(original,operation,actorResolver,validator,details){
  if(typeof original!=='function')return original;
  return function(...args){
+  if(operation==='resource.legendary-resistance.spend'&&
+    !sr35HasAvailableLegendaryResistance(args[0],args[1]||{}))
+   return original.apply(this,args);
   // Legacy count-decrement handlers require a canonical count field. Normalize
   // new unit items at the single trusted inventory-add boundary.
   if(operation==='inventory.add'&&args[0]&&typeof args[0]==='object'&&
