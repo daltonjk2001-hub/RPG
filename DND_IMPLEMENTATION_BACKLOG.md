@@ -2,7 +2,7 @@
 
 **Document type:** Current implementation audit and dependency-ordered work backlog  
 **Audit baseline:** `main` after V33, V34 and V35 integration (30 November 2026)  
-**Audit date:** 29 November 2026  
+**Audit date:** 30 November 2026  
 **Rules baseline:** Dungeons & Dragons 2024 Systems Reference Document 5.2.1 for the strict supported profile  
 **Purpose:** Translate the six-pillar D&D Complete Master Reference into evidence-linked Solo Realms work, acceptance criteria, and a safe implementation order.
 
@@ -735,13 +735,13 @@ These workstreams connect multiple pillars and align to the existing implementat
 
 ## 7. Recommended dependency gates
 
-The existing roadmap's phase ordering remains authoritative. These gates make the current V29 work executable.
+The existing roadmap's phase ordering remains authoritative. These gates now start from the merged V33–V35 architecture baseline.
 
 | Gate | Work | Completion requirement | Depends on |
 |---|---|---|---|
-| G0 | V29.78 audit baseline | Current source/test inventory, known defects, profiles, evidence boundary | Current main |
+| G0 | V35 merged architecture baseline | V33–V35 merged; transaction, typed-command, domain-ledger and post-merge evidence recorded | Current main |
 | G1 | P0 rules contract | A0.1–A0.4 updated; active d20 and house-rule call paths inventoried | G0 |
-| G2 | Domain transaction boundary | W01 request/command/result/event and idempotency foundation | G0 |
+| G2 | Domain transaction boundary | V33 revisioned transaction boundary, typed commands and V35 domain-event ledger are merged; remaining handler extraction is tracked separately | G0 |
 | G3 | Director contract | W02 typed action families, capability checks, safe fallback | G1, G2 |
 | G4 | Core combat and rules | W03 action economy, attacks, saves, conditions, damage, death, resources | G1, G2 |
 | G5 | Character and spell completion | Pillars II–III acceptance for supported content | G4 |
@@ -760,7 +760,7 @@ Work that does not violate dependencies—such as cataloguing supported spells, 
 
 ## 8. First implementation sprint
 
-These are the next concrete tasks. They are deliberately cross-cutting rather than another isolated gameplay feature.
+These are the next V36 concrete tasks. They are deliberately cross-cutting rather than another isolated gameplay feature; this checkpoint is source/documentation audit only.
 
 ### S0.1 — Refresh the active rules discrepancy inventory
 
@@ -999,7 +999,7 @@ The Complete Master Reference is a research/subject map. For mechanics that affe
 
 ---
 
-**Current recommendation:** Execute S0.1–S0.7 as the first V30 cross-system integration sprint. Finish source inventories, action economy, and damage/effect transactions before broadening the rules catalog or adding autonomous world systems.
+**Current recommendation — V36:** Execute S0.1–S0.5 as the rules-authority/source-audit checkpoint. Reconcile active callers and final bindings, finish the attack/save source matrix, map action-economy and damage/effect ownership, and specify the cross-system scenario corpus. Do not change gameplay behavior during this checkpoint. The V36 initial findings are recorded in [V36_RULES_AUTHORITY_SOURCE_AUDIT.md](V36_RULES_AUTHORITY_SOURCE_AUDIT.md).
 
 
 ## V35 — merged domain ledger, mutation ownership and provenance
