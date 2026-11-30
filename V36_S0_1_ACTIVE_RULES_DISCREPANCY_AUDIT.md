@@ -3,7 +3,7 @@
 **Status:** Partial source-audit checkpoint; confirmed live bypasses are recorded, but S0.1 is not closed.  
 **Branch:** `v36/s0-1-rules-authority-audit`  
 **Audit baseline:** `main` at `826fe5c82bd4f12da06b317d3777e3cdb1734a93`; V33–V35 integration merge `a4f128e6477039f9ac22e16b9560e7f5a76a9c40`.  
-**Scope:** Trace final-runtime d20/check/save/attack paths, distinguish live routes from retained helpers, and classify callers that bypass the typed rules services. R01, R02, and R05 have isolated gameplay corrections on this branch; R06–R11 remain active. R03 remains dormant and R04 remains superseded.
+**Scope:** Trace final-runtime d20/check/save/attack paths, distinguish live routes from retained helpers, and classify callers that bypass the typed rules services. R01, R02, R05, and R06 have isolated gameplay corrections on this branch; R07–R11 remain active. R03 remains dormant and R04 remains superseded.
 
 This checkpoint extends the initial V36 source review. V33–V35 add transaction, typed-command, and domain-operation boundaries; those boundaries do not automatically convert every wrapped legacy handler into a typed rules-resolution path.
 
@@ -71,13 +71,18 @@ These findings identify a live route and a rules-resolution gap. A typed-resolve
 
 
 
-### V36-R06 — Multiplayer single-target spell saves bypass the creature-save result
+### V36-R06 — Multiplayer single-target spell saves (corrected on this branch)
 
-**Source:** generated runtime's final V13 override of `sr12SpellDamage`; `sr12CastSpell` routes single-target `saveDamage` and `saveControl` effects through it.  
-**Reachability:** The final V13 assignment replaces an earlier implementation that already called `sr25ResolveCreatureSavingThrow`. The active override handles the non-area save-damage/save-control branch. The separate area-control path uses the creature resolver and is not included in this finding.  
-**Observed route:** The final override rolls the creature's save, applies the save bonus and Dexterity cover/Dodge Advantage, then compares the result directly with the DC. It bypasses the typed creature-save result, including the explicit Legendary Resistance policy used by the earlier implementation.
+**Source:** generated runtime's final V13 override of `sr12SpellDamage`, migrated by the reproducible transformation in `tools/build_v18.py`; `sr12CastSpell` routes single-target `saveDamage` and `saveControl` effects through it.  
+**Reachability:** The final V13 assignment replaces an earlier implementation; the live single-target damage/control save branch is the active route corrected here. The separate area-control path remains on its existing typed creature-save resolver.
 
-**Required final-runtime cases:** save success/failure for damage and control effects; Dexterity Dodge Advantage and cover; creature save bonuses and missing abilities; condition auto-failure; Legendary Resistance; damage/condition application; and confirmation that the area path remains typed.
+**Original observed route:** The final override rolled a creature save, added the save bonus and Dexterity cover/Dodge Advantage, then compared the total with the DC locally. That bypassed the typed creature-save result and its Legendary Resistance policy.
+
+**Branch correction:** The final override now passes the actual roll record and save modifier (including Dexterity cover) to `sr25ResolveCreatureSavingThrow`. Dexterity Dodge supplies Advantage; the existing V29 creature-save wrapper applies condition-based auto-failure, save modifiers, and Legendary Resistance. Natural 20 has no saving-throw auto-success exception. `saveDamage` still halves damage on a successful save, while `saveControl` applies zero damage/no condition on success and applies its condition only on failure. The attack and area paths are not changed.
+
+**Final-runtime regression coverage:** Three focused cases cover Dodge Advantage with half damage, automatic failure against a paralyzed target despite natural 20/high save bonus, and Legendary Resistance consumption preventing a single-target control condition. Full regression #1046 and V18 hardening #1433 passed. V31 reports 27/27 combat-interaction assertions; V29 reports 488/488 condition-engine assertions.
+
+
 
 ### V36-R07 — Multiplayer Hide and Flee actions retain inline ability checks
 
@@ -138,12 +143,12 @@ These are important exclusions: their old source bodies still appear in the gene
 1. Finish an exhaustive, caller-by-caller inventory of every recognized and unrecognized d20 producer in the final generated runtime. Include player, monster, companion, spell, feature, opportunity, check, save, contest, death-save, and condition-triggered sources.
 2. Trace all legacy entry points still exposed by navigation, panels, forms, class-feature buttons, and multiplayer messages. The current list records confirmed live cases, not proof that no other legacy route remains.
 3. For each active route, record its rules profile, mechanic, ability/skill, DC source, modifier sources, advantage state, auto-success/auto-failure policy, rerolls, bonus dice, critical treatment, Legendary Resistance policy, action/resource cost, and result consumer.
-4. Add deterministic final-runtime regression scenarios one route at a time. R01 multiplayer Grapple, R02 solo Grapple, and R05 Topple/Cleave now have isolated typed-resolution corrections and passing final-runtime coverage. R06–R11 still need their seeded scenarios before their respective gameplay fixes; tests must exercise the final UI/dispatcher/wrapper path, not only a pure helper.
+4. Add deterministic final-runtime regression scenarios one route at a time. R01 multiplayer Grapple, R02 solo Grapple, R05 Topple/Cleave, and R06 multiplayer single-target spell saves now have isolated typed-resolution corrections and passing final-runtime coverage. R07–R11 still need their seeded scenarios before their respective gameplay fixes; tests must exercise the final UI/dispatcher/wrapper path, not only a pure helper.
 5. Keep R03 (dormant) and R04 (superseded) out of the active defect list unless new reachability evidence changes their disposition.
 6. Re-run the generated-runtime inventory and its self-test after scanner/document updates. Then run `bash tests/run_v18.sh` and inspect the PR's full regression and hardening checks on the exact branch head.
 
 ## S0.1 checkpoint decision
 
-**S0.1 remains Partial and open.** R01 multiplayer Grapple, R02 solo Grapple, and R05 Topple/Cleave were confirmed live bypasses and are corrected on this branch with passing final-runtime coverage. The remaining confirmed live bypasses are R06 multiplayer single-target spell saves, R07–R08 multiplayer Hide/Flee and Rogue Cunning Action Hide, R09 the supplementary V8 custom-action form, R10 active V7/V5 legacy skill checks, and R11 the V5 Tactics-page Shove route. R03 remains dormant and R04 remains superseded. The audit also retires several false positives by proving their current dispatch is typed or superseded.
+**S0.1 remains Partial and open.** R01 multiplayer Grapple, R02 solo Grapple, R05 Topple/Cleave, and R06 multiplayer single-target spell saves were confirmed live bypasses and are corrected on this branch with passing final-runtime coverage. The remaining confirmed live bypasses are R07–R08 multiplayer Hide/Flee and Rogue Cunning Action Hide, R09 the supplementary V8 custom-action form, R10 active V7/V5 legacy skill checks, and R11 the V5 Tactics-page Shove route. R03 remains dormant and R04 remains superseded. The audit also retires several false positives by proving their current dispatch is typed or superseded.
 
-The R01, R02, and R05 fixes and their final-runtime regression matrices are isolated to the multiplayer Grapple, solo Grapple, and Topple/Cleave mastery paths, respectively; no R06–R11 gameplay route was changed. The d20 scanner remains a lexical guard and the caller inventory is not yet exhaustive. Continue one route at a time; do not begin S0.2–S0.5 or another architecture layer until the remaining callers are mapped and S0.1 closes.
+The R01, R02, R05, and R06 fixes and their final-runtime regression matrices are isolated to multiplayer Grapple, solo Grapple, Topple/Cleave mastery, and multiplayer single-target spell saves, respectively; no R07–R11 gameplay route was changed. The d20 scanner remains a lexical guard and the caller inventory is not yet exhaustive. Continue one route at a time; do not begin S0.2–S0.5 or another architecture layer until the remaining callers are mapped and S0.1 closes.
