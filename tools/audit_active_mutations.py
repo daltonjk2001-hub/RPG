@@ -19,7 +19,7 @@ DOMAIN = SOURCE_DIR / "SR35_DOMAIN_ARCHITECTURE.js"
 GENERATED = SOURCE_DIR / "solo_realms_v18.js"
 
 WRITE_PATTERNS = {
-    "inventory": re.compile(r"\.inventory(?:\?\.)?(?:\.push|\.splice|\.filter)\s*\(|\.inventory\s*="),
+    "inventory": re.compile(r"\.inventory(?:\?\.)?(?:\.push|\.splice)\s*\(|\.inventory\s*="),
     "inventory_alias": re.compile(r"\b(?:inventory|inv)\s*\.\s*(?:push|splice|pop|shift|unshift)\s*\("),
     "gold": re.compile(r"\.(?:gold|gp)\s*(?:\+\+|--|[+\-*/]?=)"),
     "materials": re.compile(r"\.(?:materials|crafting\.materials)(?:\.[A-Za-z_$][\w$]*|\[[^\]]+\])?\s*(?:\+\+|--|[+\-*/]?=)"),
@@ -41,7 +41,13 @@ WRITE_PATTERNS = {
         r"movementSpent|deathSuccess|deathFailure|[A-Za-z_$][\w$]*(?:Uses|Points|Dice|Slots|Remaining))"
     ),
 }
-FUNCTION_RE = re.compile(r"function\s+([A-Za-z_$][\w$]*)\s*\(|([A-Za-z_$][\w$]*)\s*=\s*function\s*\(")
+FUNCTION_RE = re.compile(
+    r"function\s+([A-Za-z_$][\w$]*)\s*\("
+    r"|([A-Za-z_$][\w$]*)\s*=\s*function\s*\("
+    r"|(?:const|let|var)\s+([A-Za-z_$][\w$]*)\s*=\s*(?:async\s*)?(?:\([^)]*\)|[A-Za-z_$][\w$]*)\s*=>"
+    r"|([A-Za-z_$][\w$]*)\s*=\s*(?:async\s*)?(?:\([^)]*\)|[A-Za-z_$][\w$]*)\s*=>"
+    r"|([A-Za-z_$][\w$]*)\s*:\s*(?:async\s*)?(?:\([^)]*\)|[A-Za-z_$][\w$]*)\s*=>"
+)
 ARRAY_RE_TEMPLATE = r"const\s+{}\s*=\s*Object\.freeze\(\[([\s\S]*?)\]\);"
 
 
@@ -60,7 +66,7 @@ def find_write_owners(source: str) -> dict[str, set[str]]:
         for match in pattern.finditer(source):
             index = bisect.bisect_right(function_positions, match.start()) - 1
             owner_match = functions[index] if index >= 0 else None
-            owner = (owner_match.group(1) or owner_match.group(2)) if owner_match else "(top-level)"
+            owner = next((owner_match.group(i) for i in range(1, 6) if owner_match.group(i)), "(top-level)") if owner_match else "(top-level)"
             result.setdefault(owner, set()).add(category)
     return result
 
@@ -107,13 +113,19 @@ def self_test() -> None:
     }
     function normalize(actor) { actor.resourcesByClass = {}; }
     const assignedMutation = function(actor) { actor.hp -= 1; };
+    const assignedArrowMutation = (actor) => { actor.gold -= 1; };
+    const namedArrowMutation = actor => { actor.xp += 1; };
+    const objectArrowMutation = { mutate: (actor) => { actor.maxHp += 1; } };
     """
     owners = find_write_owners(sample)
-    assert set(owners) == {"inventoryMutation", "normalize", "assignedMutation"}, owners
+    assert set(owners) == {"inventoryMutation", "normalize", "assignedMutation", "assignedArrowMutation", "namedArrowMutation", "mutate"}, owners
     assert owners["inventoryMutation"] == {"inventory", "inventory_alias", "gold", "materials", "resource_or_turn", "prefix_increment"}
     assert owners["normalize"] == {"resource_or_turn"}
     assert owners["assignedMutation"] == {"resource_or_turn"}
-    print("PASS mutation-owner scanner recognizes declarations, assigned function expressions, inventory, currency, material and reset writes")
+    assert owners["assignedArrowMutation"] == {"resource_or_turn"}
+    assert owners["namedArrowMutation"] == {"resource_or_turn"}
+    assert owners["mutate"] == {"resource_or_turn"}
+    print("PASS mutation-owner scanner recognizes declarations, assigned function expressions, arrow handlers, inventory, currency, material and reset writes")
 
 
 def main() -> int:
