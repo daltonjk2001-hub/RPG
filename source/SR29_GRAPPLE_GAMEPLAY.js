@@ -176,7 +176,18 @@ function sr29SoloShove(mode='push'){
       log(`${e.name} is knocked Prone.`,'goodlog');
     }
   }else log(`${e.name} resists the shove.`,'rolllog');
-  if(!globalThis.__SR29_TEST){afterPlayerAction();render();save();}return true;
+  if(!globalThis.__SR29_TEST?.suppressSideEffects){afterPlayerAction();render();save();}return true;
+}
+
+/* R11: the active V5 Tactics Shove button must use the 2024 Unarmed Strike
+ * save procedure, not the retired opposed Athletics-versus-Strength contest.
+ * V35 wraps this dispatcher later, so the domain transaction boundary remains. */
+if(typeof sr5TacticalAction==='function'){
+  const sr29PriorV5TacticalAction=sr5TacticalAction;
+  sr5TacticalAction=function(kind,...args){
+    if(String(kind||'').toLowerCase()==='shove')return sr29SoloShove('prone');
+    return sr29PriorV5TacticalAction.apply(this,[kind,...args]);
+  };
 }
 
 const sr29SoloCombatPageBase=combatPage;
