@@ -393,7 +393,7 @@ These are implemented foundations with explicitly bounded scopes. They do not pr
 ### Not yet complete
 - Exhaustive active and legacy attack/save/feature call-site inventory beyond the repaired V30/V31 matrix.
 - Complete action economy, damage/mitigation, spell, class/subclass, feat, multiclass, rest, and resource parity across supported paths.
-- Per-feature typed-command/domain extraction, complete resource/target/authority metadata, and safe transaction-journal archival beyond the V33 compatibility boundary.
+- Complete pure deterministic effect-handler extraction beyond the V33/V34 compatibility boundary; the V35 transaction archive now preserves replay guards and fails closed at capacity.
 - Canonical campaign facts, provenance, entity knowledge boundaries, and long-horizon memory.
 - Rich NPC autonomy, companion arcs, rival parties, and deterministic faction/settlement simulation.
 - Validated situation/clue graphs, dynamic campaign generation, and robust dungeon/environment systems.
@@ -401,10 +401,10 @@ These are implemented foundations with explicitly bounded scopes. They do not pr
 - Verified production Worker deployment, campaign-scoped identity/authorization where required, usage/cost monitoring, and model evaluation.
 - Production-grade co-op authority, real two-device reconnect/concurrency validation, and human multi-session playtests.
 
-The V32 audit snapshot is recorded in [V32_REPOSITORY_AUDIT.md](V32_REPOSITORY_AUDIT.md). The V33 transaction design is recorded in [V33_ACTION_TRANSACTION_ARCHITECTURE.md](V33_ACTION_TRANSACTION_ARCHITECTURE.md), and V34 typed-command scope is recorded in [V34_TYPED_COMMAND_MIGRATION.md](V34_TYPED_COMMAND_MIGRATION.md) and [V34_ACTIVE_COMMAND_INVENTORY.md](V34_ACTIVE_COMMAND_INVENTORY.md). The next code work should advance Phase 1 and the P0/P1 workstreams in DND_IMPLEMENTATION_BACKLOG.md, not add another isolated feature. The design is the destination; the roadmap is the controlled path to reach it.
+The V32 audit snapshot is recorded in [V32_REPOSITORY_AUDIT.md](V32_REPOSITORY_AUDIT.md). The current post-V35 rules-authority audit is recorded in [V36_RULES_AUTHORITY_SOURCE_AUDIT.md](V36_RULES_AUTHORITY_SOURCE_AUDIT.md). The V33 transaction design is recorded in [V33_ACTION_TRANSACTION_ARCHITECTURE.md](V33_ACTION_TRANSACTION_ARCHITECTURE.md), and V34 typed-command scope is recorded in [V34_TYPED_COMMAND_MIGRATION.md](V34_TYPED_COMMAND_MIGRATION.md) and [V34_ACTIVE_COMMAND_INVENTORY.md](V34_ACTIVE_COMMAND_INVENTORY.md). The next code work should advance Phase 1 and the P0/P1 workstreams in DND_IMPLEMENTATION_BACKLOG.md, not add another isolated feature. The design is the destination; the roadmap is the controlled path to reach it.
 
 
-## V35 — domain ledger and remaining architecture boundary
+## V35 — merged domain ledger and remaining architecture boundary
 
 V35 advances Phase 1 with a persisted domain-event ledger, direct-write source inventory, pure precondition planners, transaction replay protection during compaction, rules/DC provenance, a non-executable content import contract, and stronger host-authoritative co-op session authorization.
 
