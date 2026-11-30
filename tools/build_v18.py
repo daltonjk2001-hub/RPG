@@ -107,6 +107,14 @@ def build_runtime() -> str:
         raise SystemExit("Expected one legacy hero-save DC expression.")
     base = base.replace(old_hero_dc, "dc=Number(options?.dc??options?.saveDC??attacker?.saveDC)||0;", 1)
 
+    # Emit exact components from the two V13.7 save fixtures when the integration
+    # contract regresses; this identifies which layer lost Dodge or cover data.
+    v137_save_assertions = "ok('V13.7 Dodge grants Advantage on Dexterity saves and class save proficiency',sv.advantage&&sv.bonus===profBonus()+2&&sv.success);ok('V13.7 cover adds its bonus to Dexterity saves',sv.cover===5&&sv.total===20+profBonus()+2+5);"
+    if base.count(v137_save_assertions) != 1:
+        raise SystemExit("Expected one V13.7 Dexterity-save regression assertion pair.")
+    v137_save_diagnostics = "ok('V13.7 Dodge grants Advantage on Dexterity saves and class save proficiency',sv.advantage&&sv.bonus===profBonus()+2&&sv.success,JSON.stringify({sv,expectedBonus:profBonus()+2,heroPosition:sr12PlayerPos('save-hero'),coverDirect:sr11Cover({x:3,y:2},{x:1,y:2}),saveChar,saveHero}));ok('V13.7 cover adds its bonus to Dexterity saves',sv.cover===5&&sv.total===20+profBonus()+2+5,JSON.stringify({sv,expectedTotal:20+profBonus()+2+5,heroPosition:sr12PlayerPos('save-hero'),coverDirect:sr11Cover({x:3,y:2},{x:1,y:2})}));"
+    base = base.replace(v137_save_assertions, v137_save_diagnostics, 1)
+
     # Long-casting recovery spells must select an explicitly chosen remote
     # campaign member even outside tactical multiplayer combat.
     multiplayer_ally_target = "const targetPlayer=allyId&&isMP?state.campaign.multiplayer.players.find(p=>p.id===allyId):player;"
