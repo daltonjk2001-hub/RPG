@@ -687,6 +687,36 @@ function sr31WeaponProfile(actor,distance=0){
         1,
     )
 
+    # The later V13.4 resource-aware class-power override replaces the
+    # earlier sr12ClassPower body above. Migrate its still-live Monk/Warlock
+    # attack loops as well; patching only the superseded body is insufficient.
+    final_monk_flurry = "const attacks=lv>=10?3:2;for(let i=0;i<attacks;i++){const r=sr11RollAttack(mod(c.stats.DEX)+profBonus(),c,e,true);if(sr25AttackSuccess(r,e.ac)){let n=rollDice(lv>=11?'1d10':lv>=5?'1d8':'1d6')+mod(c.stats.DEX);if(r.r===20)n+=rollDice(lv>=11?'1d10':lv>=5?'1d8':'1d6');dealt+=sr12ApplyDamage(e,n,'physical');}}"
+    if base.count(final_monk_flurry) != 1:
+        raise SystemExit("Expected one final resource-aware Monk Flurry attack loop.")
+    base = base.replace(
+        final_monk_flurry,
+        "const attacks=lv>=10?3:2;for(let i=0;i<attacks;i++){const r=sr11RollAttack(mod(c.stats.DEX)+profBonus(),c,e,true),resolved=sr25ResolveAttackRecord(r,e.ac);if(globalThis.__SR29_TEST){globalThis.__SR29_TEST.lastClassPowerAttackDecision=resolved;const records=globalThis.__SR29_TEST.classPowerAttackDecisions||(globalThis.__SR29_TEST.classPowerAttackDecisions=[]);records.push(resolved);}if(resolved.success){const damageDice=lv>=11?'1d10':lv>=5?'1d8':'1d6';let n=rollDice(damageDice)+mod(c.stats.DEX);if(resolved.critical)n+=rollDice(sr18CriticalExtraDice(damageDice));dealt+=sr12ApplyDamage(e,n,'physical');}}",
+        1,
+    )
+    final_warlock_beam = "const roll=sr11RollAttack(bonus,c,e,false);if(sr25AttackSuccess(roll,e.ac)){let n=rollDice('1d10');if(c.invocations?.includes?.('Agonizing Blast'))n+=mod(c.stats.CHA);if(roll.r===20)n+=rollDice('1d10');total+=sr12ApplyDamage(e,n,'force');hits++;}"
+    if base.count(final_warlock_beam) != 1:
+        raise SystemExit("Expected one final resource-aware Warlock Eldritch Blast attack loop.")
+    base = base.replace(
+        final_warlock_beam,
+        "const roll=sr11RollAttack(bonus,c,e,false),resolved=sr25ResolveAttackRecord(roll,e.ac);if(globalThis.__SR29_TEST){globalThis.__SR29_TEST.lastClassPowerAttackDecision=resolved;const records=globalThis.__SR29_TEST.classPowerAttackDecisions||(globalThis.__SR29_TEST.classPowerAttackDecisions=[]);records.push(resolved);}if(resolved.success){let n=rollDice('1d10');if(c.invocations?.includes?.('Agonizing Blast'))n+=mod(c.stats.CHA);if(resolved.critical)n+=rollDice(sr18CriticalExtraDice('1d10'));total+=sr12ApplyDamage(e,n,'force');hits++;}",
+        1,
+    )
+    # The feature-panel handler is also multi-beam: retain every beam decision
+    # for deterministic regression rather than only the final overwritten value.
+    feature_hook = "if(globalThis.__SR29_TEST)globalThis.__SR29_TEST.lastFeatureAttackDecision=resolved;"
+    if base.count(feature_hook) != 1:
+        raise SystemExit("Expected one typed feature-panel attack-result hook.")
+    base = base.replace(
+        feature_hook,
+        "if(globalThis.__SR29_TEST){globalThis.__SR29_TEST.lastFeatureAttackDecision=resolved;const records=globalThis.__SR29_TEST.featureAttackDecisions||(globalThis.__SR29_TEST.featureAttackDecisions=[]);records.push(resolved);}",
+        1,
+    )
+
     # A monster can attack an Unconscious hero at 0 HP. Do not stop the
     # active V11 monster action or turn dispatcher merely because the hero is down.
     solo_v11_attack_guard = "const c=state.character;if(!e||c.hp<=0)return;"
