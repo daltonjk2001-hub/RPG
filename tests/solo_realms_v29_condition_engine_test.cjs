@@ -22,6 +22,7 @@ context.globalThis=context;
 vm.runInNewContext(scripts[0],context,{timeout:60000,filename:'Solo_Realms_V29_Condition_Engine'});
 const T=context.__SR29_TEST,T25=context.__SR25_TEST,T21=context.__SR21_TEST,T18=context.__SR18_TEST,RV=context.__SR29_DEATH_TEST;
 if(!T||!T25||T.version!=='29.0.0')throw new Error('V29 condition engine or typed-save integration is missing.');
+T.suppressSideEffects=true; // Keep legacy helper calls deterministic; production leaves this flag unset.
 const dragonbornTargetProbe=actor({id:'dragonborn-area-probe',name:'Dragonborn Area Probe',hp:20,maxHp:20,pos:{x:3,y:1},stats:{STR:10,DEX:10,CON:10,INT:10,WIS:10,CHA:10}});
 const dragonbornCasterProbe=actor({id:'dragonborn-caster-probe',name:'Dragonborn Caster Probe',ancestry:'Dragonborn',stats:{STR:10,DEX:10,CON:14,INT:10,WIS:10,CHA:10}});
 T18.state={character:dragonbornCasterProbe,campaign:{},combat:{heroPos:{x:1,y:1},enemies:[dragonbornTargetProbe],map:{width:8,height:6,terrain:[]}},log:[]};
