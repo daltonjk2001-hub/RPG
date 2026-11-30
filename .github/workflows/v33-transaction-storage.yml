@@ -1,0 +1,38 @@
+name: Solo Realms V33 Transaction Storage
+on:
+  push:
+    branches:
+      - v35/complete-domain-architecture
+    paths:
+      - "source/**"
+      - "tests/solo_realms_v33_action_transactions_test.cjs"
+      - "tools/build_v18.py"
+      - ".github/workflows/v33-transaction-storage.yml"
+  pull_request:
+    branches:
+      - v34/typed-command-migration
+    paths:
+      - "source/**"
+      - "tests/solo_realms_v33_action_transactions_test.cjs"
+      - "tools/build_v18.py"
+      - ".github/workflows/v33-transaction-storage.yml"
+permissions:
+  contents: read
+jobs:
+  v33-transaction-storage:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Rebuild canonical runtime
+        run: python tools/build_v18.py
+      - name: Run V33 transaction and storage regressions
+        run: node tests/solo_realms_v33_action_transactions_test.cjs
