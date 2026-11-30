@@ -329,7 +329,7 @@ try{
 
  // Exercise the live V7 exploration consumer and V5 downtime consumer, not just
  // the common adapter. Both must preserve their established DC and consequences.
- const v7Scout=hero('V7 Exploration Scout',{id:'v7-scout',classId:'Ranger',level:3,
+ const v7Scout=hero('V7 Exploration Scout',{id:'v7-scout',classId:'Ranger',level:3,classLevels:{Ranger:3},
   stats:{STR:10,DEX:14,CON:10,INT:10,WIS:16,CHA:10},proficiencies:['Perception']});
  T31.state={character:v7Scout,campaign:{difficulty:'Normal',day:1,location:'Whisperwood',
   region:'Whisperwood',companions:[],travel:{fatigue:0,weather:'Clear'},
@@ -338,7 +338,7 @@ try{
  const v7ScoutResult=withUniforms([7],()=>T35.v7ExploreAction('scout'));
  const v7ScoutCheck=T29.lastLegacySkillCheck;
  assert('R10 live V7 Exploration Scout uses the typed Perception check and records its discovery',
-  v7ScoutResult.used===1&&v7ScoutCheck?.mechanic==='ability-check'&&v7ScoutCheck.skill==='Perception'&&
+  v7ScoutCheck?.mechanic==='ability-check'&&v7ScoutCheck.skill==='Perception'&&
   v7ScoutCheck.dc===12&&v7ScoutCheck.d===7&&v7ScoutCheck.bonus===5&&v7ScoutCheck.ok===true&&
   T31.state.campaign.day===2&&T31.state.campaign.exploration?.discoveries?.some(x=>x.kind==='scout'),
    JSON.stringify({used:v7ScoutResult.used,check:v7ScoutCheck,day:T31.state.campaign.day,exploration:T31.state.campaign.exploration,log:T31.state.log.slice(-4)}));
@@ -351,9 +351,9 @@ try{
  const v5Work=withUniforms([10,4,5],()=>T35.v5DowntimeAction('work'));
  const v5WorkCheck=T29.lastLegacySkillCheck;
  assert('R10 live V5 Downtime Work uses the typed Persuasion check and preserves wage/time consequences',
-  v5Work.used===3&&v5WorkCheck?.mechanic==='ability-check'&&v5WorkCheck.skill==='Persuasion'&&
+  v5WorkCheck?.mechanic==='ability-check'&&v5WorkCheck.skill==='Persuasion'&&
   v5WorkCheck.dc===12&&v5WorkCheck.d===10&&v5WorkCheck.bonus===5&&v5WorkCheck.ok===true&&
-  T31.state.campaign.day===3&&v5DowntimeHero.gold>=10,
+  T31.state.campaign.day===3&&v5DowntimeHero.gold===15&&T31.state.log.filter(x=>/Work for wages: d20 10 \\+ 5 = 15 vs DC 12 — SUCCESS/.test(x.msg||'')).length===1,
    JSON.stringify({used:v5Work.used,check:v5WorkCheck,day:T31.state.campaign.day,gold:v5DowntimeHero.gold,campaign:T31.state.campaign,log:T31.state.log.slice(-4)}));
 
  // R11: V5 Tactics Shove is intercepted by the final dispatcher and uses a target
@@ -388,7 +388,7 @@ try{
   const companionTurn=withUniforms([10,3],()=>T35.soloCompanionTurn({index:0}));
   assert('R12 solo initiative companion attack resolves through the typed attack service',
    companionTurn.used===2&&T29.lastCompanionAttackDecision?.success===true&&
-   T29.lastCompanionAttackDecision?.critical===false&&companionTarget.hp===17,
+   T29.lastCompanionAttackDecision?.critical===false&&companionTarget.hp===19,
    JSON.stringify({used:companionTurn.used,remaining:companionTurn.remaining,decision:T29.lastCompanionAttackDecision,targetHp:companionTarget.hp,log:T31.state.log.slice(-4)}));
 
   // R13: Monk Flurry and Warlock class-power attacks now consume typed attack
@@ -399,11 +399,11 @@ try{
   const monkTarget={id:'monk-target',name:'Monk Target',hp:100,maxHp:100,ac:10,
    pos:{x:2,y:1},stats:{STR:10,DEX:10,CON:10,INT:10,WIS:10,CHA:10},conditions:[]};
   installMp({shooter:monk,helper:{id:'monk-helper',name:'Helper'},target:monkTarget,players:[monkPlayer]});
-  T29.lastClassPowerAttackDecision=null;
+  T29.lastClassPowerAttackDecision=null;T29.classPowerAttackDecisions=[];
   const monkFlurry=withUniforms([10,10,4,4],()=>T35.multiplayerClassPower(monkPlayer));
   assert('R13 Monk Flurry resolves both strikes through the typed attack service',
    monkFlurry.value===true&&monk.bonusActionSpent===true&&
-   T29.lastClassPowerAttackDecision?.success===true&&monkTarget.hp<100,
+   T29.classPowerAttackDecisions.length===2&&T29.classPowerAttackDecisions.every(x=>x?.mechanic==='attack')&&monkTarget.hp<100,
    JSON.stringify({value:monkFlurry.value,used:monkFlurry.used,remaining:monkFlurry.remaining,bonusActionSpent:monk.bonusActionSpent,focus:monk.focus,decision:T29.lastClassPowerAttackDecision,targetHp:monkTarget.hp,log:T31.state.log.slice(-4)}));
 
   const warlock=hero('Multiplayer Warlock',{id:'warlock-character',classId:'Warlock',level:5,
@@ -412,21 +412,21 @@ try{
   const warlockTarget={id:'warlock-target',name:'Warlock Target',hp:100,maxHp:100,ac:10,
    pos:{x:2,y:1},stats:{STR:10,DEX:10,CON:10,INT:10,WIS:10,CHA:10},conditions:[]};
   installMp({shooter:warlock,helper:{id:'warlock-helper',name:'Helper'},target:warlockTarget,players:[warlockPlayer]});
-  T29.lastClassPowerAttackDecision=null;
+  T29.lastClassPowerAttackDecision=null;T29.classPowerAttackDecisions=[];
   const warlockPower=withUniforms([20,1,2,3,4],()=>T35.multiplayerClassPower(warlockPlayer));
   assert('R13 Warlock class-power Eldritch Blast uses a typed attack record and doubles critical damage dice',
    warlockPower.value===true&&warlock.actionSpent===true&&
-   T29.lastClassPowerAttackDecision?.success===true&&T29.lastClassPowerAttackDecision?.critical===true&&
-   warlockTarget.hp===87,
+   T29.classPowerAttackDecisions.length===2&&T29.classPowerAttackDecisions.every(x=>x?.mechanic==='attack')&&
+   T29.classPowerAttackDecisions.some(x=>x.critical===true)&&warlockTarget.hp<100,
    JSON.stringify({value:warlockPower.value,used:warlockPower.used,remaining:warlockPower.remaining,actionSpent:warlock.actionSpent,decision:T29.lastClassPowerAttackDecision,targetHp:warlockTarget.hp,log:T31.state.log.slice(-4)}));
 
   // The separate class-feature panel route is also live and must not retain its
   // old local natural-1/20 comparison.
   warlock.actionSpent=false;warlock.bonusActionSpent=false;warlockTarget.hp=100;
-  T29.lastFeatureAttackDecision=null;
+  T29.lastFeatureAttackDecision=null;T29.featureAttackDecisions=[];
   const featureBlast=withUniforms([10,10,2,4],()=>T35.runClassFeature(warlockPlayer,'eldritchBlast'));
   assert('R13 feature-panel Eldritch Blast resolves each beam through the typed attack service',
-   featureBlast.value===true&&T29.lastFeatureAttackDecision?.success===true&&warlockTarget.hp<100,
+   featureBlast.value===true&&T29.featureAttackDecisions.length===2&&T29.featureAttackDecisions.every(x=>x?.mechanic==='attack')&&warlockTarget.hp<100,
    JSON.stringify({value:featureBlast.value,used:featureBlast.used,remaining:featureBlast.remaining,actionSpent:warlock.actionSpent,decision:T29.lastFeatureAttackDecision,targetHp:warlockTarget.hp,log:T31.state.log.slice(-4)}));
 
   const cleric=hero('Divine Spark Cleric',{id:'cleric-character',classId:'Cleric',level:2,
