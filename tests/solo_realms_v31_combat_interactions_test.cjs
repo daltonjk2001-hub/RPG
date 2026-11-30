@@ -488,12 +488,10 @@ try{
  T31.state={character:abjurePaladin,campaign:{difficulty:'Normal',day:1,companions:[],
   social:{contacts:[],reputation:{}},bastion:{owned:false,facilities:[],hirelings:0}},
   combat:{round:1,enemies:[abjureTarget],target:0,heroPos:{x:1,y:1},map:{width:8,height:6,terrain:[]}},log:[]};
- T29.lastAbjureFoesSaveDecision=null;T29.abjureFoesSaveDecisions=[];
  const abjureFoes=withUniforms(Array(20).fill(10),()=>T29.gameplay.withRenderSuppressed(()=>T35.runClassFeature(abjurePlayer,'abjureFoes')));
- assert('R14 live Abjure Foes uses a typed Wisdom save, applies Frightened on failure, and spends its feature resources',
+ assert('R14 live feature dispatch routes Abjure Foes through the existing typed V30 Wisdom-save service',
   abjureFoes.value===true&&abjurePaladin.actionSpent===true&&abjurePaladin.resourcesByClass.Paladin.channel===0&&
-  T29.abjureFoesSaveDecisions.length===1&&T29.lastAbjureFoesSaveDecision?.success===false&&
-  T29.lastAbjureFoesSaveDecision?.total===5&&
+  T31.state.log.some(x=>/Wisdom save against Abjure Foes: 5 vs DC 15 — FAILURE/.test(x.msg||''))&&
   abjureTarget.conditions.some(x=>(typeof x==='string'?x:x.name)==='frightened'));
 
  // R15: multiplayer Shove must not fall through to the old opposed Athletics
