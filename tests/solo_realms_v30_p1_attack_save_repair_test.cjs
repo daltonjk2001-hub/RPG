@@ -245,6 +245,10 @@ const reverseDcHero=actor({id:'action-dc-reverse-hero',classId:'Rogue',classLeve
   const reverseDcPlayer=stateFor(reverseDcHero);
   const reverseDcMonster={id:'reverse-dc-monster',name:'Reverse DC Monster',hp:20,maxHp:20,ac:12,attack:0,saveDC:5,conditions:[]};
   const reverseDcAction={name:'Rending Gust',description:'The target makes a DC 20 Strength saving throw, taking 1d6 fire damage on a failed save (half damage on a success).',damage:[{dice:'1d6',type:'fire'}]};
+  const reverseDcAdapter=withUniforms([0.5],()=>T30.heroSave(reverseDcHero,'STR',reverseDcPlayer,reverseDcMonster,{dc:20}));
+  assert('AS-06 hero-save adapter binds an explicit action DC over attacker.saveDC',
+   reverseDcAdapter?.dc===20&&reverseDcAdapter?.total===11&&reverseDcAdapter?.success===false,
+   JSON.stringify({adapter:reverseDcAdapter,attackerSaveDC:reverseDcMonster.saveDC}));
   let reverseDcError=null;
   try{withUniforms([0.5,0.5],()=>T18.resolveMonsterAction(reverseDcMonster,reverseDcAction,{player:reverseDcPlayer,pos:null}));}
   catch(e){reverseDcError=String(e?.stack||e);}
