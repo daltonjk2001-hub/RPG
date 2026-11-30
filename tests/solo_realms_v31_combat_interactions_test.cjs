@@ -209,6 +209,32 @@ try{
  T31.beginHeroTurn(turnPlayer);
  assert('R05 Cleave availability resets at the start of the wielder next turn',turnCleave.cleaveUsed===false);
 
+
+ // R06 final multiplayer single-target saveDamage/saveControl adjudication.
+ const spellCaster=hero('Spell Caster',{id:'spell-caster',classId:'Wizard',level:5,stats:{STR:10,DEX:12,CON:12,INT:16,WIS:10,CHA:10}});
+ const dodgingCreature={name:'Dodging Creature',hp:20,maxHp:20,ac:12,pos:{x:2,y:3},stats:{STR:10,DEX:12,CON:10,INT:10,WIS:10,CHA:10},saves:{DEX:0},dodging:true,conditions:[]};
+ T31.state={character:spellCaster,campaign:{multiplayer:{players:[{id:'spell-caster',name:'Spell Caster',character:spellCaster,connected:true}]}},
+  combat:{round:1,enemies:[dodgingCreature],map:{width:8,height:6,terrain:[]},mp:{heroPositions:{'spell-caster':{x:1,y:3}}}},log:[]};
+ const dodgeSave=withUniforms([6,4,18],()=>T31.spellDamage(dodgingCreature,{name:'R06 Fire Test',kind:'saveDamage',save:'DEX',dice:'1d6',damageType:'fire'},spellCaster));
+ assert('R06 final single-target spell save uses Dodge Advantage in the typed creature resolver and applies half damage on success',
+  dodgeSave.value===1&&dodgingCreature.hp===19&&T31.state.log.some(x=>/save: 18 vs DC 14/.test(x.msg||'')));
+
+ const paralyzedCreature={name:'Paralyzed Creature',hp:20,maxHp:20,ac:12,pos:{x:2,y:3},
+  stats:{STR:10,DEX:12,CON:10,INT:10,WIS:10,CHA:10},saves:{DEX:99},conditions:['paralyzed']};
+ T31.state={character:spellCaster,campaign:{multiplayer:{players:[{id:'spell-caster',name:'Spell Caster',character:spellCaster,connected:true}]}},
+  combat:{round:1,enemies:[paralyzedCreature],map:{width:8,height:6,terrain:[]},mp:{heroPositions:{'spell-caster':{x:1,y:3}}}},log:[]};
+ const autoFailSave=withUniforms([6,20],()=>T31.spellDamage(paralyzedCreature,{name:'R06 Fire Test',kind:'saveDamage',save:'DEX',dice:'1d6',damageType:'fire'},spellCaster));
+ assert('R06 single-target spell save honors typed automatic failure despite a natural 20 and a high creature save bonus',
+  autoFailSave.value===2&&paralyzedCreature.hp===18&&T31.state.log.some(x=>/failure/.test(x.msg||'')));
+
+ const resistantCreature={name:'Legendary Creature',hp:20,maxHp:20,ac:12,pos:{x:2,y:3},
+  stats:{STR:10,DEX:12,CON:10,INT:10,WIS:10,CHA:10},saves:{DEX:-2},legendaryResistance:1,conditions:[]};
+ T31.state={character:spellCaster,campaign:{multiplayer:{players:[{id:'spell-caster',name:'Spell Caster',character:spellCaster,connected:true}]}},
+  combat:{round:1,enemies:[resistantCreature],map:{width:8,height:6,terrain:[]},mp:{heroPositions:{'spell-caster':{x:1,y:3}}}},log:[]};
+ const legendarySave=withUniforms([6,4],()=>T31.spellDamage(resistantCreature,{name:'R06 Hold Test',kind:'saveControl',save:'DEX',dice:'1d6',damageType:'force',condition:'restrained',duration:2},spellCaster));
+ assert('R06 single-target saveControl consumes Legendary Resistance through the typed creature resolver',
+  legendarySave.value===0&&resistantCreature.hp===20&&resistantCreature.legendaryResistance===0&&resistantCreature.conditions.length===0);
+
  assert('Grid movement retains the Manhattan-distance convention',
   T31.distance({x:1,y:1},{x:2,y:2})===10);
  for(const item of checks)console.log((item.pass?'PASS ':'FAIL ')+item.name+(item.detail?' — '+item.detail:''));
