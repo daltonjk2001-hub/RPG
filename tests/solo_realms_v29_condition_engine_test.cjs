@@ -1621,7 +1621,7 @@ try{
 
   const D=context.__SR29_DEATH_TEST;
   assert('V29.73 player-friendly long-cast flow and active-player Magic-action routing are installed',!!D&&D.version==='29.73.0'&&typeof D.completePendingLongCast==='function'&&typeof D.longCastPanel==='function'&&typeof D.deathSave==='function');
- const turnCastCaster=actor({id:'turn-cast-caster',name:'Turn Cast Cleric',classId:'Cleric',level:9,classLevels:{Cleric:9},spellSlotsByLevel:{5:1},spellSlotProgressionVersion:3,actionSpent:false});
+ let turnCastCaster=actor({id:'turn-cast-caster',name:'Turn Cast Cleric',classId:'Cleric',level:9,classLevels:{Cleric:9},spellSlotsByLevel:{5:1},spellSlotProgressionVersion:3,actionSpent:false});
  const turnCastPlayer={id:'turn-cast-caster',name:'Turn Cast Cleric',connected:true,character:turnCastCaster};
  const turnCastTarget=actor({id:'turn-cast-target',name:'Turn Cast Target',hp:0,maxHp:30,mpDead:true,dead:true,deathAt:Date.now()-24*60*60*1000});
  T18.state={character:turnCastCaster,campaign:{day:1,region:'Turn Cast Test',location:'Turn Cast Test',sr29:{pendingLongCast:{id:'turn-cast-test',spellName:'Raise Dead',requiredMinutes:1,requiredSeconds:60,elapsedMinutes:0,elapsedSeconds:0,casterId:turnCastPlayer.id,casterName:turnCastPlayer.name,casterIsMain:false,startedInCombat:true,targetId:turnCastTarget.id,slotLevel:5,slotKind:'regular',slotCountBefore:1,castMode:{}}},multiplayer:{active:true,players:[turnCastPlayer,{id:turnCastTarget.id,name:turnCastTarget.name,connected:true,character:turnCastTarget}]}},combat:{round:1,mp:{turnOrder:[{kind:'hero',id:turnCastPlayer.id}],index:0},enemies:[{id:'turn-enemy',name:'Turn Enemy',hp:12,maxHp:12,ac:12,pos:{x:4,y:4}}]},log:[]};
@@ -1637,6 +1637,8 @@ try{
  T18.state.combat.mp.turnOrder=[{kind:'hero',id:turnCastPlayer.id}];
  const turnCastPanel=RV.combatLongCastPanel();
  assert('The combat screen exposes the six-second Magic action only on the active caster’s turn',turnCastPanel.includes('data-action="mp-combat"')&&turnCastPanel.includes('data-move="long-cast-continue"')&&turnCastPanel.includes('6 seconds'));
+ // Reacquire the live campaign character after committed V35 mutation wrappers.
+ turnCastCaster=T18.state.campaign.multiplayer.players.find(player=>player.id===turnCastPlayer.id).character;
  turnCastCaster.actionSpent=true;
  const longCastSaveCenterSnapshot=T18.snapshot('Mid-cast recovery checkpoint');
  const snapshotPending=longCastSaveCenterSnapshot?.state?.campaign?.sr29?.pendingLongCast;
