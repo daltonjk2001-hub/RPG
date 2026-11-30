@@ -1012,7 +1012,12 @@ if(typeof sr133HeroSave==='function') {
   const sr29PriorHeroSave=sr133HeroSave;
   sr133HeroSave=function(target,ability,player,attacker,options={}) {
     options=options&&typeof options==='object'?options:{};
+    const stateCharacterBeforeSave=state?.character;
     const result=sr29PriorHeroSave.call(this,target,ability,player,attacker,options);
+    if(globalThis.__SR29_TEST)globalThis.__SR29_TEST.lastHeroSaveIdentity={
+      sameBefore:stateCharacterBeforeSave===target,sameAfterPrior:state?.character===target,
+      stateRetained:state?.character===stateCharacterBeforeSave
+    };
     const exhaustion=Math.max(0,Math.min(6,Math.floor(Number(target?.exhaustion)||0)));
     const forced=sr29AutoFailSave(target,ability);
     const bonus=Number(result?.bonus||0)-2*exhaustion;

@@ -259,7 +259,9 @@ const reverseDcHero=actor({id:'action-dc-reverse-hero',classId:'Rogue',classLeve
   assert('AS-06 the hero-save adapter also respects an action DC higher than the monster-wide saveDC',
    reverseDcError===null&&reverseDcHero.hp===26&&T18.state.log.some(x=>/STR save \(11 vs DC 20\)/.test(x.msg||'')),
    JSON.stringify({error:reverseDcError,hp:reverseDcHero.hp,log:T18.state.log,
-   sameBeforeAction:reverseSameBeforeAction,heroSaveIdentity:T30.lastHeroSaveIdentity,monsterDamage:T30.lastMonsterDamage,soloDamage:T30.lastSoloDamage}));
+   sameBeforeAction:reverseSameBeforeAction,heroSaveIdentity:T30.lastHeroSaveIdentity,
+   saveLayers:{v25:T25.lastHeroSaveIdentity,v29:T29.lastHeroSaveIdentity,revival:D.lastHeroSaveIdentity},
+   monsterDamage:T30.lastMonsterDamage,soloDamage:T30.lastSoloDamage}));
 
  // AS-08: Fail until a semantic source inventory exists and checks synthetic variants.
  const inventoryScript=path.join(__dirname,'..','tools','audit_d20_inventory.py');

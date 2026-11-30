@@ -788,7 +788,13 @@ if (typeof sr133HeroSave === 'function') {
         mechanic: 'saving-throw', ability: key, failureReason: 'voluntary'
       };
     }
+    const stateCharacterBeforeSave=state?.character;
     const result = sr25HeroSaveBase.call(this, character, ability, player, attacker, options);
+    if(globalThis.__SR25_TEST)globalThis.__SR25_TEST.lastHeroSaveIdentity={
+      sameBefore:stateCharacterBeforeSave===character,
+      sameAfterBase:state?.character===character,
+      stateRetained:state?.character===stateCharacterBeforeSave
+    };
     const rolls = result.advantage || result.disadvantage
       ? [result.d1, result.d2]
       : [result.d1];
@@ -804,6 +810,10 @@ if (typeof sr133HeroSave === 'function') {
         useLegendaryResistance: options.useLegendaryResistance === true,
         inLair: options.inLair === true
       });
+    if(globalThis.__SR25_TEST)globalThis.__SR25_TEST.lastHeroSaveIdentity={
+      ...(globalThis.__SR25_TEST.lastHeroSaveIdentity||{}),
+      sameAfterCanonical:state?.character===character
+    };
     return {
       ...result,
       dc,

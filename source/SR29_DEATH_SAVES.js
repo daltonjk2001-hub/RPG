@@ -634,7 +634,12 @@ if(typeof sr14SavingThrow==='function'){
 if(typeof sr133HeroSave==='function'){
   const sr29PriorRevivalHeroSave=sr133HeroSave;
   sr133HeroSave=function(character,ability,player,attacker,options={}){
+    const stateCharacterBeforeSave=state?.character;
     const result=sr29PriorRevivalHeroSave.call(this,character,ability,player,attacker,options);
+    if(globalThis.__SR29_DEATH_TEST)globalThis.__SR29_DEATH_TEST.lastHeroSaveIdentity={
+      sameBefore:stateCharacterBeforeSave===character,sameAfterPrior:state?.character===character,
+      stateRetained:state?.character===stateCharacterBeforeSave
+    };
     sr29ApplyResurrectionTaxD20Result(character,result,result?.dc??options?.dc);
     return sr29ApplyRevivalD20Penalty(character,result,result?.dc??options?.dc);
   };
