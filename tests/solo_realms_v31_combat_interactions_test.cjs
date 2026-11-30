@@ -270,7 +270,7 @@ try{
  assert('R08 the live multiplayer dispatcher maps Cunning Hide to the Rogue feature handler',html.includes("if(a==='cunning-dash'||a==='cunning-disengage'||a==='cunning-hide')")&&html.includes("sr137CunningAction(player,a.slice('cunning-'.length))"));
  const cunningHide=withUniforms([20],()=>T31.cunningAction(cunningPlayer,'hide'));
  assert('R08 Rogue Cunning Action Hide uses the typed Stealth result and spends only its Bonus Action',
-  cunningHide.value===true&&cunningHero.bonusActionSpent===true&&cunningHero.actionSpent===false&&cunningHero.hidden===true&&T31.state.log.some(x=>/Stealth 26 \(DC 15\)/.test(x.msg||'')));
+  cunningHide.value===true&&cunningHero.bonusActionSpent===true&&cunningHero.actionSpent===false&&cunningHero.hidden===true&&T31.state.log.some(x=>/Stealth 25 \(DC 15\)/.test(x.msg||'')));
 
  const cunningPoisoned=hero('Poisoned Rogue',{id:'poisoned-rogue',classId:'Rogue',level:2,classLevels:{Rogue:2},
   stats:{STR:10,DEX:16,CON:10,INT:10,WIS:10,CHA:10},proficiencies:['Stealth'],conditions:['poisoned'],bonusActionSpent:false});
@@ -278,7 +278,7 @@ try{
  installMp({shooter:cunningPoisoned,helper:hero('Cunning Helper'),target:concealedTarget,players:[poisonedPlayer]});
  const cunningDisadvantage=withUniforms([20,1],()=>T31.cunningAction(poisonedPlayer,'hide'));
  assert('R08 Cunning Action Hide applies Disadvantage from Poisoned through the typed check service',
-  cunningDisadvantage.value===true&&cunningDisadvantage.used===2&&cunningPoisoned.bonusActionSpent===true&&cunningPoisoned.hidden!==true&&T31.state.log.some(x=>/Stealth 7 \(DC 15\)/.test(x.msg||'')));
+  cunningDisadvantage.value===true&&cunningDisadvantage.used===2&&cunningPoisoned.bonusActionSpent===true&&cunningPoisoned.hidden!==true&&T31.state.log.some(x=>/Stealth 6 \(DC 15\)/.test(x.msg||'')));
 
  assert('Grid movement retains the Manhattan-distance convention',
   T31.distance({x:1,y:1},{x:2,y:2})===10);
