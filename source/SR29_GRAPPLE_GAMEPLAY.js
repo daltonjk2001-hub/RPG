@@ -1427,9 +1427,10 @@ if(typeof render==='function'){
     return result;
   };
 }
-if(typeof sr12CastSpell==='function'){
-  const sr29PriorLegacyCastSpell=sr12CastSpell;
-  sr12CastSpell=function(player,name,allyId=null,...args){
+function sr29WrapLegacyTeleportCast(sr29PriorLegacyCastSpell){
+  if(typeof sr29PriorLegacyCastSpell!=='function')return sr29PriorLegacyCastSpell;
+  if(sr29PriorLegacyCastSpell.__sr29LegacyTeleportAdapter===true)return sr29PriorLegacyCastSpell;
+  const wrapped=function(player,name,allyId=null,...args){
     const spell=SRD52_SPELLS?.[name]?null:(SR9_SPELLS?.[name]||SPELLS?.[name]);
     if(!spell||spell.kind!=='teleport')return sr29PriorLegacyCastSpell.apply(this,[player,name,allyId,...args]);
     if(!state?.combat?.mp){toast('This legacy teleport is only supported in tactical multiplayer combat.');return false;}
@@ -1497,7 +1498,11 @@ if(typeof sr12CastSpell==='function'){
     log(`${player.name} completes the legacy teleport at a legal destination ${plan.travelFeet} feet away.`,'rolllog');
     return result;
   };
+  wrapped.__sr29LegacyTeleportAdapter=true;
+  return wrapped;
 }
+if(typeof sr12CastSpell==='function')
+  sr12CastSpell=sr29WrapLegacyTeleportCast(sr12CastSpell);
 
 function sr29RepeatSaveAfterDamage(target,amount,rolls=null){
   if(Number(amount)<=0||!target)return {attempted:0,ended:0,failed:0,skipped:0};
