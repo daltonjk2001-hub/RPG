@@ -838,6 +838,13 @@ function sr35WrapMutation(original,operation,actorResolver,validator,details){
     !Object.prototype.hasOwnProperty.call(args[0],'quantity'))
    args[0]={...args[0],count:1};
   const actor=typeof actorResolver==='function'?actorResolver(args):state?.character;
+  // A missing optional supply is a compatibility no-op inside an outer action.
+  // Let the V34 wrapper record its nested legacy.invoke command instead of
+  // rejecting early at the V35 inventory precondition boundary.
+  if(operation==='item.supply.consume'&&typeof SR33_ACTIVE_TX!=='undefined'&&SR33_ACTIVE_TX){
+   const supply=sr35PlanSupplyConsume({inventory:actor?.inventory,pattern:args[0]});
+   if(supply?.reason==='supply-not-owned')return original.apply(this,args);
+  }
   let validation={ok:true};
   try{if(typeof validator==='function')validation=validator(args,actor)||{ok:true};}
   catch(error){validation={ok:false,reason:String(error?.message||error)};}
