@@ -1112,7 +1112,7 @@ try{
  T.gameplay.setSpellData('Hold Person',{name:'Hold Person',level:2,classes:['Wizard'],kind:'control',range:'60 feet',castingTime:'Action',description:'The target must succeed on a Wisdom saving throw or be Paralyzed for the duration.'});
  T18.state={character:charmedSpellCaster,campaign:{day:1,region:'Charmed Spell Test',location:'Charmed Spell Test',visited:['Charmed Spell Test'],companions:[],npcs:[],sideQuests:[],story:{},flags:{},mainQuest:{kind:'test',title:'Charmed Spell Test',goal:'Validate harmful spell target restrictions'},multiplayer:{players:[charmedSpellPlayer]}},combat:{mp:{heroPositions:{'charmed-spell-caster':{x:1,y:1}},turnOrder:[{kind:'hero',id:'charmed-spell-caster',faction:'hero'}],index:0},target:0,enemies:[charmedSpellSource],map:{width:8,height:6,terrain:charmedTerrain}},log:[]};
  const charmedHoldPerson=T.gameplay.castSpell(charmedSpellPlayer,'Hold Person');
- assert('A Charmed multiplayer caster cannot target its charmer with a harmful control spell and spends no slot or Action',charmedHoldPerson===false&&Number(charmedSpellCaster.spellSlotsByLevel[2])===1&&charmedSpellCaster.actionSpent===false&&charmedSpellSource.hp===20);
+ assert('A Charmed multiplayer caster cannot target its charmer with a harmful control spell and spends no slot or Action',charmedHoldPerson===false&&Number(charmedSpellCaster.spellSlotsByLevel[2])===1&&charmedSpellCaster.actionSpent===false&&charmedSpellSource.hp===20,JSON.stringify({charmedHoldPerson,slots:charmedSpellCaster.spellSlotsByLevel,actionSpent:charmedSpellCaster.actionSpent,sourceHP:charmedSpellSource.hp,sourceId:charmedSpellSource.id,conditions:charmedSpellCaster.conditions,diagnostics:T.gameplay.spellDiagnostics(charmedSpellCaster,'Hold Person'),lastRejection:context.__SR35_LAST_REJECTION||null,toast:toast.textContent,targetId:T18.state.combat?.target}));
 
  const socialTarget=actor();T.apply(socialTarget,'charmed',2,'charm',{sourceId:'bard'});
  assert('Charmer gains Advantage on social interaction checks',T.socialCheckAdvantage({id:'bard'},socialTarget));
@@ -1671,7 +1671,7 @@ try{
  let stressLastTick=null;
  for(let turn=1;turn<599&&stressTicksOk;turn++){stressLastTick=RV.continueLongCastCombatTurn(sixtyMinutePlayer);stressTicksOk=stressLastTick?.ok===true&&stressLastTick.magicAction===true;}
  const fiftyNineMinuteState=RV.pendingLongCast(),fiftyNineMinuteClock=RV.campaignClock();
- assert('The first 599 Magic actions advance 59 minutes 54 seconds while the target remains dead and the level-five slot remains reserved',stressTicksOk&&fiftyNineMinuteState?.elapsedSeconds===3594&&fiftyNineMinuteState.requiredSeconds===3600&&fiftyNineMinuteClock.minuteOfDay===59&&fiftyNineMinuteClock.secondOfMinute===54&&sixtyMinuteTarget.hp===0&&sixtyMinuteTarget.mpDead===true&&sixtyMinuteCaster.spellSlotsByLevel[5]===1,JSON.stringify({start:sixtyMinuteStarted,last:stressLastTick,pending:fiftyNineMinuteState,clock:fiftyNineMinuteClock,targetHP:sixtyMinuteTarget.hp,slots:sixtyMinuteCaster.spellSlotsByLevel}));
+ assert('The first 599 Magic actions advance 59 minutes 54 seconds while the target remains dead and the level-five slot remains reserved',stressTicksOk&&fiftyNineMinuteState?.elapsedSeconds===3594&&fiftyNineMinuteState.requiredSeconds===3600&&fiftyNineMinuteClock.minuteOfDay===59&&fiftyNineMinuteClock.secondOfMinute===54&&sixtyMinuteTarget.hp===0&&sixtyMinuteTarget.mpDead===true&&sixtyMinuteCaster.spellSlotsByLevel[5]===1,JSON.stringify({start:sixtyMinuteStarted,last:stressLastTick,pending:fiftyNineMinuteState,clock:fiftyNineMinuteClock,targetHP:sixtyMinuteTarget.hp,slots:sixtyMinuteCaster.spellSlotsByLevel,lastRejection:context.__SR35_LAST_REJECTION||null,toast:toast.textContent,spellDiagnostics:T.gameplay.spellDiagnostics(sixtyMinuteCaster,'Raise Dead'),actionGate:T.gameplay.actionEconomyGate(sixtyMinuteCaster,'action',true),activeTurn:T18.state.combat?.mp?.turnOrder?.[T18.state.combat?.mp?.index||0]}));
  const sixHundredthMagicAction=RV.continueLongCastCombatTurn(sixtyMinutePlayer);
  const oneHourClock=RV.campaignClock();
  assert('The 600th Magic action completes exactly one hour, revives the target, and expends exactly one spell slot',sixHundredthMagicAction?.completed===true&&sixHundredthMagicAction?.result===true&&sixHundredthMagicAction.elapsedSeconds===3600&&oneHourClock.minuteOfDay===60&&oneHourClock.secondOfMinute===0&&sixtyMinuteTarget.hp===1&&sixtyMinuteTarget.mpDead===false&&sixtyMinuteCaster.spellSlotsByLevel[5]===0&&RV.pendingLongCast()===null,JSON.stringify({sixHundredthMagicAction,clock:oneHourClock,targetHP:sixtyMinuteTarget.hp,dead:sixtyMinuteTarget.mpDead,slots:sixtyMinuteCaster.spellSlotsByLevel}));
@@ -1764,7 +1764,7 @@ try{
   assert('A solo monster critical hit against an unconscious hero at 0 HP causes two failed death saves',downedCriticalHero.hp===0&&downedCriticalHero.deathFailure===2&&!downedCriticalHero.mpDead&&!downedCriticalEnemy._sr29AttackCriticalPending,JSON.stringify({hp:downedCriticalHero.hp,failures:downedCriticalHero.deathFailure,dead:downedCriticalHero.mpDead,log:T18.state.log}));
   assert('The active solo monster turn dispatcher does not skip a downed hero as its target',html.includes('if(sr9Dist(e.pos,b.heroPos)<=5)sr10EnemyAttack(e);')&&!html.includes('if(sr9Dist(e.pos,b.heroPos)<=5&&state.character.hp>0)sr10EnemyAttack(e);'));
   assert('The active V11 monster attack only targets a downed hero when explicitly instructed',html.includes('if(!e||c.hp<=0&&!e.attackDownedHero)return;'));
-  const deathHero=actor({id:'solo-death-hero',name:'Solo Death Hero',hp:0,maxHp:20,deathSuccess:2,deathFailure:0,stable:false,unconscious:true,conditions:[{name:'unconscious',duration:999}]});
+  let deathHero=actor({id:'solo-death-hero',name:'Solo Death Hero',hp:0,maxHp:20,deathSuccess:2,deathFailure:0,stable:false,unconscious:true,conditions:[{name:'unconscious',duration:999}]});
   T18.state={character:deathHero,campaign:{companions:[],day:1},combat:{mp:null,downed:true,round:2,enemies:[]},log:[]};
   const priorDeathRandom=math.random;math.random=()=>0.5;
   let stableRoll=false;try{stableRoll=D.deathSave();}finally{math.random=priorDeathRandom;}
@@ -1781,10 +1781,11 @@ try{
   deathHero.deathFailure=0;deathHero.deathSuccess=0;deathHero.hp=0;deathHero.stable=true;deathHero.unconscious=true;deathHero.stableRecoveryHours=3;deathHero.stableElapsedHours=0;T18.state.combat.downed=true;
   const stableBefore=T18.state.log.length;const stableNoRoll=D.deathSave();
   assert('A stable solo hero skips further death saves until damaged or healed',stableNoRoll===false&&deathHero.deathSuccess===0&&T18.state.log.length===stableBefore);
-
+  // A rejected no-op transaction restores its JSON snapshot; reacquire the live hero.
+  deathHero=T18.state.character;
   const recoveryHours=deathHero.stableRecoveryHours;
   const earlyStableRecovery=D.advanceStableTime(Math.max(0,recoveryHours-1));
-  assert('Stable solo recovery waits for the rolled 1d4-hour interval',earlyStableRecovery===false&&deathHero.hp===0&&deathHero.stable===true&&Number(deathHero.stableElapsedHours)===Math.max(0,recoveryHours-1));
+  assert('Stable solo recovery waits for the rolled 1d4-hour interval',earlyStableRecovery===false&&deathHero.hp===0&&deathHero.stable===true&&Number(deathHero.stableElapsedHours)===Math.max(0,recoveryHours-1),JSON.stringify({earlyStableRecovery,recoveryHours,hero:deathHero,liveHero:T18.state.character}));
   const completedStableRecovery=D.advanceStableTime(1);
   assert('A stable solo hero regains 1 HP and consciousness after the rolled interval',completedStableRecovery===true&&deathHero.hp===1&&!deathHero.stable&&!deathHero.unconscious&&!T18.state.combat.downed);
 
