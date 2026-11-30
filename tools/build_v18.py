@@ -717,18 +717,6 @@ function sr31WeaponProfile(actor,distance=0){
         1,
     )
 
-    # V36-R14 — the live Abjure Foes feature makes a Wisdom saving throw.
-    # Keep its existing DC, Frightened effect, Action and Channel Divinity cost,
-    # but resolve each target through the typed creature-save service.
-    abjure_foes_check = "const dc=8+sr14Prof(c.level)+sr14AbilityMod(c.stats.CHA),r=sr14D20('normal').total+sr14AbilityMod(e.stats?.WIS||10);if(r<dc){"
-    if base.count(abjure_foes_check) != 1:
-        raise SystemExit("Expected one active Abjure Foes Wisdom-save comparison.")
-    base = base.replace(
-        abjure_foes_check,
-        "const dc=8+sr14Prof(c.level)+sr14AbilityMod(c.stats.CHA),saveRoll=die(20),saveBonus=sr12SaveBonus(e,'WIS'),save=saveRoll+saveBonus,saveResult=sr25ResolveCreatureSavingThrow(e,'WIS',[saveRoll],saveBonus,dc,{useLegendaryResistance:true});if(globalThis.__SR29_TEST){globalThis.__SR29_TEST.lastAbjureFoesSaveDecision=saveResult;const records=globalThis.__SR29_TEST.abjureFoesSaveDecisions||(globalThis.__SR29_TEST.abjureFoesSaveDecisions=[]);records.push(saveResult);}if(!saveResult.success){",
-        1,
-    )
-
     # A monster can attack an Unconscious hero at 0 HP. Do not stop the
     # active V11 monster action or turn dispatcher merely because the hero is down.
     solo_v11_attack_guard = "const c=state.character;if(!e||c.hp<=0)return;"
