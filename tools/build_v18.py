@@ -645,7 +645,7 @@ function sr31WeaponProfile(actor,distance=0){
         raise SystemExit("Expected one Cunning Action Hide local Stealth comparison.")
     base = base.replace(
         cunning_hide_check,
-        "const check=sr29CanonicalAbilityCheck(c,'Stealth',15,{bonusOverride:skillBonus('Stealth')}),roll=check.total;c.bonusActionSpent=true;\n      if(check.success){",
+        "const stealthBonus=Number(sr21SkillBonus(c,'Stealth')?.total||0)+(Number(c.stealthBuff)||0),check=sr29CanonicalAbilityCheck(c,'Stealth',15,{bonusOverride:stealthBonus}),roll=check.total;c.bonusActionSpent=true;\n      if(check.success){",
         1,
     )
 
