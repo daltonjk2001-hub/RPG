@@ -39,6 +39,8 @@ jobs:
       - name: Run V29 integration regression
         run: node tests/solo_realms_v29_condition_engine_test.cjs
       - name: Protect V33 transaction storage regression
+        if: always()
         run: node tests/solo_realms_v33_action_transactions_test.cjs
       - name: Protect V35 resource and reset regression
+        if: always()
         run: node tests/solo_realms_v35_resource_reset_test.cjs
