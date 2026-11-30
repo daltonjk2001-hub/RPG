@@ -540,9 +540,12 @@ if(typeof sr12HandleCombat==='function'){
 }
 if(typeof sr12CombatPage==='function'){
   const sr29MpPriorCombatPage=sr12CombatPage;
-  sr12CombatPage=function(){
+  sr12CombatPage=function(...args){
+    // This renderer owns the multiplayer combat panel. Do not invoke the legacy
+    // multiplayer page for solo combat, where no MP turn state or roster exists.
+    if(!state?.combat?.mp)return '';
     sr29MpPruneGrappleChallenges();
-    let html=sr29MpPriorCombatPage();
+    let html=sr29MpPriorCombatPage.apply(this,args);
     html=html.replace('>Grapple</button>','>Unarmed Strike · Grapple</button>');
     html=html.replace('<button class="btn small" data-action="mp-combat" data-move="escape-grapple">Escape grapple</button>',
       '<button class="btn small" data-action="sr29-mp-escape" data-ability="Athletics">Escape · Athletics</button><button class="btn small" data-action="sr29-mp-escape" data-ability="Acrobatics">Escape · Acrobatics</button>');
@@ -550,7 +553,7 @@ if(typeof sr12CombatPage==='function'){
     const targets=players.filter(p=>p.id!==me&&p.connected&&p.character?.hp>0);
     const mine=sr12CurrentPlayer()?.id===me;
     const targetButtons=mine?targets.map(p=>'<button class="btn small" data-action="sr29-mp-grapple" data-target-id="'+sr29Html(p.id)+'" '+(sr12Distance(sr12PlayerPos(me),sr12PlayerPos(p.id))>5||!mine?'disabled':'')+'>Grapple '+sr29Html(p.name)+'</button>').join(''):'';
-    const challenges=(state.combat.mp.grappleChallenges||[]).filter(item=>item.targetId===me);
+    const challenges=(Array.isArray(state.combat?.mp?.grappleChallenges)?state.combat.mp.grappleChallenges:[]).filter(item=>item.targetId===me);
     const savePrompts=challenges.map(item=>'<section class="card"><h3>Grapple saving throw</h3><p>'+sr29Html(item.attackerName)+' hit you with an Unarmed Strike. Choose Strength or Dexterity against DC '+Number(item.escapeDC)+'.</p><div class="item-actions"><button class="btn primary" data-action="sr29-mp-grapple-save" data-challenge-id="'+sr29Html(item.id)+'" data-ability="STR">Strength save</button><button class="btn primary" data-action="sr29-mp-grapple-save" data-challenge-id="'+sr29Html(item.id)+'" data-ability="DEX">Dexterity save</button></div></section>').join('');
     return html+(targetButtons?'<section class="card"><h3>Grapple a hero</h3><p class="smalltext muted">Select a connected party member within 5 feet. They choose their own Strength or Dexterity saving throw.</p><div class="item-actions">'+targetButtons+'</div></section>':'')+savePrompts+sr29TeleportDestinationPanel();
   };
