@@ -296,5 +296,6 @@ globalThis.__SR31_TEST={
   heroAttack:(...args)=>sr11HeroAttack(...args),mpHeroAttack:(...args)=>sr12HeroAttack(...args),
   enemyAttack:(...args)=>sr10EnemyAttack(...args),monsterAction:(...args)=>sr18ResolveMonsterAction(...args),
   beginHeroTurn:(...args)=>sr12BeginHeroTurn(...args),advanceIndex:(...args)=>sr12AdvanceIndex(...args),
+  spellDamage:(...args)=>sr12SpellDamage(...args),
   get state(){return state;},set state(value){state=value;}
 };
