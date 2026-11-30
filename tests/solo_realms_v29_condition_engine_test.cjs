@@ -352,7 +352,8 @@ try{
  const mistyDestinationChoice=T.gameplay.resolvePendingTeleport(mistyPlayer,1,2);
  const mistyDestination=T18.state.combat.heroPos;
  assert('Confirming a destination commits Misty Step, spends one slot and its Bonus Action, and avoids the legacy zero-coordinate position',mistyDestinationChoice===true&&mistyDestination.x===1&&mistyDestination.y===2&&!Object.prototype.hasOwnProperty.call(mistyCaster,'position')&&Number(mistyCaster.spellSlotsByLevel[2])===1&&mistyCaster.bonusActionSpent===true&&mistyCaster.actionSpent!==true&&mistyCaster.spellSlotSpentThisTurn===true&&T.gameplay.pendingTeleport()===null,JSON.stringify({mistyPreflight,mistyDestinationChoice,mistyDestination,legacyPosition:mistyCaster.position,slots:mistyCaster.spellSlotsByLevel,actionSpent:mistyCaster.actionSpent,bonusActionSpent:mistyCaster.bonusActionSpent}));
- mistyCaster.bonusActionSpent=false;mistyCaster.spellSlotSpentThisTurn=false;T18.state.combat.heroPos={x:1,y:3};
+ // The previous no-op transaction restores a JSON snapshot, so reacquire the live actor before starting another cast.
+ mistyCaster=T18.state.character;mistyCaster.bonusActionSpent=false;mistyCaster.spellSlotSpentThisTurn=false;T18.state.combat.heroPos={x:1,y:3};
  const selectedMistyCast=T.gameplay.castSpell({id:'solo',name:'Misty Caster',character:mistyCaster},'Misty Step',null,false,{destination:{x:1,y:2}});
  mistyCaster=T18.state.character;
  const liveMistyCaster=mistyCaster;
@@ -1104,14 +1105,14 @@ try{
  const charmedAttackResult=T.gameplay.heroAttack(charmedAttackPlayer,charmedAttackSource,false);
  const charmedSecondAttackResult=T.gameplay.heroAttack(charmedAttackPlayer,charmedSecondAttackSource,false);
  assert('A multiply Charmed multiplayer hero cannot attack either recorded charmer and spends no Action',charmedAttackResult===false&&charmedSecondAttackResult===false&&charmedAttackSource.hp===20&&charmedSecondAttackSource.hp===20&&charmedAttackHero.actionSpent===false);
- const charmedSpellCaster=actor({id:'charmed-spell-caster',name:'Charmed Spell Caster',classId:'Wizard',level:3,classLevels:{Wizard:3},spells:['Hold Person'],preparedSpells:['Hold Person'],spellSlotsByLevel:{2:1},actionSpent:false});
+ const charmedSpellCaster=actor({id:'charmed-spell-caster',name:'Charmed Spell Caster',classId:'Wizard',level:3,classLevels:{Wizard:3},spells:['Hold Person'],preparedSpells:['Hold Person'],spellSlotsByLevel:{2:2},actionSpent:false});
  const charmedSpellSource=actor({id:'charmed-spell-source',name:'Charmed Spell Source',hp:20,maxHp:20,ac:10,pos:{x:2,y:1}});
  T.apply(charmedSpellCaster,'charmed',2,'Charm',{sourceId:'charmed-spell-source'});
  const charmedSpellPlayer={id:'charmed-spell-caster',name:'Charmed Spell Caster',connected:true,character:charmedSpellCaster};
  T.gameplay.setSpellData('Hold Person',{name:'Hold Person',level:2,classes:['Wizard'],kind:'control',range:'60 feet',castingTime:'Action',description:'The target must succeed on a Wisdom saving throw or be Paralyzed for the duration.'});
  T18.state={character:charmedSpellCaster,campaign:{day:1,region:'Charmed Spell Test',location:'Charmed Spell Test',visited:['Charmed Spell Test'],companions:[],npcs:[],sideQuests:[],story:{},flags:{},mainQuest:{kind:'test',title:'Charmed Spell Test',goal:'Validate harmful spell target restrictions'},multiplayer:{players:[charmedSpellPlayer]}},combat:{mp:{heroPositions:{'charmed-spell-caster':{x:1,y:1}},turnOrder:[{kind:'hero',id:'charmed-spell-caster',faction:'hero'}],index:0},target:0,enemies:[charmedSpellSource],map:{width:8,height:6,terrain:charmedTerrain}},log:[]};
  const charmedHoldPerson=T.gameplay.castSpell(charmedSpellPlayer,'Hold Person');
- assert('A Charmed multiplayer caster cannot target its charmer with a harmful control spell and spends no slot or Action',charmedHoldPerson===false&&Number(charmedSpellCaster.spellSlotsByLevel[2])===1&&charmedSpellCaster.actionSpent===false&&charmedSpellSource.hp===20);
+ assert('A Charmed multiplayer caster cannot target its charmer with a harmful control spell and spends no slot or Action',charmedHoldPerson===false&&Number(charmedSpellCaster.spellSlotsByLevel[2])===2&&charmedSpellCaster.actionSpent===false&&charmedSpellSource.hp===20,JSON.stringify({charmedHoldPerson,slots:charmedSpellCaster.spellSlotsByLevel,actionSpent:charmedSpellCaster.actionSpent,sourceHP:charmedSpellSource.hp,sourceId:charmedSpellSource.id,conditions:charmedSpellCaster.conditions,diagnostics:T.gameplay.spellDiagnostics(charmedSpellCaster,'Hold Person'),lastRejection:context.__SR35_LAST_REJECTION||null,toast:toast.textContent,targetId:T18.state.combat?.target}));
 
  const socialTarget=actor();T.apply(socialTarget,'charmed',2,'charm',{sourceId:'bard'});
  assert('Charmer gains Advantage on social interaction checks',T.socialCheckAdvantage({id:'bard'},socialTarget));
@@ -1620,7 +1621,7 @@ try{
 
   const D=context.__SR29_DEATH_TEST;
   assert('V29.73 player-friendly long-cast flow and active-player Magic-action routing are installed',!!D&&D.version==='29.73.0'&&typeof D.completePendingLongCast==='function'&&typeof D.longCastPanel==='function'&&typeof D.deathSave==='function');
- const turnCastCaster=actor({id:'turn-cast-caster',name:'Turn Cast Cleric',classId:'Cleric',level:9,classLevels:{Cleric:9},spellSlotsByLevel:{5:1},spellSlotProgressionVersion:3,actionSpent:false});
+ let turnCastCaster=actor({id:'turn-cast-caster',name:'Turn Cast Cleric',classId:'Cleric',level:9,classLevels:{Cleric:9},spellSlotsByLevel:{5:1},spellSlotProgressionVersion:3,actionSpent:false});
  const turnCastPlayer={id:'turn-cast-caster',name:'Turn Cast Cleric',connected:true,character:turnCastCaster};
  const turnCastTarget=actor({id:'turn-cast-target',name:'Turn Cast Target',hp:0,maxHp:30,mpDead:true,dead:true,deathAt:Date.now()-24*60*60*1000});
  T18.state={character:turnCastCaster,campaign:{day:1,region:'Turn Cast Test',location:'Turn Cast Test',sr29:{pendingLongCast:{id:'turn-cast-test',spellName:'Raise Dead',requiredMinutes:1,requiredSeconds:60,elapsedMinutes:0,elapsedSeconds:0,casterId:turnCastPlayer.id,casterName:turnCastPlayer.name,casterIsMain:false,startedInCombat:true,targetId:turnCastTarget.id,slotLevel:5,slotKind:'regular',slotCountBefore:1,castMode:{}}},multiplayer:{active:true,players:[turnCastPlayer,{id:turnCastTarget.id,name:turnCastTarget.name,connected:true,character:turnCastTarget}]}},combat:{round:1,mp:{turnOrder:[{kind:'hero',id:turnCastPlayer.id}],index:0},enemies:[{id:'turn-enemy',name:'Turn Enemy',hp:12,maxHp:12,ac:12,pos:{x:4,y:4}}]},log:[]};
@@ -1636,6 +1637,8 @@ try{
  T18.state.combat.mp.turnOrder=[{kind:'hero',id:turnCastPlayer.id}];
  const turnCastPanel=RV.combatLongCastPanel();
  assert('The combat screen exposes the six-second Magic action only on the active caster’s turn',turnCastPanel.includes('data-action="mp-combat"')&&turnCastPanel.includes('data-move="long-cast-continue"')&&turnCastPanel.includes('6 seconds'));
+ // Reacquire the live campaign character after committed V35 mutation wrappers.
+ turnCastCaster=T18.state.campaign.multiplayer.players.find(player=>player.id===turnCastPlayer.id).character;
  turnCastCaster.actionSpent=true;
  const longCastSaveCenterSnapshot=T18.snapshot('Mid-cast recovery checkpoint');
  const snapshotPending=longCastSaveCenterSnapshot?.state?.campaign?.sr29?.pendingLongCast;
@@ -1646,7 +1649,7 @@ try{
  assert('The real local autosave serializes the in-progress long cast into the existing campaign save',!!savedLocalEntry&&JSON.parse(savedLocalEntry[1]).campaign.sr29.pendingLongCast.elapsedSeconds===6&&JSON.parse(savedLocalEntry[1]).campaign.sr29.pendingLongCast.slotLevel===5,savedLocalEntry?.[0]||'No matching local save record was written');
  T18.state=JSON.parse(savedLocalEntry[1]);
  const reloadedPending=RV.pendingLongCast(),reloadedClock=RV.campaignClock();
- assert('A JSON save/restore round trip resumes the cast at the same six-second mark without restoring its reserved spell slot',reloadedPending?.id==='turn-cast-test'&&reloadedPending.elapsedSeconds===6&&reloadedPending.requiredSeconds===60&&reloadedPending.slotLevel===5&&reloadedPending.slotKind==='regular'&&reloadedPending.targetId==='turn-cast-target'&&reloadedClock.secondOfMinute===6&&reloadedClock.minuteOfDay===0&&T18.state.character.spellSlotsByLevel[5]===1&&T18.state.character.actionSpent===true,JSON.stringify({reloadedPending,reloadedClock,slots:T18.state.character.spellSlotsByLevel,actionSpent:T18.state.character.actionSpent}));
+ assert('A JSON save/restore round trip resumes the cast at the same six-second mark without restoring its reserved spell slot',reloadedPending?.id==='turn-cast-test'&&reloadedPending.elapsedSeconds===6&&reloadedPending.requiredSeconds===60&&reloadedPending.slotLevel===5&&reloadedPending.slotKind==='regular'&&reloadedPending.targetId==='turn-cast-target'&&reloadedClock.secondOfMinute===6&&reloadedClock.minuteOfDay===0&&T18.state.character.spellSlotsByLevel[5]===1&&T18.state.campaign.multiplayer.players.find(player=>player.id===turnCastPlayer.id)?.character?.actionSpent===true,JSON.stringify({reloadedPending,reloadedClock,slots:T18.state.character.spellSlotsByLevel,mainActionSpent:T18.state.character.actionSpent,rosterPlayer:T18.state.campaign.multiplayer.players.find(player=>player.id===turnCastPlayer.id)?{actionSpent:T18.state.campaign.multiplayer.players.find(player=>player.id===turnCastPlayer.id).character.actionSpent,slots:T18.state.campaign.multiplayer.players.find(player=>player.id===turnCastPlayer.id).character.spellSlotsByLevel}:null,turnCastCasterAction:turnCastCaster.actionSpent}));
  const soloTurnCaster=actor({id:'solo-turn-caster',name:'Solo Long-Cast Cleric',classId:'Cleric',level:9,classLevels:{Cleric:9},spellSlotsByLevel:{5:1},spellSlotProgressionVersion:3,actionSpent:false});
  const soloStateBefore=T18.state;
  T18.state={character:soloTurnCaster,campaign:{day:1,region:'Solo Turn Cast',location:'Solo Turn Cast',sr29:{pendingLongCast:{id:'solo-turn-cast',spellName:'Raise Dead',requiredMinutes:1,requiredSeconds:60,elapsedMinutes:0,elapsedSeconds:0,casterId:'solo-turn-caster',casterName:soloTurnCaster.name,casterIsMain:true,startedInCombat:true,slotLevel:5,slotKind:'regular',slotCountBefore:1,castMode:{}}}},combat:{round:1,enemies:[{id:'solo-turn-enemy',name:'Solo Turn Enemy',hp:12,maxHp:12,ac:12,pos:{x:4,y:4}}],map:{width:8,height:6,terrain:[]}},log:[]};
@@ -1657,12 +1660,12 @@ try{
  context.render=turnCastRender;T18.state=soloStateBefore;T18.setActivePlayerId('');
  T18.state.combat=null;T18.state.campaign.sr29.pendingLongCast=null;
  T.gameplay.setSpellData('Raise Dead',{name:'Raise Dead',level:5,classes:['Cleric'],kind:'revive',range:'Touch',castingTime:'1 hour',components:'V, S',description:'Return a dead creature to life.'});
- const sixtyMinuteCaster=actor({id:'six-hundred-turn-caster',name:'Six Hundred Turn Cleric',classId:'Cleric',level:9,classLevels:{Cleric:9},spells:['Raise Dead'],preparedSpells:['Raise Dead'],spellSlotsByLevel:{5:1},spellSlotProgressionVersion:3,spellSlotSpentThisTurn:false,hp:5000,maxHp:5000,stats:{STR:10,DEX:12,CON:30,INT:10,WIS:18,CHA:10}});
+ let sixtyMinuteCaster=actor({id:'six-hundred-turn-caster',name:'Six Hundred Turn Cleric',classId:'Cleric',level:9,classLevels:{Cleric:9},spells:['Raise Dead'],preparedSpells:['Raise Dead'],spellSlotsByLevel:{5:1},spellSlotProgressionVersion:3,spellSlotSpentThisTurn:false,hp:5000,maxHp:5000,stats:{STR:10,DEX:12,CON:30,INT:10,WIS:18,CHA:10}});
  const sixtyMinutePlayer={id:'six-hundred-turn-caster',name:'Six Hundred Turn Cleric',connected:true,character:sixtyMinuteCaster};
- const sixtyMinuteTarget=actor({id:'six-hundred-turn-target',name:'Six Hundred Turn Target',hp:0,maxHp:40,mpDead:true,dead:true,creatureTypeAtDeath:'Humanoid',deathAt:Date.now()-24*60*60*1000,deathFailure:3});
+ let sixtyMinuteTarget=actor({id:'six-hundred-turn-target',name:'Six Hundred Turn Target',hp:0,maxHp:40,mpDead:true,dead:true,creatureTypeAtDeath:'Humanoid',deathAt:Date.now()-24*60*60*1000,deathFailure:3});
  const sixtyMinuteTargetPlayer={id:'six-hundred-turn-target',name:'Six Hundred Turn Target',connected:true,character:sixtyMinuteTarget};
  const sixtyMinuteStateBefore=T18.state;
- T18.state={character:sixtyMinuteCaster,campaign:{day:1,region:'600 Turn Cast Stress',location:'600 Turn Cast Stress',companions:[],npcs:[],sideQuests:[],story:{},flags:{},mainQuest:{kind:'test',title:'600 Turn Cast Stress',goal:'Validate 600 consecutive Magic actions'},multiplayer:{active:true,players:[sixtyMinutePlayer,sixtyMinuteTargetPlayer]},sr18:{clock:{day:1,watch:1,actionTicks:0,minuteOfDay:0,secondOfMinute:0}}},combat:{round:1,mp:{turnOrder:[{kind:'hero',id:sixtyMinutePlayer.id}],index:0,heroPositions:{'six-hundred-turn-caster':{x:1,y:1}}},enemies:[{id:'six-hundred-turn-dummy',name:'Inert Training Dummy',hp:100000,maxHp:100000,attack:0,damage:'1d4',ac:100,pos:{x:2,y:1}}],map:{width:8,height:6,terrain:[]}},log:[]};
+ T18.state={character:sixtyMinuteCaster,campaign:{day:1,region:'600 Turn Cast Stress',location:'600 Turn Cast Stress',companions:[],npcs:[],sideQuests:[],story:{},flags:{},mainQuest:{kind:'test',title:'600 Turn Cast Stress',goal:'Validate 600 consecutive Magic actions'},multiplayer:{active:true,players:[sixtyMinutePlayer,sixtyMinuteTargetPlayer]},sr18:{clock:{day:1,watch:1,actionTicks:0,minuteOfDay:0,secondOfMinute:0}}},combat:{round:1,mp:{turnOrder:[{kind:'hero',id:sixtyMinutePlayer.id}],index:0,heroPositions:{'six-hundred-turn-caster':{x:1,y:1},'six-hundred-turn-target':{x:2,y:1}}},enemies:[{id:'six-hundred-turn-dummy',name:'Inert Training Dummy',hp:100000,maxHp:100000,attack:0,damage:'1d4',ac:100,pos:{x:2,y:1}}],map:{width:8,height:6,terrain:[]}},log:[]};
  T18.setActivePlayerId(sixtyMinutePlayer.id);
  const stressRender=context.render,stressRandom=math.random;context.render=()=>{};math.random=()=>0;
  const sixtyMinuteStarted=T.gameplay.castSpell(sixtyMinutePlayer,'Raise Dead','six-hundred-turn-target',true);
@@ -1670,8 +1673,11 @@ try{
  let stressLastTick=null;
  for(let turn=1;turn<599&&stressTicksOk;turn++){stressLastTick=RV.continueLongCastCombatTurn(sixtyMinutePlayer);stressTicksOk=stressLastTick?.ok===true&&stressLastTick.magicAction===true;}
  const fiftyNineMinuteState=RV.pendingLongCast(),fiftyNineMinuteClock=RV.campaignClock();
- assert('The first 599 Magic actions advance 59 minutes 54 seconds while the target remains dead and the level-five slot remains reserved',stressTicksOk&&fiftyNineMinuteState?.elapsedSeconds===3594&&fiftyNineMinuteState.requiredSeconds===3600&&fiftyNineMinuteClock.minuteOfDay===59&&fiftyNineMinuteClock.secondOfMinute===54&&sixtyMinuteTarget.hp===0&&sixtyMinuteTarget.mpDead===true&&sixtyMinuteCaster.spellSlotsByLevel[5]===1,JSON.stringify({start:sixtyMinuteStarted,last:stressLastTick,pending:fiftyNineMinuteState,clock:fiftyNineMinuteClock,targetHP:sixtyMinuteTarget.hp,slots:sixtyMinuteCaster.spellSlotsByLevel}));
+ assert('The first 599 Magic actions advance 59 minutes 54 seconds while the target remains dead and the level-five slot remains reserved',stressTicksOk&&fiftyNineMinuteState?.elapsedSeconds===3594&&fiftyNineMinuteState.requiredSeconds===3600&&fiftyNineMinuteClock.minuteOfDay===59&&fiftyNineMinuteClock.secondOfMinute===54&&sixtyMinuteTarget.hp===0&&sixtyMinuteTarget.mpDead===true&&sixtyMinuteCaster.spellSlotsByLevel[5]===1,JSON.stringify({start:sixtyMinuteStarted,last:stressLastTick,pending:fiftyNineMinuteState,clock:fiftyNineMinuteClock,targetHP:sixtyMinuteTarget.hp,slots:sixtyMinuteCaster.spellSlotsByLevel,lastRejection:context.__SR35_LAST_REJECTION||null,toast:toast.textContent,spellDiagnostics:T.gameplay.spellDiagnostics(sixtyMinuteCaster,'Raise Dead'),actionGate:T.gameplay.actionEconomyGate(sixtyMinuteCaster,'action',true),activeTurn:T18.state.combat?.mp?.turnOrder?.[T18.state.combat?.mp?.index||0]}));
  const sixHundredthMagicAction=RV.continueLongCastCombatTurn(sixtyMinutePlayer);
+ // Each committed combat turn may replace campaign actor references through the transaction snapshot.
+ sixtyMinuteCaster=T18.state.campaign.multiplayer.players.find(player=>player.id===sixtyMinutePlayer.id).character;
+ sixtyMinuteTarget=T18.state.campaign.multiplayer.players.find(player=>player.id===sixtyMinuteTargetPlayer.id).character;
  const oneHourClock=RV.campaignClock();
  assert('The 600th Magic action completes exactly one hour, revives the target, and expends exactly one spell slot',sixHundredthMagicAction?.completed===true&&sixHundredthMagicAction?.result===true&&sixHundredthMagicAction.elapsedSeconds===3600&&oneHourClock.minuteOfDay===60&&oneHourClock.secondOfMinute===0&&sixtyMinuteTarget.hp===1&&sixtyMinuteTarget.mpDead===false&&sixtyMinuteCaster.spellSlotsByLevel[5]===0&&RV.pendingLongCast()===null,JSON.stringify({sixHundredthMagicAction,clock:oneHourClock,targetHP:sixtyMinuteTarget.hp,dead:sixtyMinuteTarget.mpDead,slots:sixtyMinuteCaster.spellSlotsByLevel}));
  assert('Combat completion restores the canonical Raise Dead casting-time definition after resolver handoff',RV.spellCastingTime('Raise Dead')==='1 hour',JSON.stringify({castingTime:RV.spellCastingTime('Raise Dead')}));
@@ -1763,7 +1769,7 @@ try{
   assert('A solo monster critical hit against an unconscious hero at 0 HP causes two failed death saves',downedCriticalHero.hp===0&&downedCriticalHero.deathFailure===2&&!downedCriticalHero.mpDead&&!downedCriticalEnemy._sr29AttackCriticalPending,JSON.stringify({hp:downedCriticalHero.hp,failures:downedCriticalHero.deathFailure,dead:downedCriticalHero.mpDead,log:T18.state.log}));
   assert('The active solo monster turn dispatcher does not skip a downed hero as its target',html.includes('if(sr9Dist(e.pos,b.heroPos)<=5)sr10EnemyAttack(e);')&&!html.includes('if(sr9Dist(e.pos,b.heroPos)<=5&&state.character.hp>0)sr10EnemyAttack(e);'));
   assert('The active V11 monster attack only targets a downed hero when explicitly instructed',html.includes('if(!e||c.hp<=0&&!e.attackDownedHero)return;'));
-  const deathHero=actor({id:'solo-death-hero',name:'Solo Death Hero',hp:0,maxHp:20,deathSuccess:2,deathFailure:0,stable:false,unconscious:true,conditions:[{name:'unconscious',duration:999}]});
+  let deathHero=actor({id:'solo-death-hero',name:'Solo Death Hero',hp:0,maxHp:20,deathSuccess:2,deathFailure:0,stable:false,unconscious:true,conditions:[{name:'unconscious',duration:999}]});
   T18.state={character:deathHero,campaign:{companions:[],day:1},combat:{mp:null,downed:true,round:2,enemies:[]},log:[]};
   const priorDeathRandom=math.random;math.random=()=>0.5;
   let stableRoll=false;try{stableRoll=D.deathSave();}finally{math.random=priorDeathRandom;}
@@ -1780,12 +1786,15 @@ try{
   deathHero.deathFailure=0;deathHero.deathSuccess=0;deathHero.hp=0;deathHero.stable=true;deathHero.unconscious=true;deathHero.stableRecoveryHours=3;deathHero.stableElapsedHours=0;T18.state.combat.downed=true;
   const stableBefore=T18.state.log.length;const stableNoRoll=D.deathSave();
   assert('A stable solo hero skips further death saves until damaged or healed',stableNoRoll===false&&deathHero.deathSuccess===0&&T18.state.log.length===stableBefore);
-
+  // A rejected no-op transaction restores its JSON snapshot; reacquire the live hero.
+  deathHero=T18.state.character;
   const recoveryHours=deathHero.stableRecoveryHours;
   const earlyStableRecovery=D.advanceStableTime(Math.max(0,recoveryHours-1));
-  assert('Stable solo recovery waits for the rolled 1d4-hour interval',earlyStableRecovery===false&&deathHero.hp===0&&deathHero.stable===true&&Number(deathHero.stableElapsedHours)===Math.max(0,recoveryHours-1));
+  deathHero=T18.state.character;
+  assert('Stable solo recovery waits for the rolled 1d4-hour interval',earlyStableRecovery===false&&deathHero.hp===0&&deathHero.stable===true&&Number(deathHero.stableElapsedHours)===Math.max(0,recoveryHours-1),JSON.stringify({earlyStableRecovery,recoveryHours,hero:deathHero,liveHero:T18.state.character}));
   const completedStableRecovery=D.advanceStableTime(1);
-  assert('A stable solo hero regains 1 HP and consciousness after the rolled interval',completedStableRecovery===true&&deathHero.hp===1&&!deathHero.stable&&!deathHero.unconscious&&!T18.state.combat.downed);
+  deathHero=T18.state.character;
+  assert('A stable solo hero regains 1 HP and consciousness after the rolled interval',completedStableRecovery===true&&deathHero.hp===1&&!deathHero.stable&&!deathHero.unconscious&&!T18.state.combat.downed,JSON.stringify({completedStableRecovery,hero:deathHero,liveHero:T18.state.character,combat:T18.state.combat}));
 
   const damagedStableHero=actor({id:'damaged-stable-hero',name:'Damaged Stable Hero',hp:0,maxHp:20,stable:true,unconscious:true,deathFailure:0,stableRecoveryHours:3,stableElapsedHours:2,conditions:[{name:'unconscious',duration:999}]});
   T18.state={character:damagedStableHero,campaign:{companions:[],day:1},combat:{mp:null,downed:true,round:1,enemies:[]},log:[]};

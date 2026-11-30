@@ -512,7 +512,10 @@ async function run(){
   T35.ensureLedger().transactionArchive.length===2000&&archivedKeyRejected);
 
  // Exhausted archives fail closed instead of deleting replay guards or event history.
- txLedger.transactionArchive=Array.from({length:20000},(_,i)=>({
+ // The V35 replay guards live in campaign.sr35, separately from the active V33 journal.
+ const txDomainLedger=T35.ensureLedger();
+ if(!txDomainLedger)throw new Error('V35 transaction archive is unavailable for capacity test.');
+ txDomainLedger.transactionArchive=Array.from({length:20000},(_,i)=>({
   id:'archive-full-'+i,actionId:'archive-action-'+i,idempotencyKey:'permanent-key-'+i,
   fingerprint:'archived-fingerprint-'+i,revision:i+1,commandTypes:['legacy.invoke']
  }));
@@ -520,10 +523,12 @@ async function run(){
   idempotencyKey:'pending-key-'+i,fingerprint:'pending-fingerprint-'+i,revision:i+1,commandTypes:['legacy.invoke']}));
  txLedger.events=Array.from({length:4500},(_,i)=>({id:'pending-event-'+i,sequence:i+1,transactionId:'pending-'+i}));
  const transactionsBeforeCapacity=txLedger.transactions.length,eventsBeforeCapacity=txLedger.events.length;
+ const archiveGuardBeforeCapacity=txDomainLedger.transactionArchive[0]?.idempotencyKey;
  const blockedCompaction=T35.compactTransactions();
  assert('Transaction compaction refuses to evict old idempotency guards when archive capacity is exhausted',
   blockedCompaction===false&&txLedger.transactions.length===transactionsBeforeCapacity&&
-  txLedger.events.length===eventsBeforeCapacity&&txLedger.transactionArchive.length===20000);
+  txLedger.events.length===eventsBeforeCapacity&&txDomainLedger.transactionArchive.length===20000&&
+  txDomainLedger.transactionArchive[0]?.idempotencyKey===archiveGuardBeforeCapacity);
 
  install();
  state=T34.state;

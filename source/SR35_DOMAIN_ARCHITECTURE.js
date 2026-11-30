@@ -66,7 +66,7 @@ const SR35_NON_GAMEPLAY_MUTATORS=Object.freeze([
  'sr34ValidateSpecific','sr14NormalizeConditions','sr3LoadSlot','makeEnemy','sr9MonsterForLevel',
  'sr6RulesPage','sr7SkillCheck','sr15WithClass','sr11RunTests','sr16RunTests',
  'ensure','sr14FeaturePanel','sr14SubclassActions','srGMPage','sr133HeroSave','sr18InferSpellEffect','sr21EnsureLegacy','sr25LegendaryResistanceStatus',
- 'sr29CanonicalAbilityCheck','sr30InitIndomitable','sr7RefreshProgression'
+ 'sr29CanonicalAbilityCheck','sr29WrapLegacyTeleportCast','sr30InitIndomitable','sr7RefreshProgression'
 ]);
 const SR35_RESET_POLICY=Object.freeze({
  turn:Object.freeze({action:true,bonusAction:true,reaction:true,movement:true}),
@@ -815,6 +815,13 @@ function sr35WrapMutation(original,operation,actorResolver,validator,details){
     !Object.prototype.hasOwnProperty.call(args[0],'quantity'))
    args[0]={...args[0],count:1};
   const actor=typeof actorResolver==='function'?actorResolver(args):state?.character;
+  // A missing optional supply is a compatibility no-op inside an outer action.
+  // Let the V34 wrapper record its nested legacy.invoke command instead of
+  // rejecting early at the V35 inventory precondition boundary.
+  if(operation==='item.supply.consume'&&typeof SR33_ACTIVE_TX!=='undefined'&&SR33_ACTIVE_TX){
+   const supply=sr35PlanSupplyConsume({inventory:actor?.inventory,pattern:args[0]});
+   if(supply?.reason==='supply-not-owned')return original.apply(this,args);
+  }
   let validation={ok:true};
   try{if(typeof validator==='function')validation=validator(args,actor)||{ok:true};}
   catch(error){validation={ok:false,reason:String(error?.message||error)};}
@@ -850,7 +857,13 @@ function sr35WrapMutation(original,operation,actorResolver,validator,details){
    if(reason.startsWith('Nested command rejected: ')){
     const nestedErrors=reason.slice('Nested command rejected: '.length).split(', ').filter(Boolean);
     try{globalThis.__SR35_LAST_REJECTION={operation,reason:nestedErrors.join(','),errors:nestedErrors,actorId:sr35EntityId(actor)};}catch(ignore){}
-    if(typeof toast==='function')toast('Action was not applied: '+nestedErrors.join(', '));
+    let rejectionMessage='Action was not applied: '+nestedErrors.join(', ');
+    if(nestedErrors.includes('target-out-of-range')){
+     const weaponRange=typeof sr34WeaponRange==='function'?Number(sr34WeaponRange(actor)):NaN;
+     if(Number.isFinite(weaponRange)&&weaponRange>0)
+      rejectionMessage='Target is out of range; your weapon reaches '+weaponRange+' ft.';
+    }
+    if(typeof toast==='function')toast(rejectionMessage);
     return false;
    }
    if(/^(?:domain-ledger-capacity-reached|transaction-ledger-capacity-reached)/.test(reason)){
@@ -1429,6 +1442,37 @@ sr10ResetHeroTurn=function(...args){
  return result;
 };
 sr35InstallMutationBoundary();
+// The scoped legacy multiplayer resolver calls this factory through a window
+// bridge. Wrap the adapter itself with the V35 transaction owner before exposing it.
+if(typeof window.__SR29_WRAP_LEGACY_CAST==='function'){
+ const priorFactory=window.__SR29_WRAP_LEGACY_CAST;
+ window.__SR29_WRAP_LEGACY_CAST=function(priorCast){
+  const adapted=priorFactory(priorCast);
+  return sr35WrapMutation(adapted,'multiplayer.legacy-teleport-cast',
+   args=>args?.[0]?.character||state?.character,null,
+   args=>({spellName:String(args?.[1]||''),playerId:String(args?.[0]?.id||'')}));
+ };
+}
+// V29 publishes its test surface before later adapters are installed.
+// Refresh only the handlers whose integration boundary changes the behavior
+// exercised by the V29 combat/spell regression fixtures.
+const sr29IntegrationTest=globalThis.__SR29_TEST;
+if(sr29IntegrationTest?.gameplay){
+ const gameplay=sr29IntegrationTest.gameplay;
+ if(typeof sr14CastSpellComplete==='function')gameplay.castSpell=sr14CastSpellComplete;
+ if(typeof sr9Move==='function')gameplay.gridMove=sr9Move;
+ if(typeof sr29ReconcileAbstractGrapples==='function')gameplay.reconcileAbstractGrapples=sr29ReconcileAbstractGrapples;
+}
+const sr29DeathIntegrationTest=globalThis.__SR29_DEATH_TEST;
+if(sr29DeathIntegrationTest){
+ const death=sr29DeathIntegrationTest;
+ if(typeof sr29SoloMarkDowned==='function')death.markDowned=sr29SoloMarkDowned;
+ if(typeof sr29SoloDeathSave==='function')death.deathSave=sr29SoloDeathSave;
+ if(typeof sr29SoloClearDowned==='function')death.clearDowned=sr29SoloClearDowned;
+ if(typeof sr29SoloDamageAtZero==='function')death.damageAtZero=sr29SoloDamageAtZero;
+ if(typeof sr29SoloAdvanceStableTime==='function')death.advanceStableTime=sr29SoloAdvanceStableTime;
+ if(typeof sr29ContinueLongCastCombatTurn==='function')death.continueLongCastCombatTurn=sr29ContinueLongCastCombatTurn;
+}
 window.__SR35_TEST={
  version:SR35_VERSION,ledgerSchema:SR35_LEDGER_SCHEMA,
  planResourceSpend:sr35PlanResourceSpend,planResourceReset:sr35PlanResourceReset,
