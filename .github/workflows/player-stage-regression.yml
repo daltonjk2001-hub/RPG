@@ -8,6 +8,7 @@ on:
   pull_request:
     branches:
       - main
+      - v34/typed-command-migration
 
 permissions:
   contents: read
