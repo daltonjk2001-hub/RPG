@@ -1271,16 +1271,23 @@ try{
  assert('Restrained targets account for Dexterity-save disadvantage when choosing',T.gameplay.chooseTargetSave(actor({stats:{STR:10,DEX:16,CON:10,INT:10,WIS:10,CHA:10},conditions:['restrained']}))==='STR');
  assert('Multiplayer heroes use the V29 Unarmed Strike grapple adapter',typeof T.gameplay.multiplayerStartGrapple==='function'&&html.includes('sr29MpStartGrapple(player,targetId||null)'));
  assert('R01 multiplayer Grapple consumes the typed SR25 attack result',html.includes('const resolution=sr25ResolveAttackRecord(attack,targetAC),hit=resolution.success'));
- const r01Run=(attackRecord,targetAC=12)=>{
-  const grappler=actor({id:'r01-attacker',name:'R01 Grappler',classId:'Fighter',level:5,stats:{STR:16,DEX:12,CON:14,INT:10,WIS:10,CHA:10}});
-  const target=actor({id:'r01-target',name:'R01 Target',hp:20,ac:targetAC,size:'medium',pos:{x:2,y:1}});
+ const r01Run=(attackRecord,targetAC=12,rollOptions={})=>{
+  const grappler=actor({id:'r01-attacker',name:'R01 Grappler',classId:'Fighter',level:5,stats:{STR:16,DEX:12,CON:14,INT:10,WIS:10,CHA:10},conditions:rollOptions.attackerConditions||[]});
+  const target=actor({id:'r01-target',name:'R01 Target',hp:20,ac:targetAC,size:'medium',pos:{x:2,y:1},conditions:rollOptions.targetConditions||[]});
   const player={id:'r01-attacker',name:'R01 Grappler',connected:true,character:grappler};
   const remote={id:'r01-target',name:'R01 Target',connected:true,character:target};
   T18.state={character:grappler,campaign:{multiplayer:{active:true,players:[player,remote]}},combat:{round:1,mp:{activePlayerId:player.id,turnOrder:[{kind:'hero',id:player.id,faction:'hero'}],index:0,heroPositions:{'r01-attacker':{x:1,y:1},'r01-target':{x:2,y:1}},grappleChallenges:[]},heroPos:{x:1,y:1},enemies:[],map:{width:8,height:6,terrain:[]}},log:[]};
   T18.setActivePlayerId(player.id);
-  let result=null,error=null;
-  try{result=T25.withAttackRoll(()=>({...attackRecord}),()=>T.gameplay.withRenderSuppressed(()=>T.gameplay.heroAction(player,'grapple',null,remote.id)));}catch(failure){error=failure;}
-  return {grappler,target,result,error,challenges:T18.state.combat.mp.grappleChallenges.slice(),logs:T18.state.log.map(item=>String(item?.msg??item))};
+  let result=null,error=null,producedAttack=null;
+  const attackProvider=()=>{
+   if(Array.isArray(rollOptions.dice)){
+    const bonus=T25.abilityModifier(grappler.stats.STR)+T25.proficiencyBonus(grappler.level);
+    producedAttack=T25.withD20Rolls(rollOptions.dice,()=>context.__SR31_TEST.rollAttack(bonus,grappler,target,true));
+   }else producedAttack={...attackRecord};
+   return producedAttack;
+  };
+  try{result=T25.withAttackRoll(attackProvider,()=>T.gameplay.withRenderSuppressed(()=>T.gameplay.heroAction(player,'grapple',null,remote.id)));}catch(failure){error=failure;}
+  return {grappler,target,result,error,attack:producedAttack,challenges:T18.state.combat.mp.grappleChallenges.slice(),logs:T18.state.log.map(item=>String(item?.msg??item))};
  };
  const r01Hit=r01Run({r:10,total:16});
  assert('R01 ordinary attack total meeting target AC creates exactly one pending grapple save and spends the Action',r01Hit.result===true&&r01Hit.grappler.actionSpent===true&&r01Hit.challenges.length===1&&r01Hit.challenges[0].targetId==='r01-target');
@@ -1292,6 +1299,10 @@ try{
  assert('R01 natural 20 remains a critical hit even when its mocked total is below AC',r01NaturalTwenty.result===true&&r01NaturalTwenty.grappler.actionSpent===true&&r01NaturalTwenty.challenges.length===1&&r01NaturalTwenty.logs.some(message=>message.includes('Critical hit.')));
  const r01HighAC=r01Run({r:10,total:16},17);
  assert('R01 adjudicates against the actual target hero AC rather than a fixed/default AC',r01HighAC.result===true&&r01HighAC.grappler.actionSpent===true&&r01HighAC.challenges.length===0);
+ const r01Advantage=r01Run(null,12,{targetConditions:['restrained'],dice:[4,18]});
+ assert('R01 consumes the Advantage-selected attack record against a Restrained target',r01Advantage.attack?.adv===true&&r01Advantage.attack?.r===18&&r01Advantage.attack?.total===24&&r01Advantage.challenges.length===1&&r01Advantage.grappler.actionSpent===true);
+ const r01Disadvantage=r01Run(null,12,{attackerConditions:['poisoned'],dice:[4,18]});
+ assert('R01 consumes the Disadvantage-selected attack record for a Poisoned attacker',r01Disadvantage.attack?.dis===true&&r01Disadvantage.attack?.r===4&&r01Disadvantage.attack?.total===10&&r01Disadvantage.challenges.length===0&&r01Disadvantage.grappler.actionSpent===true);
  const r01Invalid=r01Run({r:21,total:100});
  assert('R01 rejects an invalid attack die through the typed resolver before spending the Action or creating a challenge',!!r01Invalid.error&&!r01Invalid.grappler.actionSpent&&r01Invalid.challenges.length===0);
  assert('Multiplayer heroes can choose Athletics or Acrobatics for Escape',typeof T.gameplay.multiplayerEscapeGrapple==='function'&&html.includes('Escape · Athletics')&&html.includes('Escape · Acrobatics'));
