@@ -1,7 +1,7 @@
 # Solo Realms — D&D Reference-to-Implementation Backlog
 
 **Document type:** Current implementation audit and dependency-ordered work backlog  
-**Audit baseline:** V33 transaction-architecture branch, based on main commit b6466a16f5b40645a68d03dba75d6b0562d56a29; V33 CI/merge pending  
+**Audit baseline:** V34 typed-command-migration branch, stacked on V33 transaction architecture; V34 CI/merge pending  
 **Audit date:** 29 November 2026  
 **Rules baseline:** Dungeons & Dragons 2024 Systems Reference Document 5.2.1 for the strict supported profile  
 **Purpose:** Translate the six-pillar D&D Complete Master Reference into evidence-linked Solo Realms work, acceptance criteria, and a safe implementation order.
@@ -12,11 +12,11 @@ This document is the operational code-level backlog. The implementation roadmap 
 
 ## 1. Executive decision
 
-Solo Realms has a substantial cumulative V19–V33 foundation. The current repository includes a browser/PWA campaign game, character and progression systems, rules and spell foundations, stat-block-driven monster actions, tactical and theater-of-the-mind combat, persistent NPC/world foundations, Director-first natural-language play, an optional connected AI Director gateway, local campaign saves, and a broad automated regression suite.
+Solo Realms has a substantial cumulative V19–V34 foundation. The current repository includes a browser/PWA campaign game, character and progression systems, rules and spell foundations, stat-block-driven monster actions, tactical and theater-of-the-mind combat, persistent NPC/world foundations, Director-first natural-language play, an optional connected AI Director gateway, local campaign saves, and a broad automated regression suite.
 
-V33 is a meaningful transaction-architecture milestone, not a finished game. The project is **not yet a complete 2024 D&D rules implementation**, a faithful 2014 rules profile, a full implementation of every class/subclass/spell/monster option, a complete simulation of every official campaign setting, or a proven autonomous multi-session Dungeon Master.
+V34 is a meaningful typed-command-precondition milestone, not a finished game. The project is **not yet a complete 2024 D&D rules implementation**, a faithful 2014 rules profile, a full implementation of every class/subclass/spell/monster option, a complete simulation of every official campaign setting, or a proven autonomous multi-session Dungeon Master.
 
-The current build has working foundations across all three D&D pillars. V33 now places the main Director/action, combat, spell, damage, rest, time, monster-turn and progression entry points behind a revisioned compatibility transaction boundary. Important systems remain partial because some paths still use inherited V17/V18 implementations, compatibility wrappers, direct state mutations, or separate solo/multiplayer adapters. V30 repaired its seven P1 and two P2 attack/save findings, and V31 repaired the audited Help/Vex/cover/range interactions; neither increment establishes complete rules parity or a unified action transaction boundary. A feature being represented in a catalog, exposed in a menu, or covered by one unit test is not enough to call it complete.
+The current build has working foundations across all three D&D pillars. V33 supplies a revisioned transaction boundary; V34 adds typed precondition validation for named live attack, spell, feature-resource, inventory, healing/damage, death-save, rest, movement, and monster-action paths. Existing legacy mechanics functions still execute inside that boundary, so full domain extraction, exhaustive call-site coverage, and separate solo/multiplayer authority remain partial. V30 repaired its seven P1 and two P2 attack/save findings, and V31 repaired the audited Help/Vex/cover/range interactions; neither increment establishes complete rules parity or a unified action transaction boundary. A feature being represented in a catalog, exposed in a menu, or covered by one unit test is not enough to call it complete.
 
 ### Recommended strategy
 
@@ -29,7 +29,7 @@ The current build has working foundations across all three D&D pillars. V33 now 
 7. Keep The Chronicler an interpreter, planner, and narrator whose proposals are validated by deterministic game systems; it must not become a second rules engine.
 8. Prove the result through repeatable CI, save/import testing, real browser/device checks, two-device co-op, and human multi-session playtests.
 
-**Next engineering emphasis:** migrate each covered legacy action family to complete typed commands and deterministic domain handlers, finish the wider P0 rules/source audits, and then build larger campaign simulation on top of the canonical transaction boundary. Avoid creating another standalone feature that bypasses the existing rules or state owners.
+**Next engineering emphasis:** extend typed commands to every active resource and inventory path, extract pure rules/domain handlers from legacy mechanics, complete the remaining P0 ruleset/house-rule/content audits, and verify multiplayer actor authority before building larger campaign simulation. Avoid creating another standalone feature that bypasses the existing rules or state owners.
 
 ---
 
@@ -230,7 +230,7 @@ The V25 contract identifies the existing Solo Realms options for class identity 
 ### A0.5 — Establish one transaction boundary for consequential actions
 
 **Priority:** P0  
-**Status:** Partial; V33 adds a revisioned, idempotent compatibility transaction boundary and final-runtime regression coverage. Full typed command migration, complete resource/target metadata, and authenticated multiplayer authority remain open. See V33_ACTION_TRANSACTION_ARCHITECTURE.md and V33_ACTIVE_SOURCE_INVENTORY.md.
+**Status:** Partial; V33 established the revisioned/idempotent transaction lifecycle. V34 adds strict command-specific preconditions for named live paths: weapon/spell range and targets, class resource quantities, inventory stack ownership, damage/healing target data, death-save eligibility, rest costs, and movement. Existing mechanics still run through compatibility handlers; complete pure domain handlers, exhaustive live call-site coverage, a unified resource/reset ledger, and authenticated multiplayer authority remain open. See V33_ACTION_TRANSACTION_ARCHITECTURE.md, V34_TYPED_COMMAND_MIGRATION.md and V34_ACTIVE_COMMAND_INVENTORY.md.
 
 **Required work**
 
@@ -467,15 +467,16 @@ These workstreams connect multiple pillars and align to the existing implementat
 
 **Priority:** P0  
 **Roadmap alignment:** Phase 1  
-**Current status:** Partial; V33 now provides an atomic, revisioned transaction runner, persisted event/transaction journal, idempotent replay, stale-revision rejection, rollback, deferred side effects, and wrappers for the principal Director/combat/damage/rest/monster/progression bindings. The source inventory is recorded in V33_ACTIVE_SOURCE_INVENTORY.md. Legacy rules/state handlers still execute inside the compatibility boundary, and complete typed command migration is not yet done.
+**Current status:** Partial; V33 provides the atomic revisioned transaction runner, persisted journal, replay/stale checks, rollback and deferred effects. V34 upgrades the descriptors/validator for named attack, spell, resource, item, damage/healing, death-save, rest, movement and monster paths. Legacy rules handlers still own the actual calculations/effects, and not every inherited call site has typed metadata. See V34_ACTIVE_COMMAND_INVENTORY.md for the covered scope and gaps.
 
 **Work**
 - Inventory global functions, wrapper order, initialization, state owners, and UI dependencies across V18–V29.
 - Introduce explicit action request, adjudication plan, command, result, event, and campaign-revision contracts.
 - Extract pure rules services and declared stateful services.
 - Keep old public functions as adapters during migration.
-- V33 implemented transaction IDs, idempotency keys, bounded resource/action preconditions, campaign revisions, rollback and deferred effects for the covered compatibility paths.
-- Continue migrating legacy handlers to complete typed commands and pure mechanics/state services; verify actual costs, ownership, target range and action economy at every call site.
+- V33 implemented transaction IDs, idempotency keys, campaign revisions, rollback and deferred effects for the covered compatibility paths.
+- V34 implemented command-specific preconditions for selected live attacks, spell casts, resource spending, item stacks, damage/healing, death saves, rests, movement and monster actions.
+- Continue migrating remaining legacy handlers to complete typed plans and pure mechanics/state services; verify costs, ownership, target range, action economy and effect duration at every live call site.
 - Keep rendering, save operations, notifications, and network/model calls outside core resolution.
 
 **Acceptance**
@@ -483,7 +484,7 @@ These workstreams connect multiple pillars and align to the existing implementat
 - A retry or repeated request cannot duplicate a committed outcome within the retained 5,000-entry journal.
 - Model failure cannot leave a partial transaction; stale connected proposals are rejected.
 - Old saves and compatibility paths remain supported.
-- Each active consequential path has complete command metadata and authority checks; this is still open beyond the V33-covered bindings.
+- Each active consequential path has complete command metadata and authority checks; V34 expands coverage but exhaustive inventory and authenticated user-to-actor authorization remain open.
 - No legacy adapter is removed until its callers are traced and tests prove it is unused.
 
 ### W02 — Director adjudication and player intent contract
@@ -999,3 +1000,20 @@ The Complete Master Reference is a research/subject map. For mechanics that affe
 ---
 
 **Current recommendation:** Execute S0.1–S0.7 as the first V30 cross-system integration sprint. Finish source inventories, action economy, and damage/effect transactions before broadening the rules catalog or adding autonomous world systems.
+
+
+## V35 — remaining P0 architecture work (current implementation branch)
+
+The V35 branch now implements the next architecture increment:
+
+- A persisted resource/inventory/turn-state domain-event ledger with bounded active/archive storage and fail-closed archive exhaustion.
+- V33 transaction compaction with archived idempotency keys/fingerprints retained as replay guards; new mutations stop rather than silently dropping old guards when archive capacity is exhausted.
+- A source mutation audit for direct currency, inventory, material, resource, Hit Dice, spell-slot, action-economy, movement and death-state writes. Every detected function owner must be classified and gameplay owners must have an installed adapter.
+- Pure planners for resource spend/reset, inventory and material operations, typed attack/spell/damage/healing/death-save/movement preconditions.
+- Ruleset/DC provenance on typed d20 results and V33 command records; strict SRD/Enhanced house-rule separation.
+- A data-only content import boundary with source/version/license/attribution metadata, rights attestation and SHA-256 checksums.
+- Host-issued bearer resume credentials and per-connection multiplayer session authorization.
+
+**Remaining P0/P1 work is explicitly not closed by V35:** pure deterministic effect handlers have not replaced every legacy effect owner; the mutation scanner is lexical rather than a semantic proof; not every ad-hoc DC/rules caller and house-rule consumer has been individually verified; there is no faithful 2014 profile; user rights attestation is not legal verification; account identity, host migration, production two-device reconnect/concurrency tests and human playtests remain open. Review [V35_DOMAIN_ARCHITECTURE.md](V35_DOMAIN_ARCHITECTURE.md), [V35_ACTIVE_MUTATION_INVENTORY.md](V35_ACTIVE_MUTATION_INVENTORY.md) and [V35_CONTENT_PROVENANCE.md](V35_CONTENT_PROVENANCE.md).
+
+The source audit and full regression are part of `tests/run_v18.sh`; do not call this milestone complete until Node 20 hardening, Node 22 full regression and release integrity have passed on the final branch head.

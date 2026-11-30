@@ -6191,6 +6191,19 @@ function sr14CastSpellComplete(playerOrNull,name,allyId=null,fromMP=false,castMo
 sr14CastSpell=sr14CastSpellComplete;
 castSpell=function(name){if(SRD52_SPELLS?.[name])return sr14CastSpellComplete(null,name);return sr14OldCastSpell(name);};
 sr12CastSpell=function(player,name,allyId=null){if(SRD52_SPELLS?.[name])return sr14CastSpellComplete(player,name,allyId,true);return sr14OldMPSpell(player,name,allyId);};
+// This resolver is block-scoped to the legacy multiplayer runtime. Later V29/V35
+// modules install the adapter through this window bridge instead of trying to
+// reassign a lexical binding they cannot see.
+const sr14LegacyCastBase=sr12CastSpell;
+let sr14LegacyCastAdapter=null;
+sr12CastSpell=function(player,name,allyId=null,...args){
+ const factory=window.__SR29_WRAP_LEGACY_CAST;
+ if(typeof factory==='function'){
+  if(!sr14LegacyCastAdapter)sr14LegacyCastAdapter=factory(sr14LegacyCastBase);
+  if(typeof sr14LegacyCastAdapter==='function')return sr14LegacyCastAdapter.apply(this,[player,name,allyId,...args]);
+ }
+ return sr14LegacyCastBase.apply(this,[player,name,allyId,...args]);
+};
 
 // Creature-specific action resolver. It chooses a real SRD action, uses its attack/save,
 // damage type and conditions, and falls back to the tactical Director for complex traits.
