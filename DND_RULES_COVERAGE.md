@@ -84,7 +84,7 @@ This dashboard maps the D&D reference PDF's Parts I–III and Appendices A–B t
 
 ## V32 — audit reconciliation after V30/V31
 
-**Audit baseline:** `main` commit `6f4de9e71dc8daace64ae0621bb37ed97aeae3e3` (29 November 2026). See [V32_REPOSITORY_AUDIT.md](V32_REPOSITORY_AUDIT.md) for the full remaining-work inventory.
+**Audit baseline:** V33–V35 integrated architecture on `main`; V36 S0.1 source review is in progress. The pre-V35 repository snapshot is retained in [V32_REPOSITORY_AUDIT.md](V32_REPOSITORY_AUDIT.md) for historical context.
 
 ### Closed audit findings
 
@@ -95,7 +95,7 @@ This dashboard maps the D&D reference PDF's Parts I–III and Appendices A–B t
 - V33–V35 transaction, typed-command and domain-ledger architecture is merged to `main`; the project update reports that post-merge checks passed.
 - V36 S0.1 source review identified typed-resolver bypass/adapter candidates in multiplayer grapple and Dragonborn Breath; S0.1 remains open pending reachability proof and seeded final-runtime coverage.
 
-### Still partial after V31
+### Still partial after V36 S0.1
 
 - The full active/legacy attack, save, class-feature, companion and spell call-site inventory is not exhaustive. The d20 scanner is a guard for recognized d20/AC/DC patterns, not a complete JavaScript semantic proof. V36-R01/R03 are specific candidates; V36-R02/R04 still need reachability classification.
 - Action economy and all resource spending/reset boundaries are not unified in one transaction service.
