@@ -489,7 +489,7 @@ try{
   social:{contacts:[],reputation:{}},bastion:{owned:false,facilities:[],hirelings:0}},
   combat:{round:1,enemies:[abjureTarget],target:0,heroPos:{x:1,y:1},map:{width:8,height:6,terrain:[]}},log:[]};
  T29.lastAbjureFoesSaveDecision=null;T29.abjureFoesSaveDecisions=[];
- const abjureFoes=withUniforms(Array(20).fill(10),()=>T35.runClassFeature(abjurePlayer,'abjureFoes'));
+ const abjureFoes=withUniforms(Array(20).fill(10),()=>T29.gameplay.withRenderSuppressed(()=>T35.runClassFeature(abjurePlayer,'abjureFoes')));
  assert('R14 live Abjure Foes uses a typed Wisdom save, applies Frightened on failure, and spends its feature resources',
   abjureFoes.value===true&&abjurePaladin.actionSpent===true&&abjurePaladin.resourcesByClass.Paladin.channel===0&&
   T29.abjureFoesSaveDecisions.length===1&&T29.lastAbjureFoesSaveDecision?.success===false&&
@@ -506,7 +506,7 @@ try{
  installMp({shooter:mpShoveHero,helper:{id:'mp-shove-helper',name:'Helper'},target:mpShoveTarget,players:[mpShovePlayer]});
  T31.state.combat.mp.turnOrder=[{kind:'hero',id:mpShovePlayer.id}];T31.state.combat.mp.index=0;
  T29.lastMpShoveSaveDecision=null;
- const mpShove=withUniforms([1,1,1],()=>T31.mpHeroAction(mpShovePlayer,'shove'));
+ const mpShove=withUniforms([1,1,1],()=>T29.gameplay.withRenderSuppressed(()=>T31.mpHeroAction(mpShovePlayer,'shove')));
  assert('R15 multiplayer Shove reaches the final dispatcher, uses the typed target save, and applies Prone on failure',
   mpShove.value===true&&mpShoveHero.actionSpent===true&&
   T29.lastMpShoveSaveDecision?.ability==='STR'&&T29.lastMpShoveSaveDecision?.success===false&&
