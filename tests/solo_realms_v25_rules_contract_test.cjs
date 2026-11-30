@@ -109,7 +109,10 @@ try{
  assert('Attack-record adapter preserves natural-1 misses despite a high modified total',!liveMiss.success&&liveMiss.automaticMiss);
  assert('Attack-record adapter resolves ordinary hits from modified total against AC',liveNormal.success&&!liveNormal.critical);
  const liveRuntimeCalls=html.split('sr25AttackSuccess(').length-1;
- const multiAttackRecords=['classPowerAttackDecisions.push(resolved)','featureAttackDecisions.push(resolved)'].filter(token=>html.includes(token)).length;
+ const multiAttackRecords=[
+  'globalThis.__SR29_TEST.classPowerAttackDecisions||(globalThis.__SR29_TEST.classPowerAttackDecisions=[])',
+  'globalThis.__SR29_TEST.featureAttackDecisions||(globalThis.__SR29_TEST.featureAttackDecisions=[])'
+ ].filter(token=>html.includes(token)).length;
  assert('Remaining shared-roll attack callers use V25 while final class-power and feature beams retain per-attack records',
   liveRuntimeCalls>=12&&multiAttackRecords===2,`shared-roll calls=${liveRuntimeCalls}; multi-attack record hooks=${multiAttackRecords}/2`);
  const companionCrit=T25.resolveAttackTotal(25,5,99);
