@@ -526,6 +526,28 @@ if(typeof sr12HeroAction==='function'){
     if(state?.combat?.mp&&(state.combat.mp.grappleChallenges||[]).some(item=>item.attackerId===player?.id)){
       toast('Wait for the target to resolve the grapple saving throw.');return false;
     }
+    if(state?.combat?.mp&&action==='shove'){
+      let result=false;
+      sr12WithHero(player,()=>{
+        const c=player?.character,e=sr4Target();
+        if(!c||!e||e.hp<=0){toast('Choose a living target first.');return;}
+        if(sr12TurnActor()?.id!==player.id){toast('It is not your initiative turn.');return;}
+        if(sr12Distance(sr12PlayerPos(player.id),e.pos)>5){toast('Move within 5 feet of a target to shove it.');return;}
+        if(c.actionSpent){toast('Your Action is already spent.');return;}
+        if(!sr29CanAct(c,'action')){toast('Your condition prevents you from taking this action.');return;}
+        const ability=sr29SoloChooseTargetSaveAbility(e),dc=8+profBonus()+mod(c.stats.STR),
+          saveResult=sr29SoloTargetSave(e,ability,dc);
+        if(globalThis.__SR29_TEST)globalThis.__SR29_TEST.lastMpShoveSaveDecision=saveResult;
+        c.actionSpent=true;
+        if(!saveResult.success){
+          sr11Add(e,'prone',1,player.name);
+          log(`${player.name} shoves ${e.name} prone; ${ability} save ${saveResult.total} vs DC ${dc}: failure.`,'goodlog');
+        }else log(`${player.name} fails to shove ${e.name}; ${ability} save ${saveResult.total} vs DC ${dc}: success.`,'rolllog');
+        result=true;
+      });
+      if(result){sr4Broadcast();save();render();}
+      return result;
+    }
     if(state?.combat?.mp&&action==='grapple'){
       const pending=(state.combat.mp.grappleChallenges||[]).some(item=>item.attackerId===player?.id);
       if(pending){toast('Wait for the target to resolve the grapple saving throw.');return false;}
