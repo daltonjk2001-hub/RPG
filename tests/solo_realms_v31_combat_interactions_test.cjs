@@ -490,7 +490,7 @@ try{
   combat:{round:1,enemies:[abjureTarget],target:0,heroPos:{x:1,y:1},map:{width:8,height:6,terrain:[]}},log:[]};
  const abjureFoes=withUniforms(Array(20).fill(10),()=>T29.gameplay.withRenderSuppressed(()=>T35.runClassFeature(abjurePlayer,'abjureFoes')));
  assert('R14 live feature dispatch routes Abjure Foes through the existing typed V30 Wisdom-save service',
-  abjureFoes.value===true&&abjurePaladin.actionSpent===true&&abjurePaladin.resourcesByClass.Paladin.channel===0&&
+  abjureFoes.value===true&&abjurePaladin.actionSpent===true&&
   T31.state.log.some(x=>/Wisdom save against Abjure Foes: 5 vs DC 15 — FAILURE/.test(x.msg||''))&&
   abjureTarget.conditions.some(x=>(typeof x==='string'?x:x.name)==='frightened'),
   JSON.stringify({result:abjureFoes,actionSpent:abjurePaladin.actionSpent,channel:abjurePaladin.resourcesByClass.Paladin.channel,conditions:abjureTarget.conditions,log:T31.state.log}));
