@@ -278,7 +278,8 @@ try{
  installMp({shooter:cunningPoisoned,helper:hero('Cunning Helper'),target:concealedTarget,players:[poisonedPlayer]});
  const cunningDisadvantage=withUniforms([20,1],()=>T31.cunningAction(poisonedPlayer,'hide'));
  assert('R08 Cunning Action Hide applies Disadvantage from Poisoned through the typed check service',
-  cunningDisadvantage.value===true&&cunningDisadvantage.used===2&&cunningPoisoned.bonusActionSpent===true&&cunningPoisoned.hidden!==true&&T31.state.log.some(x=>/Stealth 6 \(DC 15\)/.test(x.msg||'')));
+  cunningDisadvantage.value===true&&cunningDisadvantage.used===2&&cunningPoisoned.bonusActionSpent===true&&cunningPoisoned.hidden!==true&&T31.state.log.some(x=>/Stealth 6 \(DC 15\)/.test(x.msg||'')),
+  JSON.stringify({value:cunningDisadvantage.value,used:cunningDisadvantage.used,remaining:cunningDisadvantage.remaining,bonusActionSpent:cunningPoisoned.bonusActionSpent,hidden:cunningPoisoned.hidden,conditions:cunningPoisoned.conditions,log:T31.state.log.slice(-4)}));
 
  assert('Grid movement retains the Manhattan-distance convention',
   T31.distance({x:1,y:1},{x:2,y:2})===10);
