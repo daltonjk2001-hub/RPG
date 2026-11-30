@@ -425,6 +425,19 @@ async function run(){
   !!player1&&/^[0-9a-f]{48}$/i.test(resumeToken||'')&&
   !Object.prototype.hasOwnProperty.call(player1,'playerKey')&&!jsonHasResume(snapshot1));
 
+ // A retransmitted JOIN on the same transport must be idempotent.
+ const playerCountBeforeRepeat=T34.state.campaign.multiplayer.players.length;
+ const replacementOnRepeat=hero();replacementOnRepeat.name='Duplicate Join Replacement';
+ fire(conn1,'data',{type:'JOIN',protocol:20,character:replacementOnRepeat});
+ const peerRecordsAfterRepeat=T34.state.campaign.multiplayer.players.filter(player=>player.id==='guest-peer-1');
+ const repeatedWelcomes=conn1.sent.filter(message=>message?.type==='WELCOME');
+ assert('Repeated JOIN is idempotent and preserves one player, the original character, and the same session capability',
+  T34.state.campaign.multiplayer.players.length===playerCountBeforeRepeat&&
+  peerRecordsAfterRepeat.length===1&&peerRecordsAfterRepeat[0]===player1&&
+  player1.character?.name===originalHeroName&&repeatedWelcomes.length===2&&
+  repeatedWelcomes[1]?.session===welcome1?.session&&
+  repeatedWelcomes[1]?.resumeToken===resumeToken);
+
  const validAuth=T35.authorize(player1,{type:'CHAT',session:welcome1.session});
  const badSession=T35.authorize(player1,{type:'CHAT',session:'forged-session'});
  const forgedActor=T35.authorize({...player1,id:'forged-peer'},{type:'CHAT',session:welcome1.session});
@@ -441,10 +454,12 @@ async function run(){
 
  fire(conn1,'close');
  const disconnected=T34.state.campaign.multiplayer.players.find(player=>player.resumeToken===resumeToken);
- assert('Disconnect preserves the original hero offline in the shared party record',
+ const closedPeerRecords=T34.state.campaign.multiplayer.players.filter(player=>player.id==='guest-peer-1');
+ assert('Disconnect preserves one original hero offline and leaves no connected duplicate peer records',
   disconnected?.id==='guest-peer-1'&&disconnected.connected===false&&
   disconnected.character?.name===originalHeroName&&
-  T34.state.campaign.multiplayer.players.filter(player=>player.resumeToken===resumeToken).length===1);
+  T34.state.campaign.multiplayer.players.filter(player=>player.resumeToken===resumeToken).length===1&&
+  closedPeerRecords.length===1&&closedPeerRecords.every(player=>player.connected===false));
  const conn3=connection('guest-peer-resume');
  T35.attachHostConnection(conn3);fire(conn3,'open');
  const replacementHero=hero();replacementHero.name='Client replacement';
@@ -546,7 +561,7 @@ async function run(){
   ?checks.filter(item=>/inventory|shop|equipment|sell|selling|craft|material|supply|potion|spell component|long-cast material|magic-item/i.test(item.name))
   :scope==='content'?checks.filter(item=>/content|provenance|SHA-256|D20 outcomes|Committed transaction events/i.test(item.name))
   :scope==='handlers'?checks.filter(item=>/pure combat handler|pure handler|combat planning/i.test(item.name))
-  :scope==='multiplayer'?checks.filter(item=>/Host join|Host authorization|legacy client-generated|Disconnect preserves|valid host-issued|connected Adventurer|Authorized multiplayer|Host COMBAT route|Authenticated COMBAT packet|Leaving after reconnect/i.test(item.name))
+  :scope==='multiplayer'?checks.filter(item=>/Host join|Repeated JOIN|Host authorization|legacy client-generated|Disconnect preserves|valid host-issued|connected Adventurer|Authorized multiplayer|Host COMBAT route|Authenticated COMBAT packet|Leaving after reconnect/i.test(item.name))
   :checks;
  for(const item of selected)console.log((item.pass?'PASS ':'FAIL ')+item.name+(item.detail?' — '+item.detail:''));
  console.log('\nRESULT '+selected.filter(item=>item.pass).length+'/'+selected.length+' V35 '+scope+' assertions passed');
