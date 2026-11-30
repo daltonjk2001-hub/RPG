@@ -1256,7 +1256,7 @@ try{
   assert('Generated build includes the live V29.1 grapple gameplay adapter',html.includes("const SR29_GRAPPLE_GAMEPLAY_VERSION='29.1.0';"));
   assert('Solo combat exposes the Unarmed Strike grapple action',html.includes('data-action="sr29-grapple"')&&html.includes('Unarmed Strike · Grapple'));
   assert('Solo combat exposes the action-based grapple escape control',html.includes('data-action="sr29-escape-grapple"')&&html.includes('Escape Grapple · Action'));
-  assert('Live grapple flow resolves the Director-controlled target’s stronger STR/DEX save after a hit',html.includes('sr29SoloChooseTargetSaveAbility(e)')&&html.includes('targetSave:save')&&html.includes('sr25ResolveCreatureSavingThrow(saveTarget,key,[roll],bonus,dc'));
+  assert('Live grapple flow resolves the Director-controlled target’s stronger STR/DEX save after a hit',html.includes('sr29SoloChooseTargetSaveAbility(e)')&&html.includes('targetSave,source:\'Unarmed Strike\'')&&html.includes('sr25ResolveCreatureSavingThrow(saveTarget,key,[roll],bonus,dc'));
   assert('Live grapple flow uses canonical escape checks and source-linked conditions',html.includes('sr29EscapeGrapple(c,{instanceId:grapple.id')&&html.includes('sr29StartGrapple(c,e'));
   assert('Solo grapple movement charges doubled drag cost and keeps the held target adjacent',html.includes('cost.movementCost')&&html.includes('held.forEach(target=>{target.distance=5;})'));
   assert('Free-hand calculation accounts for unarmed, one-handed, off-hand weapons and equipped shields',T.gameplay?.freeHands?.({})===2&&T.gameplay.freeHands({weapon:'Unarmed Strike'})===2&&T.gameplay.freeHands({weapon:'Dagger'})===1&&T.gameplay.freeHands({weapon:'Dagger',offHandWeapon:'Shortsword'})===0&&T.gameplay.freeHands({weapon:'Dagger',shieldEquipped:true})===0);
@@ -1430,7 +1430,6 @@ try{
  assert('R02 retains the target-size eligibility gate before producing an attack roll',r02TooLarge.result===false&&r02TooLarge.attackCalls===0&&r02TooLarge.afterCalls===0);
  const r02OutOfReach=r02Run({r:10,total:16},12,{distance:10});
  assert('R02 retains the 5-foot reach eligibility gate before producing an attack roll',r02OutOfReach.result===false&&r02OutOfReach.attackCalls===0&&r02OutOfReach.afterCalls===0);
- console.log('R02_DEBUG '+JSON.stringify(Object.fromEntries(Object.entries({hit:r02Hit,miss:r02Miss,naturalOne:r02NaturalOne,naturalTwenty:r02NaturalTwenty,highAC:r02HighAC,advantage:r02Advantage,disadvantage:r02Disadvantage,saveSuccess:r02SaveSuccess}).map(([key,value])=>[key,{result:value.result,error:value.error?.stack||String(value.error||''),attack:value.attack,attackCalls:value.attackCalls,afterCalls:value.afterCalls,actionSpent:value.grappler.actionSpent,grappled:value.grappled,logs:value.logs}]))));
  const priorShoveState=T18.state;
  const shoveHero=actor({id:'solo-shover',name:'Solo Shover',level:1,stats:{STR:16,DEX:10,CON:10,INT:10,WIS:10,CHA:10}});
  const shoveTarget=actor({id:'solo-shove-target',name:'Shove Target',distance:5,size:'medium',saves:{STR:0,DEX:0}});
