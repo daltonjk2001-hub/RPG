@@ -20,7 +20,7 @@ const SR35_AUDITED_MUTATORS=Object.freeze([
  'sr5TakeBastionTurn','sr5Travel','sr7Craft','sr7ExploreAction','srUseBomb',
  'usePotion','sr12Potion','sr12HeroAction','sr12HeroAttack','sr12CastSpell',
  'sr12ClassPower','sr12ConsumeSlot','sr12BeginHeroTurn','sr12EndRound','sr12StartPartyCombat',
- 'sr12WinCombat','sr10ResetHeroTurn','sr10Advance','sr10EnemyTurn','sr11HeroAttack',
+ 'sr12WinCombat','sr10ResetHeroTurn','sr10Advance','sr10EnemyTurn','sr11HeroAttack','sr31ApplyCleave',
  'sr131OpportunityAttack','sr131Maneuver','sr131EscapeGrapple','sr131EnemyStep','sr134RefreshResources',
  'sr134WizardRecovery','sr137CunningAction','sr14RunFeature','sr14PreparedLimit',
  'sr14CastSpell','sr14CastSpellComplete','sr14ConsumeMaterial','sr14CompleteChapter','sr14ResolveQuest',
@@ -1155,6 +1155,7 @@ function sr35InstallMutationBoundary(){
  if(typeof sr18PrepareMonsterTurn==='function')sr18PrepareMonsterTurn=sr35WrapMutation(sr18PrepareMonsterTurn,'combat.monster.turn.prepare',args=>args[0],null,()=>({reset:'monster-turn'}));
  if(typeof sr18LegendaryActionsAfterHero==='function')sr18LegendaryActionsAfterHero=sr35WrapMutation(sr18LegendaryActionsAfterHero,'combat.legendary-actions.after-hero',()=>state?.character,null,()=>({phase:'legendary'}));
  if(typeof sr29SoloShove==='function')sr29SoloShove=sr35WrapMutation(sr29SoloShove,'combat.maneuver.shove',()=>state?.character,null,args=>({mode:String(args[0]||'push')}));
+ if(typeof sr31ApplyCleave==='function')sr31ApplyCleave=sr35WrapMutation(sr31ApplyCleave,'combat.weapon-mastery.cleave',args=>args?.[1]||state?.character,null,args=>({weapon:String(args?.[2]||''),target:String(args?.[0]?.id||args?.[0]?.name||'')}));
  if(typeof sr29MpStartGrapple==='function')sr29MpStartGrapple=sr35WrapMutation(sr29MpStartGrapple,'combat.grapple.start',args=>args[0]?.character,null,args=>({targetId:String(args[1]||'')}));
  if(typeof sr29MpEscapeGrapple==='function')sr29MpEscapeGrapple=sr35WrapMutation(sr29MpEscapeGrapple,'combat.grapple.escape',args=>args[0]?.character,null,args=>({ability:String(args[1]||'Athletics')}));
  if(typeof sr29ReconcileAbstractGrapples==='function')sr29ReconcileAbstractGrapples=sr35WrapMutation(sr29ReconcileAbstractGrapples,'combat.grapple.reconcile',()=>state?.character,null,()=>({source:'abstract-distance'}));
