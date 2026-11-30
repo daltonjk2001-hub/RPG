@@ -1279,7 +1279,7 @@ try{
   T18.state={character:grappler,campaign:{multiplayer:{active:true,players:[player,remote]}},combat:{round:1,mp:{activePlayerId:player.id,turnOrder:[{kind:'hero',id:player.id,faction:'hero'}],index:0,heroPositions:{'r01-attacker':{x:1,y:1},'r01-target':{x:2,y:1}},grappleChallenges:[]},heroPos:{x:1,y:1},enemies:[],map:{width:8,height:6,terrain:[]}},log:[]};
   T18.setActivePlayerId(player.id);
   let result=null,error=null;
-  try{result=T25.withAttackRoll(()=>({...attackRecord}),()=>T.gameplay.multiplayerStartGrapple(player,remote.id));}catch(failure){error=failure;}
+  try{result=T25.withAttackRoll(()=>({...attackRecord}),()=>T.gameplay.withRenderSuppressed(()=>T.gameplay.heroAction(player,'grapple',null,remote.id)));}catch(failure){error=failure;}
   return {grappler,target,result,error,challenges:T18.state.combat.mp.grappleChallenges.slice(),logs:T18.state.log.map(item=>String(item?.msg??item))};
  };
  const r01Hit=r01Run({r:10,total:16});
