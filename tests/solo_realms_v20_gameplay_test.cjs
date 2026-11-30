@@ -41,6 +41,8 @@ try{
  extra('Multi-step objective records first progress without prematurely awarding legacy',first.success&&objective.progress===1&&objective.status==='active'&&campaign.legacy.completedObjectives===0&&campaign.legacy.renown===0);
   const nearDuplicate=T.resolve('I repair the beacon from the opposite side with the spare gear',{mode:'campaign',roll:20,dc:5});
   extra('A paraphrased repeat of the same objective step cannot advance progress twice',nearDuplicate.success&&objective.progress===1&&objective.status==='active'&&campaign.legacy.completedObjectives===0&&campaign.legacy.renown===0);
+  const secondAction='I repair the beacon at the ruined tower by aligning its copper lens';
+  console.log('V20_MATCH_DIAGNOSTIC '+JSON.stringify({actionWords:context.__SR21_TEST.objectiveActionWords(secondAction),objectiveWords:context.__SR21_TEST.objectiveKeywords(objective),match:!!context.__SR21_TEST.findObjective(secondAction,{},campaign),progressKeys:objective.progressKeys,legacyProgress:context.__SR21_TEST.findObjective(secondAction,{objectiveId:'auto'},campaign)?.id}));
   const second=T.resolve('I repair the beacon at the ruined tower by aligning its copper lens',{mode:'campaign',roll:20,dc:5});
   extra('A distinct objective step completes the quest and awards legacy once',second.success&&objective.progress===2&&objective.status==='completed'&&objective.legacyAwarded===true&&campaign.legacy.completedObjectives===1&&campaign.legacy.renown===10);
  const repeated=T.resolve('I repair the beacon with the spare iron gear',{mode:'campaign',roll:20,dc:5});
