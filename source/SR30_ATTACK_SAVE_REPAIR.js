@@ -317,7 +317,13 @@ if(typeof sr133HeroSave==='function'){
   const explicitDC=saveOptions?.dc??saveOptions?.saveDC;const dcOption=explicitDC===undefined?undefined:Number(explicitDC);
   const effectiveAttacker=dcOption===undefined?attacker:{...(attacker||{}),saveDC:dcOption};
   const run=()=>{
+   const stateCharacterBeforeSave=state?.character;
    const result=sr30PriorHeroSave.call(this,character,ability,player,effectiveAttacker,saveOptions);
+   if(globalThis.__SR30_TEST)globalThis.__SR30_TEST.lastHeroSaveIdentity={
+    argumentId:String(character?.id||''),sameBefore:stateCharacterBeforeSave===character,
+    sameAfterPrior:state?.character===character,stateRetained:state?.character===stateCharacterBeforeSave,
+    stateBeforeId:String(stateCharacterBeforeSave?.id||''),stateAfterId:String(state?.character?.id||'')
+   };
    // Bind the returned result to the caller's explicit DC. A wrapped legacy
    // resolver may otherwise retain attacker.saveDC even after receiving options.dc.
    const resultDC=Number.isFinite(dcOption)?dcOption:Number(result?.dc??effectiveAttacker?.saveDC);
