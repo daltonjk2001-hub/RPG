@@ -1203,17 +1203,21 @@ function sr29ResolveTargetSavingThrow(target,ability,dc,options={}){
     effects.some(effect=>effect?.saveDisadvantage===true);
   const advantage=hasAdvantage&&!hasDisadvantage;
   const disadvantage=hasDisadvantage&&!hasAdvantage;
+  const chooseToFail=typeof sr25ConsumeNextSavingThrowChoice==='function'
+    ?sr25ConsumeNextSavingThrowChoice(target,opts):opts.chooseToFail===true;
   const required=advantage||disadvantage?2:1;
-  let rolls;
-  if(Array.isArray(opts.rolls)){
-    rolls=opts.rolls.slice();
-    if(rolls.length!==required)return {success:false,invalid:true,reason:'The supplied d20 count does not match the resolved Advantage/Disadvantage state.'};
-  }else if(opts.roll!==undefined){
-    rolls=[opts.roll];
-    if(required===2)rolls.push(opts.secondRoll===undefined?die(20):opts.secondRoll);
-  }else{
-    rolls=[die(20)];
-    if(required===2)rolls.push(die(20));
+  let rolls=[];
+  if(!chooseToFail){
+    if(Array.isArray(opts.rolls)){
+      rolls=opts.rolls.slice();
+      if(rolls.length!==required)return {success:false,invalid:true,reason:'The supplied d20 count does not match the resolved Advantage/Disadvantage state.'};
+    }else if(opts.roll!==undefined){
+      rolls=[opts.roll];
+      if(required===2)rolls.push(opts.secondRoll===undefined?die(20):opts.secondRoll);
+    }else{
+      rolls=[die(20)];
+      if(required===2)rolls.push(die(20));
+    }
   }
   const explicitBonus=sr29TargetSaveExplicitBonus(target,key);
   const score=sr29TargetSaveAbilityScore(target,key);
@@ -1241,8 +1245,6 @@ function sr29ResolveTargetSavingThrow(target,ability,dc,options={}){
     (score!==null&&Number(target.stats[key]??target.stats[key.toLowerCase()])!==score);
   const autoFail=opts.autoFail===true||sr29AutoFailSave(target,key)||
     (typeof sr25HasSaveAbility==='function'&&!sr25HasSaveAbility({...target,stats:normalizedStats},key));
-  const chooseToFail=typeof sr25ConsumeNextSavingThrowChoice==='function'
-    ?sr25ConsumeNextSavingThrowChoice(target,opts):opts.chooseToFail===true;
   const useLegendaryResistance=opts.useLegendaryResistance!==false;
   let resolved;
   try{
