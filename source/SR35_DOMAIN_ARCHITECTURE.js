@@ -828,7 +828,7 @@ function sr35HasAvailableLegendaryResistance(target,options={}){
 function sr35WrapMutation(original,operation,actorResolver,validator,details){
  if(typeof original!=='function')return original;
  return function(...args){
-  if(operation==='resource.legendary-resistance.spend'&&
+  if((operation==='resource.legendary-resistance.spend'||operation==='legacy.resource.legendary-resistance.spend')&&
     !sr35HasAvailableLegendaryResistance(args[0],args[1]||{}))
    return original.apply(this,args);
   // Legacy count-decrement handlers require a canonical count field. Normalize
