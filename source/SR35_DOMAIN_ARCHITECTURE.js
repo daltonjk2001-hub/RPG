@@ -850,7 +850,13 @@ function sr35WrapMutation(original,operation,actorResolver,validator,details){
    if(reason.startsWith('Nested command rejected: ')){
     const nestedErrors=reason.slice('Nested command rejected: '.length).split(', ').filter(Boolean);
     try{globalThis.__SR35_LAST_REJECTION={operation,reason:nestedErrors.join(','),errors:nestedErrors,actorId:sr35EntityId(actor)};}catch(ignore){}
-    if(typeof toast==='function')toast('Action was not applied: '+nestedErrors.join(', '));
+    let rejectionMessage='Action was not applied: '+nestedErrors.join(', ');
+    if(nestedErrors.includes('target-out-of-range')){
+     const weaponRange=typeof sr34WeaponRange==='function'?Number(sr34WeaponRange(actor)):NaN;
+     if(Number.isFinite(weaponRange)&&weaponRange>0)
+      rejectionMessage='Target is out of range; your weapon reaches '+weaponRange+' ft.';
+    }
+    if(typeof toast==='function')toast(rejectionMessage);
     return false;
    }
    if(/^(?:domain-ledger-capacity-reached|transaction-ledger-capacity-reached)/.test(reason)){
@@ -1429,9 +1435,6 @@ sr10ResetHeroTurn=function(...args){
  return result;
 };
 sr35InstallMutationBoundary();
-// V29 publishes its test surface before later domain adapters are installed.
-// Refresh every V29 mutation hook that has a final V35 boundary so integration
-// tests exercise the same handlers used by the live campaign.
 // V29 publishes its test surface before later adapters are installed.
 // Refresh only the handlers whose integration boundary changes the behavior
 // exercised by the V29 combat/spell regression fixtures.
