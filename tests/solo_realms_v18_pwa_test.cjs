@@ -11,7 +11,7 @@ assert('PWA registers service worker on secure origins',index.includes("navigato
 assert('Manifest requests standalone display',manifest.display==='standalone');
 assert('Manifest long and short names identify V18',manifest.name.includes('V18')&&manifest.short_name.includes('V18'));
 const cacheDigest=crypto.createHash('sha256');
-for(const relative of ['index.html','manifest.webmanifest','content-provenance.json','icons/icon-192.png','icons/icon-512.png']){
+for(const relative of ['index.html','manifest.webmanifest','icons/icon-192.png','icons/icon-512.png','content-provenance.json']){
   cacheDigest.update(relative);
   cacheDigest.update(Buffer.from([0]));
   cacheDigest.update(fs.readFileSync(path.join(root,relative)));
