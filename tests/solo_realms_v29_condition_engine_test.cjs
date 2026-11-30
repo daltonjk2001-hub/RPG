@@ -1270,6 +1270,30 @@ try{
  assert('Solo monster targets choose the stronger legal grapple save',T.gameplay.chooseTargetSave(actor({stats:{STR:10,DEX:16,CON:10,INT:10,WIS:10,CHA:10}}))==='DEX');
  assert('Restrained targets account for Dexterity-save disadvantage when choosing',T.gameplay.chooseTargetSave(actor({stats:{STR:10,DEX:16,CON:10,INT:10,WIS:10,CHA:10},conditions:['restrained']}))==='STR');
  assert('Multiplayer heroes use the V29 Unarmed Strike grapple adapter',typeof T.gameplay.multiplayerStartGrapple==='function'&&html.includes('sr29MpStartGrapple(player,targetId||null)'));
+ assert('R01 multiplayer Grapple consumes the typed SR25 attack result',html.includes('const resolution=sr25ResolveAttackRecord(attack,targetAC),hit=resolution.success'));
+ const r01Run=(attackRecord,targetAC=12)=>{
+  const grappler=actor({id:'r01-attacker',name:'R01 Grappler',classId:'Fighter',level:5,stats:{STR:16,DEX:12,CON:14,INT:10,WIS:10,CHA:10}});
+  const target=actor({id:'r01-target',name:'R01 Target',hp:20,ac:targetAC,size:'medium',pos:{x:2,y:1}});
+  const player={id:'r01-attacker',name:'R01 Grappler',connected:true,character:grappler};
+  const remote={id:'r01-target',name:'R01 Target',connected:true,character:target};
+  T18.state={character:grappler,campaign:{multiplayer:{active:true,players:[player,remote]}},combat:{round:1,mp:{activePlayerId:player.id,turnOrder:[{kind:'hero',id:player.id,faction:'hero'}],index:0,heroPositions:{'r01-attacker':{x:1,y:1},'r01-target':{x:2,y:1}},grappleChallenges:[]},heroPos:{x:1,y:1},enemies:[],map:{width:8,height:6,terrain:[]}},log:[]};
+  T18.setActivePlayerId(player.id);
+  let result=null,error=null;
+  try{result=T25.withAttackRoll(()=>({...attackRecord}),()=>T.gameplay.multiplayerStartGrapple(player,remote.id));}catch(failure){error=failure;}
+  return {grappler,target,result,error,challenges:T18.state.combat.mp.grappleChallenges.slice(),logs:T18.state.log.map(item=>String(item?.msg??item))};
+ };
+ const r01Hit=r01Run({r:10,total:16});
+ assert('R01 ordinary attack total meeting target AC creates exactly one pending grapple save and spends the Action',r01Hit.result===true&&r01Hit.grappler.actionSpent===true&&r01Hit.challenges.length===1&&r01Hit.challenges[0].targetId==='r01-target');
+ const r01Miss=r01Run({r:5,total:11});
+ assert('R01 ordinary attack below target AC spends the Action but creates no grapple challenge',r01Miss.result===true&&r01Miss.grappler.actionSpent===true&&r01Miss.challenges.length===0);
+ const r01NaturalOne=r01Run({r:1,total:99});
+ assert('R01 natural 1 remains an automatic miss even when its mocked total exceeds AC',r01NaturalOne.result===true&&r01NaturalOne.grappler.actionSpent===true&&r01NaturalOne.challenges.length===0);
+ const r01NaturalTwenty=r01Run({r:20,total:1});
+ assert('R01 natural 20 remains a critical hit even when its mocked total is below AC',r01NaturalTwenty.result===true&&r01NaturalTwenty.grappler.actionSpent===true&&r01NaturalTwenty.challenges.length===1&&r01NaturalTwenty.logs.some(message=>message.includes('Critical hit.')));
+ const r01HighAC=r01Run({r:10,total:16},17);
+ assert('R01 adjudicates against the actual target hero AC rather than a fixed/default AC',r01HighAC.result===true&&r01HighAC.grappler.actionSpent===true&&r01HighAC.challenges.length===0);
+ const r01Invalid=r01Run({r:21,total:100});
+ assert('R01 rejects an invalid attack die through the typed resolver before spending the Action or creating a challenge',!!r01Invalid.error&&r01Invalid.grappler.actionSpent===false&&r01Invalid.challenges.length===0);
  assert('Multiplayer heroes can choose Athletics or Acrobatics for Escape',typeof T.gameplay.multiplayerEscapeGrapple==='function'&&html.includes('Escape · Athletics')&&html.includes('Escape · Acrobatics'));
  assert('Multiplayer grapple initiation accepts a selected remote hero target and records a pending saving-throw challenge',html.includes('function sr29MpStartGrapple(player,targetId=null)')&&html.includes('mp.grappleChallenges.push')&&html.includes("action:'grapple',targetId"));
  assert('Remote grapple saving throws are delivered only by the targeted hero and resolved through the canonical save resolver',typeof T.gameplay.multiplayerResolveGrappleSave==='function'&&html.includes("item.targetId===player.id")&&html.includes('sr25ResolveCreatureSavingThrow(target,ability,[roll],bonus,challenge.escapeDC'));
