@@ -847,6 +847,12 @@ function sr35WrapMutation(original,operation,actorResolver,validator,details){
     ruleRef:'solo-realms-v35/'+operation},execute);
   }catch(error){
    const reason=String(error?.message||error);
+   if(reason.startsWith('Nested command rejected: ')){
+    const nestedErrors=reason.slice('Nested command rejected: '.length).split(', ').filter(Boolean);
+    try{globalThis.__SR35_LAST_REJECTION={operation,reason:nestedErrors.join(','),errors:nestedErrors,actorId:sr35EntityId(actor)};}catch(ignore){}
+    if(typeof toast==='function')toast('Action was not applied: '+nestedErrors.join(', '));
+    return false;
+   }
    if(/^(?:domain-ledger-capacity-reached|transaction-ledger-capacity-reached)/.test(reason)){
     try{globalThis.__SR35_LAST_REJECTION={operation,reason,errors:[reason],actorId:sr35EntityId(actor)};}catch(ignore){}
     if(typeof toast==='function')toast('Action was not applied: '+reason);
