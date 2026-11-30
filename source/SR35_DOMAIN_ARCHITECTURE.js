@@ -65,7 +65,7 @@ const SR35_NON_GAMEPLAY_MUTATORS=Object.freeze([
  'sr29AttackDistance','sr35DomainDiagnostics','sr29RepeatSaveTurnKey','sr29ActionEconomyGate','sr33ResourceAvailable','sr33ValidateCommand',
  'sr34ValidateSpecific','sr14NormalizeConditions','sr3LoadSlot','makeEnemy','sr9MonsterForLevel',
  'sr6RulesPage','sr7SkillCheck','sr15WithClass','sr11RunTests','sr16RunTests',
- 'ensure','sr14FeaturePanel','sr14SubclassActions','sr133HeroSave','sr18InferSpellEffect','sr21EnsureLegacy','sr25LegendaryResistanceStatus',
+ 'ensure','sr14FeaturePanel','sr14SubclassActions','srGMPage','sr133HeroSave','sr18InferSpellEffect','sr21EnsureLegacy','sr25LegendaryResistanceStatus',
  'sr29CanonicalAbilityCheck','sr30InitIndomitable','sr7RefreshProgression'
 ]);
 const SR35_RESET_POLICY=Object.freeze({
@@ -1074,7 +1074,7 @@ function sr35InstallMutationBoundary(){
  const entries=[
   ['advanceSide','quest.progress'],['rewardEffect','reward.apply'],['chooseChoice','scene.choice'],
   ['winCombat','combat.reward'],['longRest','rest.long'],['shortRest','rest.short'],['tavern','companion.recruit'],
-  ['srFinishDungeon','dungeon.reward'],['srDungeonEncounterComplete','dungeon.complete'],['srGMPage','gm.feature'],
+  ['srFinishDungeon','dungeon.reward'],['srDungeonEncounterComplete','dungeon.complete'],
   ['sr3ChoiceAction','scene.choice.legacy'],['sr3NpcScene','npc.scene'],['sr3DeathSave','death-save.legacy'],
   ['sr3AasimarHeal','species.feature.heal'],
   ['sr12HostApply','multiplayer.command.apply'],['sr20ConsumeSupply','item.supply.consume'],['sr20AddSupply','item.supply.add'],
