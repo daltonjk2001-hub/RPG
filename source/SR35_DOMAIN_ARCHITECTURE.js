@@ -14,7 +14,7 @@ const SR35_AUDITED_MUTATORS=Object.freeze([
  'advanceSide','rewardEffect','chooseChoice','winCombat','longRest',
  'tavern','buy','equip','useItem','sellItem',
  'srSpendMaterials','srAddMaterial','srGather','srGenerateTreasure','srFinishDungeon',
- 'srDungeonEncounterComplete','srGMPage','sr3ChoiceAction','sr3NpcScene','sr3DeathSave',
+ 'srDungeonEncounterComplete','sr3ChoiceAction','sr3NpcScene','sr3DeathSave',
  'sr3AasimarHeal','sr4RunPlayerAction','sr4HeroAction','sr4WinCombat','srAIApplyReward',
  'srAIApplyDecision','srAIApplyPresetV43','sr5RunDowntime','sr5ApplyV5Action','sr5AddMagicItem',
  'sr5TakeBastionTurn','sr5Travel','sr7Craft','sr7ExploreAction','srUseBomb',
