@@ -24,8 +24,8 @@ const context={
 };
 context.globalThis=context;
 vm.runInNewContext(scripts[0],context,{timeout:60000,filename:'Solo_Realms_V31_Combat_Interactions'});
-const T31=context.__SR31_TEST,T25=context.__SR25_TEST;
-if(!T31||T31.version!=='31.0.0'||!T25)throw new Error('V31/V25 final-runtime test interfaces are missing.');
+const T31=context.__SR31_TEST,T25=context.__SR25_TEST,T8=context.__SR8_TEST,T29=context.__SR29_TEST,T35=context.window.__SR35_TEST;
+if(!T31||T31.version!=='31.0.0'||!T25||!T8||!T29||!T35)throw new Error('V31/V25/V8/V29/V35 final-runtime test interfaces are missing.');
 const checks=[];
 function assert(name,value,detail=''){checks.push({name,pass:!!value,detail:String(detail||'')});}
 function withUniforms(values,fn){
@@ -279,7 +279,69 @@ try{
  const cunningDisadvantage=withUniforms([20,1],()=>T31.cunningAction(poisonedPlayer,'hide'));
  assert('R08 Cunning Action Hide applies Disadvantage from Poisoned through the typed check service',
   cunningDisadvantage.value===true&&cunningDisadvantage.used===2&&cunningPoisoned.bonusActionSpent===true&&cunningPoisoned.hidden!==true&&T31.state.log.some(x=>/Stealth 6 \(DC 15\)/.test(x.msg||'')),
-  JSON.stringify({value:cunningDisadvantage.value,used:cunningDisadvantage.used,remaining:cunningDisadvantage.remaining,bonusActionSpent:cunningPoisoned.bonusActionSpent,hidden:cunningPoisoned.hidden,proficiencies:cunningPoisoned.proficiencies,stats:cunningPoisoned.stats,level:cunningPoisoned.level,stateCharacter:T31.state.character?.id,stateProficiencies:T31.state.character?.proficiencies,liveSkillBonus:(()=>{try{return T31.state.character.proficiencies.includes('Stealth')?true:false;}catch(e){return String(e);}})(),conditions:cunningPoisoned.conditions,log:T31.state.log.slice(-4)}));
+  JSON.stringify({dice:cunningDisadvantage.used,bonus:cunningPoisoned.proficiencies.includes('Stealth')?5:3,log:T31.state.log.slice(-1).map(x=>x.msg)}));
+
+ // R09: the supplementary V8 Adventure form still resolves through sr8RollCheck,
+ // but its d20 result and total-vs-DC decision are owned by the typed service.
+ const v8Rogue=hero('V8 Poisoned Rogue',{id:'v8-poisoned',classId:'Rogue',level:2,
+  stats:{STR:10,DEX:16,CON:10,INT:10,WIS:10,CHA:10},proficiencies:['Stealth'],
+  conditions:['poisoned'],nextCheckBonus:1,nextCheckAdvantage:true,helped:true});
+ T8.state={character:v8Rogue,campaign:{difficulty:'Normal',companions:[]},combat:null,log:[]};
+ const v8Typed=withUniforms([20,1],()=>T8.rollCheck('Stealth',15,'R09 Adventure custom action',true));
+ assert('R09 V8 Adventure check uses typed ability-check adjudication, consumes one-use bonuses, and cancels Advantage against Poisoned Disadvantage',
+  v8Typed.used===1&&v8Typed.value.ok===true&&v8Typed.value.d===20&&v8Typed.value.total===26&&
+  v8Typed.value.bonus===6&&v8Typed.value.mode==='normal'&&v8Typed.value.d20?.mechanic==='ability-check'&&
+  v8Rogue.nextCheckBonus===0&&v8Rogue.nextCheckAdvantage===false&&v8Rogue.helped===false);
+ const v8Natural20=hero('V8 Natural Twenty',{stats:{STR:10,DEX:10,CON:10,INT:10,WIS:10,CHA:10},proficiencies:[]});
+ T8.state={character:v8Natural20,campaign:{difficulty:'Normal',companions:[]},combat:null,log:[]};
+ const naturalTwenty=withUniforms([20],()=>T8.rollCheck('Stealth',21,'R09 natural twenty'));
+ const v8Natural1=hero('V8 Natural One',{level:5,stats:{STR:10,DEX:20,CON:10,INT:10,WIS:10,CHA:10},proficiencies:[]});
+ T8.state={character:v8Natural1,campaign:{difficulty:'Normal',companions:[]},combat:null,log:[]};
+ const naturalOne=withUniforms([1],()=>T8.rollCheck('Stealth',6,'R09 natural one'));
+ assert('R09 ability checks do not grant automatic success on natural 20 or automatic failure on natural 1',
+  naturalTwenty.value.ok===false&&naturalTwenty.value.total===20&&naturalTwenty.value.d20?.mechanic==='ability-check'&&
+  naturalOne.value.ok===true&&naturalOne.value.total===6&&naturalOne.value.d20?.mechanic==='ability-check');
+ assert('R09 supplementary Adventure form remains connected to the typed V8 resolver',
+  html.includes('id="customActionForm"')&&html.includes('function sr8ResolveIntent(text,choice=null)')&&
+  html.includes('customAction = function(text){return sr8ResolveIntent(text);}'));
+
+ // R10: the V7/V5 legacy skill adapter produces a typed ability-check record,
+ // and the actual V5 Tactics Hide consumer still uses that adapter.
+ const v7LegacyHero=hero('V7 Legacy Rogue',{id:'v7-legacy',classId:'Rogue',level:2,
+  stats:{STR:10,DEX:16,CON:10,INT:10,WIS:10,CHA:10},proficiencies:['Stealth']});
+ T31.state={character:v7LegacyHero,campaign:{difficulty:'Normal',companions:[]},combat:null,log:[]};
+ const v7Typed=withUniforms([10],()=>T35.legacySkillCheck('Stealth',15,'R10 legacy skill check'));
+ assert('R10 V7 skillCheck adapter returns the canonical typed check and trained proficiency bonus',
+  v7Typed.value.ok===true&&v7Typed.value.d===10&&v7Typed.value.bonus===5&&v7Typed.value.total===15&&
+  v7Typed.value.d20?.mechanic==='ability-check');
+ const v5HideHero=hero('V5 Tactics Hide',{id:'v5-hide',classId:'Rogue',level:2,
+  stats:{STR:10,DEX:16,CON:10,INT:10,WIS:10,CHA:10},proficiencies:['Stealth']});
+ const v5HideTarget={name:'V5 Hide Target',hp:20,maxHp:20,ac:10,attack:0,
+  stats:{STR:10,DEX:10,CON:10,INT:10,WIS:10,CHA:10},conditions:[]};
+ T31.state={character:v5HideHero,campaign:{difficulty:'Normal',companions:[]},
+  combat:{round:1,enemies:[v5HideTarget],target:0,heroPos:{x:1,y:1},map:{width:8,height:6,terrain:[]}},log:[]};
+ let v5HideTurnCompletions=0;
+ const v5Hide=withUniforms([7],()=>T29.gameplay.withRenderSuppressed(()=>T29.gameplay.withAfterPlayerAction(
+  ()=>{v5HideTurnCompletions++;},()=>T35.v5TacticalAction('hide'))));
+ assert('R10 V5 Tactics Hide reaches the typed V7 adapter and completes its turn once',
+  v5Hide.used===1&&v5HideTurnCompletions===1&&T31.state.log.some(x=>/Hide: d20 7 \+ 5 = 12 vs DC 12/.test(x.msg||'')));
+
+ // R11: V5 Tactics Shove is intercepted by the final dispatcher and uses a target
+ // Strength/Dexterity save, not the retired opposed Athletics-versus-Strength roll.
+ const v5ShoveHero=hero('V5 Tactics Shove',{id:'v5-shove',classId:'Fighter',level:5,
+  stats:{STR:16,DEX:12,CON:12,INT:10,WIS:10,CHA:10},proficiencies:[]});
+ const v5ShoveTarget={id:'v5-shove-target',name:'V5 Shove Target',hp:20,maxHp:20,ac:10,distance:5,
+  stats:{STR:10,DEX:10,CON:10,INT:10,WIS:10,CHA:10},saves:{STR:-5,DEX:-5},conditions:[]};
+ T31.state={character:v5ShoveHero,campaign:{difficulty:'Normal',companions:[]},
+  combat:{round:1,enemies:[v5ShoveTarget],target:0,heroPos:{x:1,y:1},map:{width:8,height:6,terrain:[]}},log:[]};
+ let v5ShoveTurnCompletions=0;
+ const v5Shove=withUniforms([1],()=>T29.gameplay.withRenderSuppressed(()=>T29.gameplay.withAfterPlayerAction(
+  ()=>{v5ShoveTurnCompletions++;},()=>T35.v5TacticalAction('shove'))));
+ assert('R11 V5 Tactics Shove uses a typed target save, applies Prone on failure, and completes its Action once',
+  v5Shove.value===true&&v5ShoveTurnCompletions===1&&
+  v5ShoveTarget.conditions.some(x=>(typeof x==='string'?x:x.name)==='prone')&&
+  T31.state.log.some(x=>/attempts to shove V5 Shove Target; (STR|DEX) save .* vs DC 14: failure/.test(x.msg||''))&&
+  html.includes("return sr29SoloShove('prone')"));
 
  assert('Grid movement retains the Manhattan-distance convention',
   T31.distance({x:1,y:1},{x:2,y:2})===10);
