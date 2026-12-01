@@ -385,10 +385,14 @@ function sr29DragonbornBreath(mode='cone'){
   targets=targets.filter(x=>x&&Number(x.hp)>0);
   if(!targets.length){toast('No enemies are inside the selected Breath Weapon area.');return false;}
   const damageDice=sr29DragonbornBreathDamageDice(c),dc=sr29DragonbornBreathSaveDC(c);
+  if(typeof sr29ResolveTargetSavingThrow!=='function'){
+    log('Breath Weapon could not resolve its target saving throws because the shared saving-throw resolver is unavailable.','badlog');
+    return false;
+  }
   c.dragonbornBreathUses=used+1;c.actionSpent=true;
   let total=0;
   for(const target of targets){
-    const save=typeof sr14SavingThrow==='function'?sr14SavingThrow(target,'DEX',dc):{success:false,total:0,roll:die(20)};
+    const save=sr29ResolveTargetSavingThrow(target,'DEX',dc);
     const rolled=rollDice(String(damageDice)+'d10');
     const applied=typeof sr12ApplyDamage==='function'?sr12ApplyDamage(target,save.success?Math.floor(rolled/2):rolled,c.draconicDamageType):Math.max(0,Number(target.hp||0)-(save.success?Math.floor(rolled/2):rolled));
     if(typeof sr12ApplyDamage!=='function')target.hp=Math.max(0,applied);
