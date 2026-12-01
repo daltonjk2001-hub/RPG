@@ -62,6 +62,7 @@ GitHub Actions runs the complete suite on Node.js 20 and Node.js 22. The Pages p
 - [Complete end-state design](SOLO_REALMS_COMPLETE_END_DESIGN.md)
 - [Target technical architecture](SOLO_REALMS_TARGET_TECHNICAL_ARCHITECTURE.md)
 - [Implementation roadmap](SOLO_REALMS_IMPLEMENTATION_ROADMAP.md)
+- [Project Execution Standard](PROJECT_EXECUTION_STANDARD.md) — mandatory scope, investigation, change-control, testing, exact-commit validation, security, and completion gates.
 - [D&D reference-to-implementation backlog](DND_IMPLEMENTATION_BACKLOG.md) — current V33 branch baseline, six-pillar mapping, implementation workstreams, and acceptance gates.
 - [V32 repository audit](V32_REPOSITORY_AUDIT.md) — completed V30/V31 findings, verified CI evidence, remaining priorities, and audit boundaries.
 - [V33 action transaction architecture](V33_ACTION_TRANSACTION_ARCHITECTURE.md) — request/command validation, revision/idempotency semantics, atomic commit/rollback and remaining migration limits.
