@@ -11,6 +11,7 @@ const SR35_SHOP_CATALOG=Object.freeze({
  'Stormbow':95,'Runeguard armor':130,'Diamond (300 gp)':300
 });
 const SR35_AUDITED_MUTATORS=Object.freeze([
+ 'createCharacter','handleClick','setScene','startCombat','sr11RollAttack','sr13ProcessEnemyGroup',
  'advanceSide','rewardEffect','chooseChoice','winCombat','longRest',
  'tavern','buy','equip','useItem','sellItem',
  'srSpendMaterials','srAddMaterial','srGather','srGenerateTreasure','srFinishDungeon',
@@ -20,7 +21,7 @@ const SR35_AUDITED_MUTATORS=Object.freeze([
  'sr5TakeBastionTurn','sr5Travel','sr7Craft','sr7ExploreAction','srUseBomb',
  'usePotion','sr12Potion','sr12HeroAction','sr12HeroAttack','sr12CastSpell',
  'sr12ClassPower','sr12ConsumeSlot','sr12BeginHeroTurn','sr12EndRound','sr12StartPartyCombat',
- 'sr12WinCombat','sr10ResetHeroTurn','sr10Advance','sr10EnemyTurn','sr11HeroAttack',
+ 'sr12WinCombat','sr10ResetHeroTurn','sr10Advance','sr10EnemyTurn','sr11HeroAttack','sr31ApplyCleave',
  'sr131OpportunityAttack','sr131Maneuver','sr131EscapeGrapple','sr131EnemyStep','sr134RefreshResources',
  'sr134WizardRecovery','sr137CunningAction','sr14RunFeature','sr14PreparedLimit',
  'sr14CastSpell','sr14CastSpellComplete','sr14ConsumeMaterial','sr14CompleteChapter','sr14ResolveQuest',
@@ -66,7 +67,8 @@ const SR35_NON_GAMEPLAY_MUTATORS=Object.freeze([
  'sr34ValidateSpecific','sr14NormalizeConditions','sr3LoadSlot','makeEnemy','sr9MonsterForLevel',
  'sr6RulesPage','sr7SkillCheck','sr15WithClass','sr11RunTests','sr16RunTests',
  'ensure','sr14FeaturePanel','sr14SubclassActions','srGMPage','sr133HeroSave','sr18InferSpellEffect','sr21EnsureLegacy','sr25LegendaryResistanceStatus',
- 'sr29CanonicalAbilityCheck','sr29WrapLegacyTeleportCast','sr30InitIndomitable','sr7RefreshProgression'
+ 'sr29CanonicalAbilityCheck','sr29WrapLegacyTeleportCast','sr29LegacyTeleportCastHandler','sr30InitIndomitable','sr7RefreshProgression',
+ 'skillCheck','sr14ApplyDerived','sr29FinalRunFeature','srAIContext'
 ]);
 const SR35_RESET_POLICY=Object.freeze({
  turn:Object.freeze({action:true,bonusAction:true,reaction:true,movement:true}),
@@ -960,6 +962,12 @@ function sr35Wrap(name,operation,validator,details,actorResolver){
  }
  else{
   const map={
+   createCharacter:()=>typeof createCharacter==='function'?createCharacter:null,
+   handleClick:()=>typeof handleClick==='function'?handleClick:null,
+   setScene:()=>typeof setScene==='function'?setScene:null,
+   startCombat:()=>typeof startCombat==='function'?startCombat:null,
+   sr11RollAttack:()=>typeof sr11RollAttack==='function'?sr11RollAttack:null,
+   sr13ProcessEnemyGroup:()=>typeof sr13ProcessEnemyGroup==='function'?sr13ProcessEnemyGroup:null,
    addItem:()=>typeof addItem==='function'?addItem:null,
    srAddMaterial:()=>typeof srAddMaterial==='function'?srAddMaterial:null,
    srGather:()=>typeof srGather==='function'?srGather:null,
@@ -1045,6 +1053,8 @@ function sr35Wrap(name,operation,validator,details,actorResolver){
   if(!original)return;
   const wrapped=sr35WrapMutation(original,operation,resolver,validator,details);
   switch(name){
+   case'createCharacter':createCharacter=wrapped;break;case'handleClick':handleClick=wrapped;break;case'setScene':setScene=wrapped;break;case'startCombat':startCombat=wrapped;break;
+   case'sr11RollAttack':sr11RollAttack=wrapped;break;case'sr13ProcessEnemyGroup':sr13ProcessEnemyGroup=wrapped;break;
    case'addItem':addItem=wrapped;break;case'srAddMaterial':srAddMaterial=wrapped;break;
    case'srGather':srGather=wrapped;break;case'srGenerateTreasure':srGenerateTreasure=wrapped;break;
    case'srFinishDungeon':srFinishDungeon=wrapped;break;case'srDungeonEncounterComplete':srDungeonEncounterComplete=wrapped;break;
@@ -1079,7 +1089,8 @@ function sr35Wrap(name,operation,validator,details,actorResolver){
 }
 function sr35WrapCore(name,operation,validator,details){
  const currentHeroOwners=new Set(['usePotion','srUseBomb','sr5AddMagicItem','sr20ConsumeSupply','sr20AddSupply','sr14CompleteChapter']);
- const resolver=currentHeroOwners.has(name)?()=>state?.character:args=>args?.[0]?.character||args?.[0]||state?.character;
+ currentHeroOwners.add('createCharacter');currentHeroOwners.add('handleClick');currentHeroOwners.add('setScene');currentHeroOwners.add('startCombat');currentHeroOwners.add('sr13ProcessEnemyGroup');
+ const resolver=currentHeroOwners.has(name)?()=>state?.character:name==='sr11RollAttack'?args=>args?.[1]?.character||args?.[1]||state?.character:args=>args?.[0]?.character||args?.[0]||state?.character;
  sr35Wrap(name,operation,validator,details,resolver);
 }
 function sr35InstallMutationBoundary(){
@@ -1098,7 +1109,10 @@ function sr35InstallMutationBoundary(){
  sr35Wrap('sr5AddMagicItem','inventory.magic-item.add',null,args=>({itemName:String(args[0]||'')}));
  sr35Wrap('sr14ConsumeMaterial','spell.material.consume',null,args=>({spellName:String(args[1]?.name||'')}));
  sr35Wrap('sr14Spend','resource.spend',null,args=>({classId:String(args[1]||''),resource:String(args[2]||''),amount:Number(args[3]??1)}),args=>args?.[0]);
+ const sr35OriginalClickHandler=typeof handleClick==='function'?handleClick:null;
  const entries=[
+  ['createCharacter','character.create'],['handleClick','legacy.ui.action.dispatch'],['setScene','scene.set'],['startCombat','combat.solo.start'],
+  ['sr11RollAttack','combat.attack.roll'],['sr13ProcessEnemyGroup','combat.enemy-group.turn'],
   ['advanceSide','quest.progress'],['rewardEffect','reward.apply'],['chooseChoice','scene.choice'],
   ['winCombat','combat.reward'],['longRest','rest.long'],['shortRest','rest.short'],['tavern','companion.recruit'],
   ['srFinishDungeon','dungeon.reward'],['srDungeonEncounterComplete','dungeon.complete'],
@@ -1136,6 +1150,10 @@ function sr35InstallMutationBoundary(){
   ['heal','healing.apply'],['castSpell','spell.cast.v17'],['sr3DealToEnemy','damage.legacy.enemy']
  ];
  for(const [name,operation] of entries)sr35WrapCore(name,operation);
+ if(sr35OriginalClickHandler&&typeof app!=='undefined'&&app&&typeof app.removeEventListener==='function'&&typeof app.addEventListener==='function'&&handleClick!==sr35OriginalClickHandler){
+  app.removeEventListener('click',sr35OriginalClickHandler);
+  app.addEventListener('click',handleClick);
+ }
  /* Direct state mutators found by the V17 source-write audit that are not always
   * invoked from an already-wrapped V34 entry point. */
  if(typeof usePower==='function')usePower=sr35WrapMutation(usePower,'class-feature.use.legacy-v17',()=>state?.character,null,()=>({entryPoint:'usePower'}));
@@ -1155,6 +1173,7 @@ function sr35InstallMutationBoundary(){
  if(typeof sr18PrepareMonsterTurn==='function')sr18PrepareMonsterTurn=sr35WrapMutation(sr18PrepareMonsterTurn,'combat.monster.turn.prepare',args=>args[0],null,()=>({reset:'monster-turn'}));
  if(typeof sr18LegendaryActionsAfterHero==='function')sr18LegendaryActionsAfterHero=sr35WrapMutation(sr18LegendaryActionsAfterHero,'combat.legendary-actions.after-hero',()=>state?.character,null,()=>({phase:'legendary'}));
  if(typeof sr29SoloShove==='function')sr29SoloShove=sr35WrapMutation(sr29SoloShove,'combat.maneuver.shove',()=>state?.character,null,args=>({mode:String(args[0]||'push')}));
+ if(typeof sr31ApplyCleave==='function')sr31ApplyCleave=sr35WrapMutation(sr31ApplyCleave,'combat.weapon-mastery.cleave',args=>args?.[1]||state?.character,null,args=>({weapon:String(args?.[2]||''),target:String(args?.[0]?.id||args?.[0]?.name||'')}));
  if(typeof sr29MpStartGrapple==='function')sr29MpStartGrapple=sr35WrapMutation(sr29MpStartGrapple,'combat.grapple.start',args=>args[0]?.character,null,args=>({targetId:String(args[1]||'')}));
  if(typeof sr29MpEscapeGrapple==='function')sr29MpEscapeGrapple=sr35WrapMutation(sr29MpEscapeGrapple,'combat.grapple.escape',args=>args[0]?.character,null,args=>({ability:String(args[1]||'Athletics')}));
  if(typeof sr29ReconcileAbstractGrapples==='function')sr29ReconcileAbstractGrapples=sr35WrapMutation(sr29ReconcileAbstractGrapples,'combat.grapple.reconcile',()=>state?.character,null,()=>({source:'abstract-distance'}));
@@ -1516,6 +1535,8 @@ if(sr29DeathIntegrationTest){
 }
 window.__SR35_TEST={
  version:SR35_VERSION,ledgerSchema:SR35_LEDGER_SCHEMA,
+ legacySkillCheck:(...args)=>sr7SkillCheck(...args),v7ExploreAction:(...args)=>sr7ExploreAction(...args),v5TacticalAction:(...args)=>sr5TacticalAction(...args),v5DowntimeAction:(...args)=>sr5RunDowntime(...args),v5SocialAction:(...args)=>sr5SocialAction(...args),
+ soloCompanionTurn:(...args)=>sr10CompanionTurn(...args),multiplayerClassPower:(...args)=>sr12ClassPower(...args),runClassFeature:(...args)=>sr14RunFeature(...args),
  planResourceSpend:sr35PlanResourceSpend,planResourceReset:sr35PlanResourceReset,
  planPurchase:sr35PlanPurchase,planInventorySell:sr35PlanInventorySell,
  planInventoryEquip:sr35PlanInventoryEquip,planInventoryConsume:sr35PlanInventoryConsume,

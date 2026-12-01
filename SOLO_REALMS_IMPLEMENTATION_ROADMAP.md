@@ -1,7 +1,7 @@
 # Solo Realms — Full End-State Implementation Roadmap
 
 **Purpose:** Deliver the complete target described in SOLO_REALMS_COMPLETE_END_DESIGN.md.  
-**Starting point:** V34 typed-command migration is developed on a branch stacked on V33; the current game is the cumulative V19–V34 system. V33/V34 are implementation milestones pending merge, not completion.  
+**Starting point:** V33–V35 are integrated and merged to `main`; the current game is the cumulative V19–V35 system. The next focused engineering checkpoint is V36 S0.1 rules-authority/source audit, not another architecture layer.  
 **Policy:** Work in independently testable increments. Merge only after the phase gate is satisfied.
 
 The roadmap is dependency-ordered. The order matters: campaign state, rules authority, and memory must be reliable before autonomous NPCs, dynamic campaign generation, or expanded AI control are layered on top.
@@ -381,7 +381,7 @@ Some work can run in parallel after the required contracts exist. No later phase
 - Captures the campaign revision and action ID before the connected Director awaits a model plan, then rejects a stale proposal before gameplay mutation.
 - Documents covered V33 entry points in V33_ACTIVE_SOURCE_INVENTORY.md.
 
-### V34 typed-command milestone (this branch; CI/merge verification pending)
+### V34 typed-command milestone (merged)
 - Replaces the V33 generic descriptor/validator/build bindings with V34 command-specific preconditions for active weapon attacks, spell casts, class resource spending, item/supply use, healing/damage, death saves, rests, movement and monster/companion actions.
 - Validates actual actor/target identifiers, action economy, resource keys/quantities, inventory stack ownership, available spell/slot/material data, range when tactical positions are available, death-save state, and rest conditions before the legacy resolver executes.
 - Brings nested effects such as potion item use plus healing and monster/spell damage into the same V33 transaction.
@@ -415,4 +415,10 @@ V35 source inventory, import/license/checksum boundaries and test requirements a
 - [V35 active mutation inventory](V35_ACTIVE_MUTATION_INVENTORY.md)
 - [V35 content provenance](V35_CONTENT_PROVENANCE.md)
 
-Merge V33, V34 and V35 only in dependency order after each head has its required Node 20/Node 22 checks and release-integrity validation. A prior green run on a parent branch is not evidence for a later child head.
+V33, V34 and V35 have now been integrated and merged to `main` in dependency order. The integration merge is `a4f128e6477039f9ac22e16b9560e7f5a76a9c40`; the subsequent release-assets publisher commit is `826fe5c82bd4f12da06b317d3777e3cdb1734a93`. The project update reports that post-merge checks passed. Future increments must still satisfy the release gates on their own final branch head; a green parent run does not validate a later child head.
+
+## V36 — rules authority and source audit checkpoint
+
+V36 begins with S0.1 only: inventory active ability-check, saving-throw, attack, feature, spell, monster, companion, and opportunity-attack call paths; identify each rules owner; and distinguish reachable routes from retained historical helpers. The initial source-review findings are recorded in [V36 S0.1 active rules discrepancy audit](V36_S0_1_ACTIVE_RULES_DISCREPANCY_AUDIT.md).
+
+S0.1 remains Partial. The initial audit confirmed live typed-resolution gaps in solo and multiplayer Grapple, Topple/Cleave mastery follow-ups, multiplayer single-target spell saves, multiplayer Hide/Flee, Rogue Cunning Action Hide, the supplementary V8 custom-action form, V7/V5 legacy skill checks, and the V5 Tactics-page Shove route. At audited gameplay head `5ba4505921f0996810ac7c228508dc3cb343745e`, the identified R01–R13 live bypasses have typed-resolution corrections and final-runtime coverage; R14 Abjure Foes and R15 multiplayer Shove are verified typed paths. No known R01–R15 queue item remains an unaddressed live bypass. Dragonborn Breath is dormant; the retained V29 long-cast body is superseded by V30. Modern Shove/Grapple escape and save routes, plus the current V23 main Director form, are typed; base solo-grid/enemy attack comparators are superseded. Continue the broader semantic caller inventory and test plan; do not move to S0.2–S0.5 before S0.1 closes.

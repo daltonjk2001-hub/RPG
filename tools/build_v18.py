@@ -603,10 +603,12 @@ function sr31WeaponProfile(actor,distance=0){
          "const saveTarget=(e,ab)=>{const d20=die(20),bonus=sr12SaveBonus(e,ab),r=d20+bonus,result=sr25ResolveCreatureSavingThrow(e,ab,[d20],bonus,dc,{useLegendaryResistance:true});return {success:result.success,total:r,dc,ability:ab,roll:d20,autoFail:result.autoFail};};", 1),
         ("const save=chosen+sr12SaveBonus(enemy,ability)+cover;saved=save>=dc;",
          "const saveBonus=sr12SaveBonus(enemy,ability)+cover,save=chosen+saveBonus,saveResult=sr25ResolveCreatureSavingThrow(enemy,ability,ability==='DEX'&&enemy.dodging?[d1,d2]:[d1],saveBonus,dc,{advantage:ability==='DEX'&&!!enemy.dodging,useLegendaryResistance:true});saved=saveResult.success;", 1),
+        ("const save=selected+sr12SaveBonus(enemy,ability)+cover,saved=save>=dc;",
+         "const saveRolls=[first];if(ability==='DEX'&&enemy.dodging)saveRolls.push(second);const saveBonus=sr12SaveBonus(enemy,ability)+cover,saveResult=sr25ResolveCreatureSavingThrow(enemy,ability,saveRolls,saveBonus,dc,{advantage:saveRolls.length===2,useLegendaryResistance:true}),save=saveResult.total,saved=saveResult.success;", 1),
         ("const dc=8+sr14Prof(c.level)+sr14AbilityMod(c.stats.WIS),save=die(20)+sr14AbilityMod(e.stats?.WIS||10);if(save<dc){",
          "const dc=8+sr14Prof(c.level)+sr14AbilityMod(c.stats.WIS),saveRoll=die(20),saveBonus=sr14AbilityMod(e.stats?.WIS||10),save=saveRoll+saveBonus,saveResult=sr25ResolveCreatureSavingThrow(e,'WIS',[saveRoll],saveBonus,dc,{useLegendaryResistance:true});if(!saveResult.success){", 1),
         ("const dc=8+sr14Prof(c.level)+sr14AbilityMod(c.stats.WIS),sv=die(20)+sr14AbilityMod(enemy.stats?.CON||10);const d=rollDice(`1d8+${Math.ceil(lv/2)}`);sr12ApplyDamage(enemy,sv>=dc?Math.floor(d/2):d,'radiant');log(`${player.name} invokes Divine Spark against ${enemy.name}: CON ${sv} vs DC ${dc}.`,'goodlog');",
-         "const dc=8+sr14Prof(c.level)+sr14AbilityMod(c.stats.WIS),saveRoll=die(20),saveBonus=sr12SaveBonus(enemy,'CON'),save=saveRoll+saveBonus,saveResult=sr25ResolveCreatureSavingThrow(enemy,'CON',[saveRoll],saveBonus,dc,{useLegendaryResistance:true});const d=rollDice(`1d8+${Math.ceil(lv/2)}`),actual=sr12ApplyDamage(enemy,saveResult.success?Math.floor(d/2):d,'radiant');log(`${player.name} invokes Divine Spark against ${enemy.name}: CON ${save} vs DC ${dc}${saveResult.legendaryResistanceUsed?' — Legendary Resistance':''}; ${actual} radiant damage.`,'goodlog');", 1),
+         "const dc=8+sr14Prof(c.level)+sr14AbilityMod(c.stats.WIS),saveRoll=die(20),saveBonus=sr12SaveBonus(enemy,'CON'),save=saveRoll+saveBonus,saveResult=sr25ResolveCreatureSavingThrow(enemy,'CON',[saveRoll],saveBonus,dc,{useLegendaryResistance:true});if(globalThis.__SR29_TEST)globalThis.__SR29_TEST.lastFeatureSaveDecision=saveResult;const d=rollDice(`1d8+${Math.ceil(lv/2)}`),actual=sr12ApplyDamage(enemy,saveResult.success?Math.floor(d/2):d,'radiant');log(`${player.name} invokes Divine Spark against ${enemy.name}: CON ${save} vs DC ${dc}${saveResult.legendaryResistanceUsed?' — Legendary Resistance':''}; ${actual} radiant damage.`,'goodlog');", 1),
     ]
     for old_check, new_check, expected_count in saving_throw_checks:
         actual_count = base.count(old_check)
@@ -616,6 +618,104 @@ function sr31WeaponProfile(actor,distance=0){
                 f"found {actual_count}; inspect before routing to V25."
             )
         base = base.replace(old_check, new_check)
+
+    # V36-R07 — multiplayer Hide and Flee keep their game-defined DCs and
+    # action consequences but consume typed canonical ability-check results.
+    mp_hide_check = "case'hide':{const roll=die(20)+skillBonus('Stealth');c.actionSpent=true;if(roll>=12){"
+    if base.count(mp_hide_check) != 1:
+        raise SystemExit("Expected one live multiplayer Hide check in sr12HeroAction.")
+    base = base.replace(
+        mp_hide_check,
+        "case'hide':{const check=sr29CanonicalAbilityCheck(c,'Stealth',12,{bonusOverride:skillBonus('Stealth')}),roll=check.total;c.actionSpent=true;if(check.success){",
+        1,
+    )
+    mp_flee_check = "case'flee':{const roll=die(20)+mod(player.character.stats.DEX);if(roll>=15){"
+    if base.count(mp_flee_check) != 1:
+        raise SystemExit("Expected one live multiplayer Flee check in sr12HeroAction.")
+    base = base.replace(
+        mp_flee_check,
+        "case'flee':{const check=sr29CanonicalAbilityCheck(c,'DEX',15,{bonusOverride:mod(c.stats.DEX)}),roll=check.total;if(check.success){",
+        1,
+    )
+
+    # V36-R08 — Rogue Cunning Action Hide keeps its concealment and bonus-action
+    # gates, while Stealth adjudication is routed through the typed check service.
+    cunning_hide_check = "const roll=die(20)+skillBonus('Stealth');c.bonusActionSpent=true;\n      if(roll>=15){"
+    if base.count(cunning_hide_check) != 1:
+        raise SystemExit("Expected one Cunning Action Hide local Stealth comparison.")
+    base = base.replace(
+        cunning_hide_check,
+        "const stealthBonus=Number(sr21SkillBonus(c,'Stealth')?.total||0)+(Number(c.stealthBuff)||0),check=sr29CanonicalAbilityCheck(c,'Stealth',15,{bonusOverride:stealthBonus}),roll=check.total;c.bonusActionSpent=true;\n      if(check.success){",
+        1,
+    )
+
+    # V36-R12 — the solo initiative companion attack uses the same typed
+    # attack record and critical-hit policy as hero and monster attacks.
+    companion_attack = "function sr10CompanionTurn(entry){const p=(state.campaign?.companions||[])[entry.index];if(!p||p.hp<=0)return;const e=sr9Living().slice().sort((a,z)=>sr9Dist(state.combat.heroPos,a.pos)-sr9Dist(state.combat.heroPos,z.pos))[0];if(!e)return;const r=die(20)+(Number(p.attack)||0),attackResult=sr25ResolveAttackTotal(r,(Number(p.attack)||0),e.ac);if(attackResult?.success){const damageDice=p.damage||'1d4',dmg=rollDice(damageDice)+(attackResult.critical?rollDice(sr18CriticalExtraDice(damageDice)):0);e.hp=Math.max(0,e.hp-dmg);log(\x60${p.name} hits ${e.name} for ${dmg} damage.\x60,'goodlog');if(e.hp<=0)log(\x60${e.name} falls.\x60, 'goodlog');}else log(\x60${p.name} cannot find an opening against ${e.name}.\x60,'rolllog');}"
+    if base.count(companion_attack) != 1:
+        raise SystemExit("Expected one active solo initiative companion attack.")
+    base = base.replace(
+        companion_attack,
+        "function sr10CompanionTurn(entry){const p=(state.campaign?.companions||[])[entry.index];if(!p||p.hp<=0)return;const e=sr9Living().slice().sort((a,z)=>sr9Dist(state.combat.heroPos,a.pos)-sr9Dist(state.combat.heroPos,z.pos))[0];if(!e)return;const roll=sr11RollAttack(Number(p.attack)||0,p,e,true),resolved=sr25ResolveAttackRecord(roll,e.ac);if(globalThis.__SR29_TEST)globalThis.__SR29_TEST.lastCompanionAttackDecision=resolved;if(resolved.success){const damageExpr=p.damage||'1d4',dmg=rollDice(damageExpr)+(resolved.critical?rollDice(sr18CriticalExtraDice(damageExpr)):0);const actual=sr12ApplyDamage(e,dmg,'physical');log(p.name+' hits '+e.name+' for '+actual+' damage.','goodlog');if(e.hp<=0)log(e.name+' falls.','goodlog');}else log(p.name+' cannot find an opening against '+e.name+'.','rolllog');}",
+        1,
+    )
+
+    # V36-R13 — legacy class-power and feature-panel attacks use typed attack
+    # outcomes; natural 20 doubles attack damage dice and natural 1 always misses.
+    monk_flurry_attacks = "for(let i=0;i<2;i++){const roll=die(20)+mod(c.stats.DEX)+profBonus();if(roll>=e.ac){const n=rollDice(level>=5?'1d8':'1d6')+mod(c.stats.DEX);dealt+=sr12ApplyDamage(e,n,'physical');}}"
+    if base.count(monk_flurry_attacks) != 1:
+        raise SystemExit("Expected one active Monk Flurry attack loop in sr12ClassPower.")
+    base = base.replace(
+        monk_flurry_attacks,
+        "for(let i=0;i<2;i++){const attack=sr11RollAttack(mod(c.stats.DEX)+profBonus(),c,e,true),resolved=sr25ResolveAttackRecord(attack,e.ac);if(globalThis.__SR29_TEST)globalThis.__SR29_TEST.lastClassPowerAttackDecision=resolved;if(resolved.success){const expr=level>=5?'1d8':'1d6';let n=rollDice(expr);if(resolved.critical)n+=rollDice(expr);n+=mod(c.stats.DEX);dealt+=sr12ApplyDamage(e,n,'physical');}}",
+        1,
+    )
+    warlock_power_attack = "if(sr25AttackSuccess(roll,e.ac)){const n=rollDice(level>=5?'2d10':'1d10')+Math.max(0,mod(c.stats.CHA));"
+    if base.count(warlock_power_attack) != 1:
+        raise SystemExit("Expected one Warlock class-power attack comparison.")
+    base = base.replace(
+        warlock_power_attack,
+        "const resolved=sr25ResolveAttackRecord(roll,e.ac);if(globalThis.__SR29_TEST)globalThis.__SR29_TEST.lastClassPowerAttackDecision=resolved;if(resolved.success){const expr=level>=5?'2d10':'1d10';let n=rollDice(expr);if(resolved.critical)n+=rollDice(sr18CriticalExtraDice(expr));n+=Math.max(0,mod(c.stats.CHA));",
+        1,
+    )
+    eldritch_feature_attack = "if(sr25AttackSuccess(r,e.ac)){const n=rollDice('1d10');total+=sr12ApplyDamage(e,n,'force');}"
+    if base.count(eldritch_feature_attack) != 1:
+        raise SystemExit("Expected one feature-panel Eldritch Blast attack comparison.")
+    base = base.replace(
+        eldritch_feature_attack,
+        "const resolved=sr25ResolveAttackRecord(r,e.ac);if(globalThis.__SR29_TEST)globalThis.__SR29_TEST.lastFeatureAttackDecision=resolved;if(resolved.success){let n=rollDice('1d10');if(resolved.critical)n+=rollDice(sr18CriticalExtraDice('1d10'));total+=sr12ApplyDamage(e,n,'force');}",
+        1,
+    )
+
+    # The later V13.4 resource-aware class-power override replaces the
+    # earlier sr12ClassPower body above. Migrate its still-live Monk/Warlock
+    # attack loops as well; patching only the superseded body is insufficient.
+    final_monk_flurry = "const attacks=lv>=10?3:2;for(let i=0;i<attacks;i++){const r=sr11RollAttack(mod(c.stats.DEX)+profBonus(),c,e,true);if(sr25AttackSuccess(r,e.ac)){let n=rollDice(lv>=11?'1d10':lv>=5?'1d8':'1d6')+mod(c.stats.DEX);if(r.r===20)n+=rollDice(lv>=11?'1d10':lv>=5?'1d8':'1d6');dealt+=sr12ApplyDamage(e,n,'physical');}}"
+    if base.count(final_monk_flurry) != 1:
+        raise SystemExit("Expected one final resource-aware Monk Flurry attack loop.")
+    base = base.replace(
+        final_monk_flurry,
+        "const attacks=lv>=10?3:2;for(let i=0;i<attacks;i++){const r=sr11RollAttack(mod(c.stats.DEX)+profBonus(),c,e,true),resolved=sr25ResolveAttackRecord(r,e.ac);if(globalThis.__SR29_TEST){globalThis.__SR29_TEST.lastClassPowerAttackDecision=resolved;const records=globalThis.__SR29_TEST.classPowerAttackDecisions||(globalThis.__SR29_TEST.classPowerAttackDecisions=[]);records.push(resolved);}if(resolved.success){const damageDice=lv>=11?'1d10':lv>=5?'1d8':'1d6';let n=rollDice(damageDice)+mod(c.stats.DEX);if(resolved.critical)n+=rollDice(sr18CriticalExtraDice(damageDice));dealt+=sr12ApplyDamage(e,n,'physical');}}",
+        1,
+    )
+    final_warlock_beam = "const roll=sr11RollAttack(bonus,c,e,false);if(sr25AttackSuccess(roll,e.ac)){let n=rollDice('1d10');if(c.invocations?.includes?.('Agonizing Blast'))n+=mod(c.stats.CHA);if(roll.r===20)n+=rollDice('1d10');total+=sr12ApplyDamage(e,n,'force');hits++;}"
+    if base.count(final_warlock_beam) != 1:
+        raise SystemExit("Expected one final resource-aware Warlock Eldritch Blast attack loop.")
+    base = base.replace(
+        final_warlock_beam,
+        "const roll=sr11RollAttack(bonus,c,e,false),resolved=sr25ResolveAttackRecord(roll,e.ac);if(globalThis.__SR29_TEST){globalThis.__SR29_TEST.lastClassPowerAttackDecision=resolved;const records=globalThis.__SR29_TEST.classPowerAttackDecisions||(globalThis.__SR29_TEST.classPowerAttackDecisions=[]);records.push(resolved);}if(resolved.success){let n=rollDice('1d10');if(c.invocations?.includes?.('Agonizing Blast'))n+=mod(c.stats.CHA);if(resolved.critical)n+=rollDice(sr18CriticalExtraDice('1d10'));total+=sr12ApplyDamage(e,n,'force');hits++;}",
+        1,
+    )
+    # The feature-panel handler is also multi-beam: retain every beam decision
+    # for deterministic regression rather than only the final overwritten value.
+    feature_hook = "if(globalThis.__SR29_TEST)globalThis.__SR29_TEST.lastFeatureAttackDecision=resolved;"
+    if base.count(feature_hook) != 1:
+        raise SystemExit("Expected one typed feature-panel attack-result hook.")
+    base = base.replace(
+        feature_hook,
+        "if(globalThis.__SR29_TEST){globalThis.__SR29_TEST.lastFeatureAttackDecision=resolved;const records=globalThis.__SR29_TEST.featureAttackDecisions||(globalThis.__SR29_TEST.featureAttackDecisions=[]);records.push(resolved);}",
+        1,
+    )
 
     # A monster can attack an Unconscious hero at 0 HP. Do not stop the
     # active V11 monster action or turn dispatcher merely because the hero is down.

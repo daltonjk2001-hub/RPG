@@ -1,6 +1,6 @@
 # V25 — D20 Rules Discrepancy Inventory
 
-Audit scope: the live V18–V27 code layers and their retained regression suites, with the V25 typed resolver layered last by the reproducible build. This is the initial inventory for backlog task S0.1; it identifies the known active call paths and known contradictory tests. It is not a claim that every possible branch in the retained V17 monolith has been exhaustively enumerated.
+Audit scope: the V25 typed d20 contract and the V18–V35 source layers/build migrations that call or wrap it. This document began as the initial S0.1 inventory and is continued by the V36 source review in [V36_S0_1_ACTIVE_RULES_DISCREPANCY_AUDIT.md](V36_S0_1_ACTIVE_RULES_DISCREPANCY_AUDIT.md). Neither pass claims that every possible branch in the retained V17 monolith has been exhaustively enumerated.
 
 ## Authoritative mechanic matrix
 
@@ -58,4 +58,11 @@ V26 adds a reproducible-build migration for 13 shared-roll plus ten direct-total
 
 ## Current validation state
 
-V25 through V28 are merged to `main`. The current implementation baseline is V29.78 on main (commit a47660ea9555165b2d70fd10230188b94a9fe7a1). V27 ordinary-save and V28 special-save work are therefore historical merged foundations, not pending proposals. V29 follow-up attack, damage, condition, death/revival, teleport, and long-casting integrations are tracked in V29_CONDITION_ENGINE.md and DND_RULES_COVERAGE.md. Current main Node 20 hardening, Node 22 full regression, and Pages deployment passed on this baseline. These release checks do not close the remaining caller, live-device, multiplayer, or human-play gaps listed above.
+V25–V35 are merged foundations on `main`; V27 ordinary-save and V28 special-save work are historical integrations, not pending proposals. V29–V31 added condition, grapple, death/revival, attack/save and combat-interaction coverage; V33–V35 then integrated the transaction, typed-command, domain-ledger and ruleset-provenance architecture. The V33–V35 integration merge is `a4f128e6477039f9ac22e16b9560e7f5a76a9c40`, followed by release publisher commit `826fe5c82bd4f12da06b317d3777e3cdb1734a93`. The project update reports successful post-merge checks. These release gates do not close the remaining caller, live-device, multiplayer or human-play gaps.
+
+
+## V36 S0.1 — active source-review checkpoint
+
+The V36 source review confirms the shared typed authority while tracing final wrapper order and active UI/host dispatch. Live bypasses originally recorded were solo/MP Grapple initiation; Topple/Cleave mastery follow-ups; MP single-target spell saves; MP Hide/Flee; Rogue Cunning Action Hide; the supplementary legacy V8 freeform form; V7/V5 legacy skill checks; and the V5 Tactics-page Shove route. At audited gameplay head `5ba4505921f0996810ac7c228508dc3cb343745e`, the identified R01–R13 live bypasses have typed-resolution corrections and final-runtime coverage; R14 Abjure Foes and R15 multiplayer Shove are verified typed paths. No known R01–R15 queue item remains unaddressed. The main V23 Director form and the newer Shove/Grapple escape/save routes are typed. Dragonborn Breath has no current final-runtime feature/UI caller; V30 rebinds the long-cast callback, superseding the older V29 body.
+
+**Disposition:** S0.1 remains Partial because the final-runtime caller inventory and regression corpus are not exhaustive. See [V36_S0_1_ACTIVE_RULES_DISCREPANCY_AUDIT.md](V36_S0_1_ACTIVE_RULES_DISCREPANCY_AUDIT.md) for reachability evidence, route dispositions, retired candidates and the test matrix. The identified R01–R13 live bypasses have typed-resolution corrections and final-runtime coverage; R14 Abjure Foes and R15 multiplayer Shove are verified typed paths. No known R01–R15 queue item remains unaddressed. The lexical scanner is a guard, not semantic call-graph proof, and `bash tests/run_v18.sh` was not run locally in this pass.

@@ -694,15 +694,7 @@ if(typeof skillBonus==='function'){
 }
 if(typeof sr7SkillCheck==='function'){
   sr7SkillCheck=function(skill,dc,context=''){
-    const c=state?.character,mode=sr29SkillMode(c,skill,{});
-    const finalDC=Math.max(5,Math.min(30,Number(dc)+sr7DifficultyShift()));
-    if(mode==='auto-fail'){
-      log((context||skill)+': the required sense is unavailable; the check automatically fails.','badlog');
-      return {ok:false,d:null,total:null,bonus:skillBonus(skill),dc:finalDC,mode:'auto-fail'};
-    }
-    const bonus=skillBonus(skill),r=sr7RollD20(mode),total=r+bonus,ok=total>=finalDC;
-    log((context||skill)+': d20 '+r+(mode==='disadvantage'?' (disadvantage)':'')+' + '+bonus+' = '+total+' vs DC '+finalDC+' — '+(ok?'SUCCESS':'FAILURE')+'.',ok?'goodlog':'badlog');
-    return {ok,d:r,total,bonus,dc:finalDC,mode};
+    return sr29LegacySkillCheck(state?.character,skill,dc,context);
   };
   skillCheck=sr7SkillCheck;
 }
@@ -978,6 +970,47 @@ function sr29CanonicalAbilityCheck(target,skill,dc,options={},fatiguePenalty=0) 
   return {roll:resolved.die,first,second,advantage,disadvantage,bonus:effectiveBonus,total:resolved.total,
     success:resolved.success,skill,dc,check:rollCheck,d20:resolved,autoFail:false};
 }
+
+/* R09/R10 compatibility adapter: legacy V8 Adventure and V7/V5 skill callers
+ * keep their return shape and bonuses, but the die and outcome come from the
+ * same typed ability-check contract as the Director. */
+function sr29LegacySkillCheck(target,skill,dc,context='',options={}) {
+  if(!target)return {ok:false,d:null,total:null,bonus:0,dc:Number(dc)||0,mode:'missing-target',skill};
+  const extras=Number(options?.extraBonus)||0,legacyV8Log=options?.legacyV8===true,checkOptions={...(options||{})};
+  delete checkOptions.extraBonus;delete checkOptions.legacyV8;
+  const finalDC=Math.max(5,Math.min(30,Number(dc)+sr7DifficultyShift()));
+  const skillProfile=typeof sr21SkillBonus==='function'?sr21SkillBonus(target,skill):{total:0};
+  const legacyStealthBonus=String(skill||'').toLowerCase()==='stealth'?(Number(target.stealthBuff)||0):0;
+  const bonus=(Number(skillProfile?.total)||0)+legacyStealthBonus+extras;
+  const result=sr29CanonicalAbilityCheck(target,skill,finalDC,{...checkOptions,bonusOverride:bonus});
+  const mode=result.autoFail?'auto-fail':result.advantage?'advantage':result.disadvantage?'disadvantage':'normal';
+  const success=result.success===true;
+  const d20=result.d20||null;
+  const rollText=result.autoFail?'the required sense is unavailable; the check automatically fails':
+    'd20 '+result.roll+(mode==='advantage'?' (advantage)':mode==='disadvantage'?' (disadvantage)':'')+
+    ' + '+result.bonus+' = '+result.total;
+  const label=legacyV8Log?((typeof SR8_SKILL_NAMES!=='undefined'&&SR8_SKILL_NAMES[skill])||skill)+' check':(context||skill);
+  log(label+': '+rollText+' vs DC '+finalDC+' — '+(success?'SUCCESS':'FAILURE')+'.',success?'goodlog':'badlog');
+  const legacyResult={ok:success,d:result.roll,total:result.total,bonus:result.bonus,dc:finalDC,mode,skill,
+    check:result.check,d20,mechanic:'ability-check',autoFail:result.autoFail===true};
+  if(globalThis.__SR29_TEST)globalThis.__SR29_TEST.lastLegacySkillCheck=legacyResult;
+  return legacyResult;
+}
+if(typeof sr8RollCheck==='function') {
+  const sr29PriorV8RollCheck=sr8RollCheck;
+  sr8RollCheck=function(skill,dc,context='',forcedAdvantage=false) {
+    const c=state?.character;
+    if(!c)return sr29PriorV8RollCheck.call(this,skill,dc,context,forcedAdvantage);
+    const result=sr29LegacySkillCheck(c,skill,dc,context,{
+      advantage:!!forcedAdvantage||!!c.nextCheckAdvantage||!!c.helped,
+      extraBonus:Number(c.nextCheckBonus)||0,
+      legacyV8:true
+    });
+    c.nextCheckBonus=0;c.nextCheckAdvantage=false;c.helped=false;
+    return result;
+  };
+  if(globalThis.__SR8_TEST)globalThis.__SR8_TEST.rollCheck=sr8RollCheck;
+}
 if(typeof sr21CanonicalCheck==='function') {
   sr21CanonicalCheck=sr29CanonicalAbilityCheck;
   if(globalThis.__SR21_TEST)globalThis.__SR21_TEST.canonicalCheck=sr21CanonicalCheck;
@@ -1079,7 +1112,7 @@ globalThis.__SR29_TEST={
   skillMode:sr29SkillMode,criticalOnHit:sr29CriticalOnHit,canAct:sr29CanAct,canMove:sr29CanMove,
   canMoveToward:sr29CanMoveToward,frightenedMovementBlocked:sr29FrightenedMovementBlocked,cannotHarm:sr29CannotHarm,socialCheckAdvantage:sr29SocialCheckAdvantage,
   conditionPanel:sr29ConditionPanel,uiTargets:sr29UiTargets,resolveUiTarget:sr29UiTarget,
-  canonicalAbilityCheck:sr29CanonicalAbilityCheck,heroSave:typeof sr133HeroSave==='function'?sr133HeroSave:null,
+  canonicalAbilityCheck:sr29CanonicalAbilityCheck,legacySkillCheck:sr29LegacySkillCheck,heroSave:typeof sr133HeroSave==='function'?sr133HeroSave:null,
   damageMultiplier:sr29DamageMultiplier,applyEnemyDamage:typeof sr12ApplyDamage==='function'?sr12ApplyDamage:null,
   applyMonsterDamage:typeof sr18MonsterApplyDamage==='function'?sr18MonsterApplyDamage:null,
   attackRoll:typeof sr11RollAttack==='function'?sr11RollAttack:null,

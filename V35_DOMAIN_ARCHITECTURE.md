@@ -1,6 +1,6 @@
 # V35 — Domain architecture and mutation ledger
 
-**Status:** V35 is integrated into the V34/V33 dependency stack in PR #50; it is not yet merged to `main`. The current integrated PR #50 head has passed both Node 20 hardening and Node 22 full regression.
+**Status:** V35 is integrated with V33/V34 and merged to `main` in the V33–V35 integration commit `a4f128e6477039f9ac22e16b9560e7f5a76a9c40`. The subsequent release-assets publisher commit is `826fe5c82bd4f12da06b317d3777e3cdb1734a93`. The integrated candidate head recorded below passed Node 20 hardening and Node 22 full regression before merge; the project update reports post-merge checks passed.
 
 V35 builds on the V33 transaction boundary and V34 typed-command preconditions. It adds a persisted domain-event ledger, broader source-mutation ownership, pure precondition/planning functions, rules and DC provenance, safe data-only content import, and stricter multiplayer session authorization.
 
@@ -35,7 +35,7 @@ The ledger captures resource fields and aliases used by supported classes, spell
 
 The V15 class-resource implementation remains the gameplay authority for the underlying refresh rules; V35 observes and validates its invocation rather than duplicating each class's refresh formulas.
 
-V35.1 closes a solo-turn reset mismatch: the legacy solo initiative reset now also clears Bonus Action availability and the per-turn leveled-spell lock, matching the existing multiplayer turn-start contract. The focused `tests/solo_realms_v35_resource_reset_test.cjs` suite exercises resource spend/rejection, short-rest class recovery and Hit Dice, long-rest class pools/spell slots/Hit Dice/death-state recovery, solo and multiplayer turn starts, round-boundary preservation and next-turn Reaction refresh, transaction linkage, and campaign JSON persistence. It passed **12/12** focused assertions on the integrated PR #50 head in [GitHub Actions run #46397420505](https://github.com/daltonjk2001-hub/RPG/actions/runs/46397420505), alongside the full Node 20 hardening suite.
+V35.1 closes a solo-turn reset mismatch: the legacy solo initiative reset now also clears Bonus Action availability and the per-turn leveled-spell lock, matching the existing multiplayer turn-start contract. The focused `tests/solo_realms_v35_resource_reset_test.cjs` suite exercises resource spend/rejection, short-rest class recovery and Hit Dice, long-rest class pools/spell slots/Hit Dice/death-state recovery, solo and multiplayer turn starts, round-boundary preservation and next-turn Reaction refresh, transaction linkage, and campaign JSON persistence. It passed **12/12** focused assertions on the integrated V33–V35 candidate head in [GitHub Actions run #46397420505](https://github.com/daltonjk2001-hub/RPG/actions/runs/46397420505), alongside the full Node 20 hardening suite.
 
 The earlier V35 candidate hardening run [#46319674232](https://github.com/daltonjk2001-hub/RPG/actions/runs/46319674232) reported six V12/V13 multiplayer and save/feature integration failures. That result is historical and has been superseded by the V29 integration repair and subsequent full-stack validation. Those failures are not reported as failures in the current integrated PR #50 full-regression run [#46397420529](https://github.com/daltonjk2001-hub/RPG/actions/runs/46397420529), which passed on head `aa2fe737b42ef8cbcb17c63388fe710ba6630c79`.
 
@@ -62,7 +62,7 @@ This is session/actor authorization inside the host-authoritative PeerJS model. 
 
 The canonical `tests/run_v18.sh` runner rebuilds the final runtime, runs the V35 domain and resource/reset suites, runs `tools/audit_active_mutations.py --self-test --check`, checks content provenance, and verifies release integrity.
 
-On integrated PR #50 head `aa2fe737b42ef8cbcb17c63388fe710ba6630c79`, both full workflows passed:
+On integrated V33–V35 candidate head `aa2fe737b42ef8cbcb17c63388fe710ba6630c79`, both full workflows passed:
 
 - **Node 20 V18 hardening:** [run #46397420505](https://github.com/daltonjk2001-hub/RPG/actions/runs/46397420505) — passed; V35 domain architecture **63/63** and resource/reset **12/12**.
 - **Node 22 full regression:** [run #46397420529](https://github.com/daltonjk2001-hub/RPG/actions/runs/46397420529) — passed; release integrity passed.

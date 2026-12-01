@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
-"""Semantic inventory guard for d20 rolls that participate in AC/DC adjudication.
+"""Lexical inventory guard for recognized d20 rolls that participate in AC/DC adjudication.
 
-The scanner deliberately starts from d20-producing calls and inspects their surrounding
-expression, rather than searching for a handful of exact comparison strings. Existing
-initiative, ability-check, death-save, legacy/superseded, and explicitly reviewed gameplay
-owners are allowlisted by function name with a short reason. A new owner must be reviewed
-and added deliberately.
+The scanner starts from recognized d20-producing calls and inspects their enclosing
+function scope, rather than searching for a handful of exact comparison strings. Its
+allowlist is a review ledger, not proof of reachability, typed resolution, or rule parity.
+A new owner must be reviewed and classified deliberately. The V36 source audit separately
+traces final-runtime callers and distinguishes active bypasses from superseded helpers.
 """
 from __future__ import annotations
 
@@ -17,7 +17,13 @@ from dataclasses import dataclass
 
 ROLL = re.compile(
     r"\b(?:die\s*\(\s*20\s*\)|sr14D20\s*\([^)]*\)|"
-    r"sr7RollD20\s*\([^)]*\)|sr11RollAttack\s*\([^)]*\))"
+    r"sr7RollD20\s*\([^)]*\)|sr11RollAttack\s*\([^)]*\)|"
+    # Raw 1..20 producers used by older source layers and typed fallbacks.
+    r"Math\s*\.\s*floor\s*\(\s*(?:Math\s*\.\s*random\s*\(\s*\)\s*\*\s*20|"
+    r"20\s*\*\s*Math\s*\.\s*random\s*\(\s*\))\s*\)\s*\+\s*1|"
+    r"1\s*\+\s*Math\s*\.\s*floor\s*\(\s*(?:Math\s*\.\s*random\s*\(\s*\)\s*\*\s*20|"
+    r"20\s*\*\s*Math\s*\.\s*random\s*\(\s*\))\s*\)|"
+    r"Math\s*\.\s*ceil\s*\(\s*Math\s*\.\s*random\s*\(\s*\)\s*\*\s*20\s*\))"
 )
 CONTEXT = re.compile(
     r"\b(?:ac|dc|saveDC|armorClass|targetNumber|targetAC|"
@@ -26,50 +32,54 @@ CONTEXT = re.compile(
 )
 COMPARISON = re.compile(r"(?:>=|<=|===|!==|(?<![=!<>])>(?![=])|(?<![=!<>])<(?![=]))")
 
-# Reviewed call owners. Each entry is a documented classification, not a wildcard.
+# Reviewed call owners. Reasons must distinguish active typed paths, active legacy
+# bypasses, and superseded/dormant helpers. Allowlisting prevents duplicate scanner
+# noise; it does not mean the path is correct or unreachable.
 ALLOWLIST = {
-    "skillCheck": "ability check",
-    "sr7SkillCheck": "ability check",
-    "srAIApplyDecision": "Director ability check",
+    "skillCheck": "final V29 binding delegates to sr29LegacySkillCheck and canonical ability-check service; earlier raw bodies are superseded (V36-R10)",
+    "sr7SkillCheck": "final V29 adapter delegates to sr29LegacySkillCheck with typed result/provenance; earlier V7 body is superseded (V36-R10)",
+    "srAIApplyDecision": "superseded legacy Director skill-check body; final srAIResolveAction/customAction route to sr8ResolveIntent, and remaining scene-finalization call uses noCheck=true",
     "srAIApplyPresetV43": "Director ability check / reroll",
     "sr14AbilityCheck": "ability check",
-    "sr29CanonicalAbilityCheck": "ability check",
-    "sr131EscapeGrapple": "Athletics / Acrobatics check",
-    "sr12HeroAction": "player ability check / attack routing",
+    "sr29CanonicalAbilityCheck": "active V29 ability-check resolver; fallback d20 generation here feeds the typed sr25ResolveAbilityCheck result",
+    "sr131EscapeGrapple": "legacy V13 escape helper; V29 current multiplayer path intercepts with canonical ability check",
+    "sr12HeroAction": "final build routes Hide/Flee through canonical ability checks; V29 intercepts multiplayer Shove with a typed STR/DEX save and Grapple/escape with typed attack/save/check procedures (V36-R07/R15)",
     "startCombat": "initiative",
     "sr14D20": "shared d20 roller; callers own adjudication",
+    "sr20ResolvePlayerAction": "superseded V20 campaign-action body generates a raw Math.random d20; the final UI binding is replaced by the V21 action adapter and V29 typed ability-check route",
+    "sr21CanonicalCheck": "superseded V21 direct-random fallback; V29 rebinds this helper to sr29CanonicalAbilityCheck, which returns typed ability-check results",
     "downed": "legacy death-save procedure",
     "sr3DeathSave": "superseded legacy death-save procedure",
     "sr12DeathSave": "death-save procedure",
     "sr29SoloDeathSave": "death-save procedure",
     "sr12DeathSave": "death-save procedure",
-    "sr5Save": "superseded legacy save helper",
+    "sr5Save": "active V5 spellbook compatibility bypass: sr5ApplyV5Action routes to sr7CastSpell, where this legacy save result controls half/full damage or condition application outside the shared typed save service (V36 S0.1 Item 1)",
     "sr133HeroSave": "typed hero saving throw",
     "sr14SavingThrow": "typed player saving throw",
     "sr25ResolveSavingThrow": "canonical typed saving-throw resolver",
-    "sr25ResolveCreatureSavingThrow": "canonical typed creature-saving-throw resolver",
+    "sr25ResolveCreatureSavingThrow": "canonical typed creature-save resolver; the active V29 wrapper may add a raw d20 for Restrained Dexterity-save Disadvantage before delegating",
     "sr29ResolveRepeatSave": "condition repeat saving throw",
     "sr18ResolveMonsterAction": "structured monster action attack/save",
     "sr14EnemySpecialTurn": "structured monster action attack/save",
     "sr30ResolveAbjureFoes": "Paladin Abjure Foes typed saving throw",
     "sr30ResolveConcentrationCheck": "hero concentration saving throw",
     "sr30ApplyIndomitable": "Indomitable saving-throw reroll",
-    "sr14RunFeature": "class-feature saving throw / attack",
+    "sr14RunFeature": "active feature dispatcher: Divine Spark and Abjure Foes route through existing typed creature-save services (V30); feature-panel Eldritch Blast uses typed attack records and critical dice (V36-R13); older V14 Abjure comparison is superseded",
     "sr12EnemyTurn": "multiplayer monster attack/save",
     "sr18MonsterTurnSolo": "solo structured monster attack/save",
-    "sr10EnemyAttack": "legacy-compatible solo monster attack",
-    "sr11HeroAttack": "solo player weapon attack",
-    "playerAttack": "superseded player attack path",
+    "sr10EnemyAttack": "base direct comparator superseded by V11 typed sr10EnemyAttack wrapper",
+    "sr11HeroAttack": "test/helper-only for the final solo basic Attack UI; final solo playerAttack dispatches to sr9Attack, while multiplayer uses sr12HeroAttack",
+    "playerAttack": "historical raw bodies are superseded; the final solo playerAttack binding dispatches to sr9Attack, the active legacy attack bypass (V36 S0.1 Item 1)",
     "attackRoll": "superseded generic attack helper",
     "enemyTurn": "superseded legacy enemy / companion turn",
-    "sr5TacticalAction": "superseded legacy enemy / companion turn",
+    "sr5TacticalAction": "legacy V5 Tactics handler remains reachable; final V29 dispatcher intercepts Shove with typed target save and Hide uses typed legacy skill adapter (V36-R11)",
     "sr7PlayerAttack": "superseded legacy player attack",
     "sr7EnemyTurn": "superseded legacy enemy / companion turn",
-    "sr9Attack": "superseded legacy player attack",
+    "sr9Attack": "active final solo Attack route: playerAttack dispatches here; it rolls d20 and compares AC locally (active legacy bypass, V36 S0.1 Item 1)",
     "sr9EnemyPhase": "superseded legacy enemy / companion turn",
-    "sr10CompanionTurn": "companion attack",
+    "sr10CompanionTurn": "active solo initiative companion attack uses sr11RollAttack plus sr25ResolveAttackRecord, typed critical damage dice, and sr12ApplyDamage (V36-R12)",
     "sr12MoveHero": "multiplayer opportunity attack",
-    "sr12ClassPower": "class-feature attack",
+    "sr12ClassPower": "active Monk Flurry and Warlock Eldritch Blast attacks use sr11RollAttack plus sr25ResolveAttackRecord and typed critical dice (V36-R13)",
     "sr131Maneuver": "typed creature save for grapple / shove",
     "sr131EnemyStep": "monster grapple / shove action",
     "sr14CastSpell": "superseded spell attack/save path",
@@ -82,7 +92,7 @@ ALLOWLIST = {
     "sr4HeroAction": "superseded multiplayer action wrapper",
     "sr4EnemyPhase": "superseded multiplayer enemy / companion phase",
     "sr6PlayerAttack": "superseded player weapon mastery path",
-    "sr7ApplyMastery": "superseded mastery helper",
+    "sr7ApplyMastery": "active legacy mastery helper; final V31 callback intercepts Topple and Cleave for typed V36-R05 resolution; other mastery cases still use legacy helper",
     "sr3DealToEnemy": "superseded legacy combat helper",
     "sr5FeatBonus": "superseded legacy damage/concentration wrapper",
     "sr5MaxSpellLevel": "superseded legacy save / attack helpers",
@@ -91,9 +101,10 @@ ALLOWLIST = {
     "sr25ResolveAttack": "canonical typed attack service",
     "sr25ResolveAttackRecord": "canonical typed attack-record adapter",
     "sr25ResolveAttackTotal": "canonical typed direct-total attack adapter",
-    "sr29SoloStartPlayerGrapple": "Unarmed Strike attack / Grapple save flow",
+    "sr29SoloStartPlayerGrapple": "active solo Grapple UI route; uses sr11RollAttack plus sr25ResolveAttackRecord for typed hit/critical adjudication (V36-R02 corrected)",
+    "sr31ApplyCleave": "active V31 Cleave follow-up attack; condition-aware sr11RollAttack plus sr25ResolveAttackRecord typed adjudication and reach/target checks (V36-R05 corrected)",
     "sr29SoloShove": "Unarmed Strike Shove saving throw",
-    "sr29MpStartGrapple": "multiplayer Unarmed Strike Grapple flow",
+    "sr29MpStartGrapple": "active multiplayer Grapple route; uses sr11RollAttack plus sr25ResolveAttackRecord for typed hit/critical adjudication (V36-R01 corrected)",
     "sr29MpResolveGrappleSave": "multiplayer Grapple saving throw",
     "sr29MpMonsterAction": "monster grapple action attack/save",
     "sr29MpMonsterAttack": "monster grapple action attack/save",
@@ -106,13 +117,13 @@ ALLOWLIST = {
     "damagePlayer": "superseded V5 concentration wrapper; V7/V30 own final damage events",
     "sr4MultiplayerPage": "legacy multiplayer UI and embedded generic d20 helper, not an attack/save owner",
     "srAIOfflineChatReply": "Director oracle table roll, not an AC/DC attack/save",
-    "sr8RollCheck": "legacy ability-check helper",
+    "sr8RollCheck": "final V29 sr8RollCheck adapter delegates to canonical ability-check service; natural 1/20 are not automatic ability-check outcomes (V36-R09)",
     "castSpell": "superseded early spell save handler; final complete spell resolver supersedes it",
     "sr8Esc": "legacy combat d20 helper retained by the final compatibility layer",
-    "sr12SpellDamage": "active multiplayer spell attack and save resolver",
+    "sr12SpellDamage": "active MP spell resolver; final single-target saveDamage/saveControl override uses sr25ResolveCreatureSavingThrow, preserving Dodge Advantage, cover, condition auto-failure and Legendary Resistance (V36-R06 corrected); attack/area paths retain their own typed handling",
     "sr12RunTests": "test-only multiplayer attack fixtures",
-    "sr13ProcessEnemyGroup": "enemy-group grapple and escape checks",
-    "sr29SoloTargetSave": "solo grapple/shove creature saving throw",
+    "sr13ProcessEnemyGroup": "V29 multiplayer enemy-group wrapper uses canonical ability check for grapple escape; older fallback is superseded on MP route",
+    "sr29SoloTargetSave": "typed solo Grapple/Shove creature saving throw path",
     "sr29NextMonsterAppendageSlot": "monster appendage action attack/save",
     "sr29ApplyResurrectionTaxD20Result": "resurrection return penalty d20 mode adjustment",
     "sr131ClearDowned": "downed-state and grapple-related save handling",
@@ -127,18 +138,18 @@ ALLOWLIST = {
     "sr14CastSpellComplete": "active structured spell attack/save path",
     "sr131ClearDowned": "legacy condition cleanup and save recovery",
     "sr4HeroAction": "superseded multiplayer action handler",
-    "sr137CunningAction": "Stealth ability check",
+    "sr137CunningAction": "final build transformation delegates Rogue Cunning Action Hide to canonical ability-check service; old local body is superseded (V36-R08)",
     "sr131EnemyStep": "monster grapple/escape contested check",
-    "sr131EscapeGrapple": "Athletics/Acrobatics ability check",
+    "sr131EscapeGrapple": "legacy V13 escape helper; active V29 multiplayer routes use canonical ability checks",
     "sr3EnemyStrike": "superseded legacy enemy attack",
-    "sr12ClassPower": "active class feature attacks",
-    "sr12HeroAction": "active multiplayer hero action dispatcher",
+    "sr12ClassPower": "active Monk Flurry and Warlock Eldritch Blast attacks use the canonical typed attack record and critical-damage policy (V36-R13)",
+    "sr12HeroAction": "active multiplayer dispatcher; Hide/Flee use canonical ability checks; V29 intercepts Shove through a typed STR/DEX save and Grapple/escape through typed attack/save/check paths (V36-R07/R15)",
     "sr12MoveHero": "multiplayer movement and opportunity attack",
     "sr29SoloEscapeGrapple": "solo Athletics or Acrobatics ability check",
     "sr133HeroSave": "active typed player-versus-monster saving throw",
-    "sr29DragonbornBreath": "Dragonborn Breath Weapon typed Dexterity saving throw",
+    "sr29DragonbornBreath": "dormant helper; no final-runtime UI/dispatcher caller found in V36 S0.1 (revisit when activated)",
     "sr18ActiveEffect": "active-effect attack-roll advantage adapter",
-    "sr14RunFeature": "active feature dispatcher with typed feature attack/save subpaths",
+    "sr14RunFeature": "active feature dispatcher; Divine Spark and Abjure Foes use existing typed creature-save services (V30); Eldritch Blast uses typed attack records and critical dice (V36-R13); old V14 Abjure comparison is superseded",
     "sr6D20": "superseded d20 utility",
     "sr135SpellAreaTargets": "legacy spell area targeting and saving throw paths",
 }
@@ -270,13 +281,27 @@ def check(text: str, label: str = "generated-runtime", print_report: bool = True
 def self_test() -> bool:
     allowed = "function sr30InventorySelfTestAllowed(){const r=die(20);const total=r+bonus;return total>=dc;}"
     added = "function sr30InventoryUnreviewed(){const omen=die(20);const total=omen+bonus;return total>=target.ac;}"
+    raw_floor = "function sr30InventoryRawFloor(){const omen=Math.floor(Math.random() * 20) + 1;const total=omen+bonus;return total>=target.ac;}"
+    raw_reverse = "function sr30InventoryRawReverse(){const omen=1+Math.floor(20 * Math.random());const total=omen+bonus;return total>=dc;}"
+    raw_ceil = "function sr30InventoryRawCeil(){const omen=Math.ceil(Math.random() * 20);const total=omen+bonus;return total>=dc;}"
+    non_d20 = "function sr30InventoryNonD20Noise(){const omen=Math.floor(Math.random() * 6) + 1;const total=omen+bonus;return total>=dc;}"
     good = check(allowed, "self-test-allowlist", print_report=False)
     bad_candidates = inventory(added)
+    floor_candidates = inventory(raw_floor)
+    reverse_candidates = inventory(raw_reverse)
+    ceil_candidates = inventory(raw_ceil)
+    noise_candidates = inventory(non_d20)
     bad = bool(bad_candidates) and any(item.owner == "sr30InventoryUnreviewed" for item in bad_candidates)
-    if not good or not bad:
-        print("D20 INVENTORY SELF-TEST FAILED: allowlisted legacy checks or new AC/DC variants were not distinguished.")
+    raw_forms = (
+        bool(floor_candidates) and floor_candidates[0].owner == "sr30InventoryRawFloor"
+        and bool(reverse_candidates) and reverse_candidates[0].owner == "sr30InventoryRawReverse"
+        and bool(ceil_candidates) and ceil_candidates[0].owner == "sr30InventoryRawCeil"
+    )
+    noise_ignored = not noise_candidates
+    if not good or not bad or not raw_forms or not noise_ignored:
+        print("D20 INVENTORY SELF-TEST FAILED: expected roller forms or non-d20 exclusion were not distinguished.")
         return False
-    print("D20 INVENTORY SELF-TEST PASSED: allowlisted d20 checks pass; new-form AC/DC comparison is detected.")
+    print("D20 INVENTORY SELF-TEST PASSED: die(20), raw Math.random 1..20 variants, allowlisting and non-d20 noise are distinguished.")
     return True
 
 

@@ -19,7 +19,7 @@ DOMAIN = SOURCE_DIR / "SR35_DOMAIN_ARCHITECTURE.js"
 GENERATED = SOURCE_DIR / "solo_realms_v18.js"
 
 WRITE_PATTERNS = {
-    "inventory": re.compile(r"\.inventory(?:\?\.)?(?:\.push|\.splice|\.filter)\s*\(|\.inventory\s*="),
+    "inventory": re.compile(r"\.inventory(?:\?\.)?(?:\.push|\.splice)\s*\(|\.inventory\s*="),
     "inventory_alias": re.compile(r"\b(?:inventory|inv)\s*\.\s*(?:push|splice|pop|shift|unshift)\s*\("),
     "gold": re.compile(r"\.(?:gold|gp)\s*(?:\+\+|--|[+\-*/]?=)"),
     "materials": re.compile(r"\.(?:materials|crafting\.materials)(?:\.[A-Za-z_$][\w$]*|\[[^\]]+\])?\s*(?:\+\+|--|[+\-*/]?=)"),
@@ -41,7 +41,7 @@ WRITE_PATTERNS = {
         r"movementSpent|deathSuccess|deathFailure|[A-Za-z_$][\w$]*(?:Uses|Points|Dice|Slots|Remaining))"
     ),
 }
-FUNCTION_RE = re.compile(r"function\s+([A-Za-z_$][\w$]*)\s*\(")
+FUNCTION_RE = re.compile(r"function\s+([A-Za-z_$][\w$]*)\s*\(|([A-Za-z_$][\w$]*)\s*=\s*function\s*\(")
 ARRAY_RE_TEMPLATE = r"const\s+{}\s*=\s*Object\.freeze\(\[([\s\S]*?)\]\);"
 
 
@@ -59,7 +59,8 @@ def find_write_owners(source: str) -> dict[str, set[str]]:
     for category, pattern in WRITE_PATTERNS.items():
         for match in pattern.finditer(source):
             index = bisect.bisect_right(function_positions, match.start()) - 1
-            owner = functions[index].group(1) if index >= 0 else "(top-level)"
+            owner_match = functions[index] if index >= 0 else None
+            owner = (owner_match.group(1) or owner_match.group(2)) if owner_match else "(top-level)"
             result.setdefault(owner, set()).add(category)
     return result
 
@@ -105,13 +106,14 @@ def self_test() -> None:
       ++actor.deathSuccess;
     }
     function normalize(actor) { actor.resourcesByClass = {}; }
+    const assignedMutation = function(actor) { actor.hp -= 1; };
     """
     owners = find_write_owners(sample)
-    assert set(owners) == {"inventoryMutation", "normalize"}, owners
+    assert set(owners) == {"inventoryMutation", "normalize", "assignedMutation"}, owners
     assert owners["inventoryMutation"] == {"inventory", "inventory_alias", "gold", "materials", "resource_or_turn", "prefix_increment"}
     assert owners["normalize"] == {"resource_or_turn"}
-    assert "inventoryMutation" not in {"normalize"}
-    print("PASS mutation-owner scanner recognizes inventory, currency, material and reset writes")
+    assert owners["assignedMutation"] == {"resource_or_turn"}
+    print("PASS mutation-owner scanner recognizes declarations, assigned function expressions, inventory, currency, material and reset writes")
 
 
 def main() -> int:

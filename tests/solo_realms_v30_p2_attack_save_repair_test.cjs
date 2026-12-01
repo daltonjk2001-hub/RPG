@@ -57,8 +57,10 @@ function installState(character,{companions=[],enemies=[],combat={}}={}){
 try{
  const typedReferences=html.split('sr25ResolveAttackTotal(').length-1;
  const booleanReferences=html.split('sr25AttackTotalSuccess(').length-1;
- assert('All ten direct-total attack call sites retain the typed attack result',typedReferences>=12&&booleanReferences===1,
-  `typed references=${typedReferences}; Boolean references=${booleanReferences}`);
+ const companionAndFeatureRecords=['lastCompanionAttackDecision=resolved','lastClassPowerAttackDecision=resolved','lastFeatureAttackDecision=resolved'].filter(token=>html.includes(token)).length;
+ assert('Remaining direct-total attacks stay typed and migrated companion/class-feature callers retain full attack records',
+  typedReferences>=11&&booleanReferences===1&&companionAndFeatureRecords===3,
+  `typed references=${typedReferences}; Boolean references=${booleanReferences}; caller record hooks=${companionAndFeatureRecords}/3`);
 
  // Active actor-order companion attack: a natural 20 doubles dice only, not the +2 flat damage.
  const companion={id:'p2-companion',name:'Critical Companion',hp:20,maxHp:20,attack:0,damage:'1d6+2',ac:100,dex:10,conditions:[]};
