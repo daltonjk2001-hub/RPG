@@ -1485,7 +1485,7 @@ try{
  const soloGrappleHero=actor({id:'solo-unarmed-grappler',name:'Solo Unarmed Grappler',size:'medium',level:1,stats:{STR:16,DEX:10,CON:10,INT:10,WIS:10,CHA:10}});
  const soloGrappleTarget=actor({id:'solo-unarmed-grapple-target',name:'Solo Grapple Target',size:'medium',distance:5,saves:{STR:0,DEX:0}});
  T18.state={character:soloGrappleHero,campaign:{companions:[],multiplayer:{players:[]}},combat:{mp:null,enemies:[soloGrappleTarget]},log:[]};
- const soloGrappleNoAttack=T.gameplay.withRenderSuppressed(()=>withTargetSaveRolls([2],()=>T.gameplay.soloStartGrapple()));
+ const soloGrappleNoAttack=T.gameplay.withCombatSideEffectsSuppressed(()=>withTargetSaveRolls([2],()=>T.gameplay.soloStartGrapple()));
  assert('Solo Grapple starts from the selected Unarmed Strike option without a separate attack roll',soloGrappleNoAttack&&T.has(soloGrappleTarget,'grappled')&&soloGrappleTarget.distance===5,JSON.stringify({started:soloGrappleNoAttack,conditions:T.entries(soloGrappleTarget)}));
  T18.state=priorShoveState;
  const mpGrappler=actor({id:'mp-unarmed-grappler',name:'MP Unarmed Grappler',size:'medium',level:5,classId:'Fighter',classLevels:{Fighter:5},stats:{STR:16,DEX:10,CON:10,INT:10,WIS:10,CHA:10}});
@@ -1517,14 +1517,14 @@ try{
    combat:{round:1,mp:{turnOrder:[{kind:'hero',id:mpGrappler.id}],index:0,heroPositions:{[mpGrappler.id]:{x:1,y:1},[mpTarget.id]:{x:2,y:1}},grappleChallenges:[],shoveChallenges:[]},
      enemies:[],map:{width:6,height:6,terrain:[]}},log:[]};
  T18.state=mpManeuverState;T18.setActivePlayerId(mpGrappler.id);
- const mpGrappleStarted=T.gameplay.withRenderSuppressed(()=>T.gameplay.multiplayerStartGrapple(mpGrapplerPlayer,mpTarget.id));
+ const mpGrappleStarted=T.gameplay.withCombatSideEffectsSuppressed(()=>T.gameplay.multiplayerStartGrapple(mpGrapplerPlayer,mpTarget.id));
  const mpGrappleChallenge=mpManeuverState.combat.mp.grappleChallenges[0];
- const mpGrappleResolved=mpGrappleChallenge&&T.gameplay.withRenderSuppressed(()=>withTargetSaveRolls([4],()=>T.gameplay.multiplayerResolveGrappleSave(mpTargetPlayer,{challengeId:mpGrappleChallenge.id,ability:'STR'})));
+ const mpGrappleResolved=mpGrappleChallenge&&T.gameplay.withCombatSideEffectsSuppressed(()=>withTargetSaveRolls([4],()=>T.gameplay.multiplayerResolveGrappleSave(mpTargetPlayer,{challengeId:mpGrappleChallenge.id,ability:'STR'})));
  assert('Multiplayer hero Grapple queues a save without an attack-vs-AC roll and uses the selected target character',mpGrappleStarted&&mpGrappleChallenge?.targetId===mpTarget.id&&mpGrappler.actionSpent===true&&mpGrappleResolved===true&&T.has(mpTarget,'grappled'),JSON.stringify({mpGrappleStarted,challenge:mpGrappleChallenge,mpGrappleResolved,targetConditions:T.entries(mpTarget)}));
  mpGrappler.actionSpent=false;mpManeuverState.combat.mp.turnOrder=[{kind:'hero',id:mpGrappler.id}];mpManeuverState.combat.mp.index=0;
- const mpShoveStarted=T.gameplay.withRenderSuppressed(()=>T.gameplay.multiplayerShove(mpGrapplerPlayer,'prone',mpTarget.id));
+ const mpShoveStarted=T.gameplay.withCombatSideEffectsSuppressed(()=>T.gameplay.multiplayerShove(mpGrapplerPlayer,'prone',mpTarget.id));
  const mpShoveChallenge=mpManeuverState.combat.mp.shoveChallenges[0];
- const mpShoveResolved=mpShoveChallenge&&T.gameplay.withRenderSuppressed(()=>withTargetSaveRolls([4],()=>T.gameplay.multiplayerResolveShoveSave(mpTargetPlayer,{challengeId:mpShoveChallenge.id,ability:'STR'})));
+ const mpShoveResolved=mpShoveChallenge&&T.gameplay.withCombatSideEffectsSuppressed(()=>withTargetSaveRolls([4],()=>T.gameplay.multiplayerResolveShoveSave(mpTargetPlayer,{challengeId:mpShoveChallenge.id,ability:'STR'})));
  assert('Multiplayer hero Shove sends a target-selected STR/DEX save and applies Prone on a failed save',mpShoveStarted&&mpShoveChallenge?.mode==='prone'&&mpShoveResolved===true&&T.has(mpTarget,'prone'),JSON.stringify({mpShoveStarted,challenge:mpShoveChallenge,mpShoveResolved,targetConditions:T.entries(mpTarget)}));
  T18.state=priorShoveState;T18.setActivePlayerId('');
  context.afterPlayerAction=priorSoloActionHooks.afterPlayerAction;context.render=priorSoloActionHooks.render;context.save=priorSoloActionHooks.save;
