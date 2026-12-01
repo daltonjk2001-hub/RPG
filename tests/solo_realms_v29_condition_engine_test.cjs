@@ -1517,12 +1517,12 @@ try{
    combat:{round:1,mp:{turnOrder:[{kind:'hero',id:mpGrappler.id}],index:0,heroPositions:{[mpGrappler.id]:{x:1,y:1},[mpTarget.id]:{x:2,y:1}},grappleChallenges:[],shoveChallenges:[]},
      enemies:[],map:{width:6,height:6,terrain:[]}},log:[]};
  T18.state=mpManeuverState;T18.setActivePlayerId(mpGrappler.id);
- const mpGrappleStarted=T.gameplay.multiplayerStartGrapple(mpGrapplerPlayer,mpTarget.id);
+ const mpGrappleStarted=T.gameplay.withRenderSuppressed(()=>T.gameplay.multiplayerStartGrapple(mpGrapplerPlayer,mpTarget.id));
  const mpGrappleChallenge=mpManeuverState.combat.mp.grappleChallenges[0];
  const mpGrappleResolved=mpGrappleChallenge&&T.gameplay.withRenderSuppressed(()=>withTargetSaveRolls([4],()=>T.gameplay.multiplayerResolveGrappleSave(mpTargetPlayer,{challengeId:mpGrappleChallenge.id,ability:'STR'})));
  assert('Multiplayer hero Grapple queues a save without an attack-vs-AC roll and uses the selected target character',mpGrappleStarted&&mpGrappleChallenge?.targetId===mpTarget.id&&mpGrappler.actionSpent===true&&mpGrappleResolved===true&&T.has(mpTarget,'grappled'),JSON.stringify({mpGrappleStarted,challenge:mpGrappleChallenge,mpGrappleResolved,targetConditions:T.entries(mpTarget)}));
  mpGrappler.actionSpent=false;mpManeuverState.combat.mp.turnOrder=[{kind:'hero',id:mpGrappler.id}];mpManeuverState.combat.mp.index=0;
- const mpShoveStarted=T.gameplay.multiplayerShove(mpGrapplerPlayer,'prone',mpTarget.id);
+ const mpShoveStarted=T.gameplay.withRenderSuppressed(()=>T.gameplay.multiplayerShove(mpGrapplerPlayer,'prone',mpTarget.id));
  const mpShoveChallenge=mpManeuverState.combat.mp.shoveChallenges[0];
  const mpShoveResolved=mpShoveChallenge&&T.gameplay.withRenderSuppressed(()=>withTargetSaveRolls([4],()=>T.gameplay.multiplayerResolveShoveSave(mpTargetPlayer,{challengeId:mpShoveChallenge.id,ability:'STR'})));
  assert('Multiplayer hero Shove sends a target-selected STR/DEX save and applies Prone on a failed save',mpShoveStarted&&mpShoveChallenge?.mode==='prone'&&mpShoveResolved===true&&T.has(mpTarget,'prone'),JSON.stringify({mpShoveStarted,challenge:mpShoveChallenge,mpShoveResolved,targetConditions:T.entries(mpTarget)}));
