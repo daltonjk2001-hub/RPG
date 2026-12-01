@@ -82,29 +82,98 @@ function sr29SoloFreeHands(actor){
 }
 function sr29SoloSaveBonus(target,ability){
   const key=String(ability||'').toUpperCase(),stats=target?.stats||target?.abilityScores||{};
-  const score=Number(stats[key]??10),saveMap=target?.saves||target?.savingThrows||target?.statBlock?.saves||target?.statBlock?.saving_throws||{};
-  const saved=Number(saveMap[key]??saveMap[key.toLowerCase()]);
-  const trained=target===state.character&&CLASS_SAVES?.[target.classId]?.includes(key);
-  return Number.isFinite(saved)?saved:Math.floor((score-10)/2)+(trained?profBonus():0);
+  const explicit=typeof sr29TargetSaveExplicitBonus==='function'?sr29TargetSaveExplicitBonus(target,key):null;
+  if(explicit!==null&&Number.isFinite(Number(explicit)))return Number(explicit);
+  const score=Number(stats[key]??stats[key.toLowerCase()]??10);
+  const trained=target===state?.character&&CLASS_SAVES?.[target.classId]?.includes(key);
+  return Math.floor((score-10)/2)+(trained?profBonus():0);
 }
 function sr29SoloChooseTargetSaveAbility(target){
-  const strAuto=sr29AutoFailSave(target,'STR'),dexAuto=sr29AutoFailSave(target,'DEX');
-  if(strAuto&&!dexAuto)return 'DEX';
-  if(dexAuto&&!strAuto)return 'STR';
-  const str=sr29SoloSaveBonus(target,'STR'),dex=sr29SoloSaveBonus(target,'DEX');
-  if(sr29Has(target,'restrained'))return str>=dex-4?'STR':'DEX';
-  return dex>str?'DEX':'STR';
+  const primary=typeof sr18ActiveEffect==='function'?sr18ActiveEffect(target):[];
+  const stored=Array.isArray(target?.activeEffects)?target.activeEffects.filter(effect=>
+    effect&&(!Number.isFinite(Number(effect.rounds))||Number(effect.rounds)!==0)):[];
+  const effects=[...new Set([...(Array.isArray(primary)?primary:[]),...stored])];
+  const expected=(ability)=>{
+    const key=String(ability||'').toUpperCase();
+    const advantage=effects.some(effect=>effect?.saveAdvantage===true)||
+      (key==='DEX'&&target?.dodging===true&&Number(target.speed??target.movement??30)!==0);
+    const disadvantage=effects.some(effect=>effect?.saveDisadvantage===true)||
+      (key==='DEX'&&sr29Has(target,'restrained'));
+    const mean=advantage&&disadvantage?10.5:advantage?13.825:disadvantage?7.175:10.5;
+    return sr29AutoFailSave(target,key)?-Infinity:sr29SoloSaveBonus(target,key)+mean;
+  };
+  return expected('DEX')>expected('STR')?'DEX':'STR';
 }
-function sr29SoloTargetSave(target,ability,dc){
+function sr29SoloTargetSave(target,ability,dc,options={}){
   const key=String(ability||'').toUpperCase();
-  const stats=target?.stats||target?.abilityScores||{STR:10,DEX:10,CON:10,INT:10,WIS:10,CHA:10};
-  const score=Number(stats[key]??10);
-  const bonus=sr29SoloSaveBonus(target,key);
-  const roll=die(20),saveTarget=target?.stats?target:{...target,stats};
-  const resolved=typeof sr25ResolveCreatureSavingThrow==='function'
-    ?sr25ResolveCreatureSavingThrow(saveTarget,key,[roll],bonus,dc,{useLegendaryResistance:true})
-    :{success:roll+bonus>=dc,total:roll+bonus};
-  return {ability:key,roll,bonus,total:Number(resolved.total??(roll+bonus)),success:resolved.success===true,autoFail:resolved.autoFail===true};
+  if(typeof sr29ResolveTargetSavingThrow!=='function')
+    return {ability:key,invalid:true,success:false,reason:'The shared target saving-throw resolver is unavailable.'};
+  const position=state?.combat?.mp&&state?.character?.id
+    ?state.combat.mp.heroPositions?.[state.character.id]:state?.combat?.heroPos;
+  const attacker=options.attacker||{...(state?.character||{}),pos:position};
+  const resolved=sr29ResolveTargetSavingThrow(target,key,dc,{
+    ...options,attacker,attackerPosition:options.attackerPosition||position,
+    useLegendaryResistance:options.useLegendaryResistance!==false
+  });
+  const chosenToFail=resolved?.chosenToFail===true;
+  const dieValue=resolved?.die??resolved?.roll??resolved?.selected??resolved?.d1;
+  const roll=chosenToFail?null:(Number.isInteger(Number(dieValue))?Number(dieValue):null);
+  const bonus=Number(resolved?.bonus??resolved?.modifier??0);
+  const total=chosenToFail?null:Number.isFinite(Number(resolved?.total))?Number(resolved.total):
+    (roll===null?null:roll+bonus);
+  return {
+    ...resolved,ability:key,roll,die:roll,bonus,total,
+    success:resolved?.success===true,autoFail:resolved?.autoFail===true,
+    chosenToFail,rolls:Array.isArray(resolved?.rolls)?resolved.rolls.slice():
+      (chosenToFail?[]:(roll===null?[]:[roll]))
+  };
+}
+function sr29UnarmedManeuverDC(grappler,options={}){
+  return sr29GrappleEscapeDC(grappler,options);
+}
+function sr29UnarmedManeuverEligibility(grappler,target,maneuver,options={}){
+  const mode=String(maneuver||'').toLowerCase();
+  if(!['grapple','shove','push','prone'].includes(mode))return {legal:false,reason:'invalid-maneuver'};
+  if(!grappler||!target)return {legal:false,reason:'missing-creature'};
+  const grapplerSize=String(options.grapplerSize??sr29SoloSize(grappler)||'medium').trim().toLowerCase().split(/[ (]/)[0];
+  const targetSize=String(options.targetSize??sr29SoloSize(target)||'medium').trim().toLowerCase().split(/[ (]/)[0];
+  const distance=Number(options.distance),reach=Number(options.reach);
+  if(mode==='grapple'){
+    const result=sr29GrappleEligibility(grappler,target,{...options,grapplerSize,targetSize,distance,reach});
+    return {...result,maneuver:mode};
+  }
+  const ranks={tiny:0,small:1,medium:2,large:3,huge:4,gargantuan:5};
+  if(!Object.prototype.hasOwnProperty.call(ranks,grapplerSize)||!Object.prototype.hasOwnProperty.call(ranks,targetSize))
+    return {legal:false,reason:'unknown-size',maneuver:'shove'};
+  if(ranks[targetSize]>ranks[grapplerSize]+1)return {legal:false,reason:'target-too-large',maneuver:'shove'};
+  if(!Number.isFinite(distance)||distance<0||!Number.isFinite(reach)||reach<=0)
+    return {legal:false,reason:'distance-or-reach-unknown',maneuver:'shove'};
+  if(distance>reach)return {legal:false,reason:'out-of-reach',maneuver:'shove'};
+  return {legal:true,reason:null,maneuver:'shove',grapplerSize,targetSize,distance,reach};
+}
+function sr29ApplyUnarmedShoveOutcome(target,source,mode,options={}){
+  const kind=String(mode||'').toLowerCase();
+  if(!target||!source||!['push','prone'].includes(kind))return {applied:false,reason:'invalid-outcome'};
+  const sourceId=String(source.id||source.name||'unarmed-strike');
+  if(kind==='prone'){
+    const result=typeof sr29Apply==='function'
+      ?sr29Apply(target,'prone',1,source.name||'Unarmed Strike',{sourceId})
+      :{applied:typeof sr11Add==='function'&&sr11Add(target,'prone',1,source.name||'Unarmed Strike')!==false};
+    return {applied:result?.applied===true||result===true,mode:kind,condition:result?.instance||null};
+  }
+  if(state?.combat?.mp){
+    const sourcePos=options.sourcePos||(options.sourcePlayerId&&typeof sr12PlayerPos==='function'
+      ?sr12PlayerPos(options.sourcePlayerId):(source.pos||source.position));
+    if(!sourcePos||typeof sr18DisplaceCombatant!=='function')return {applied:false,reason:'grid-displacement-unavailable'};
+    const targetRef=options.targetPlayer?{player:options.targetPlayer}:{enemy:target};
+    const moved=sr18DisplaceCombatant(targetRef,{...source,pos:sourcePos},'The target is pushed 5 feet.');
+    return {applied:moved===true,mode:kind,reason:moved?null:'no-legal-displacement-square'};
+  }
+  const before=Number.isFinite(Number(target.distance))?Math.max(0,Number(target.distance)):5;
+  target.distance=before+5;
+  if(typeof sr29ReconcileAbstractGrapples==='function')sr29ReconcileAbstractGrapples();
+  if(typeof sr29ReconcileCombatGrapples==='function')sr29ReconcileCombatGrapples();
+  return {applied:true,mode:kind,before,after:target.distance};
 }
 function sr29SoloStartPlayerGrapple(){
   const b=state?.combat,c=state?.character,e=targetEnemy();
@@ -113,21 +182,20 @@ function sr29SoloStartPlayerGrapple(){
   const grapplerSize=sr29SoloSize(c)||'medium',targetSize=sr29SoloSize(e)||'medium';
   const reach=5,distance=Number(e.distance??5),freeHands=sr29SoloFreeHands(c);
   const activeGrapples=sr29SoloActiveGrapples(c);
-  const eligibility=sr29GrappleEligibility(c,e,{grapplerSize,targetSize,freeHands,activeGrapples,distance,reach});
+  const eligibility=sr29UnarmedManeuverEligibility(c,e,'grapple',{grapplerSize,targetSize,freeHands,activeGrapples,distance,reach});
   if(!eligibility.legal){toast(({ 'target-too-large':'The target is too large to grapple.','no-free-hand':'You need a free hand.','out-of-reach':'Move within 5 feet first.'})[eligibility.reason]||'You cannot grapple that target.');return false;}
-  const attackRoll=sr7RollD20(sr7AttackMode(c,e)),attackBonus=mod(c.stats.STR)+profBonus(),attackTotal=attackRoll+attackBonus;
-  const hit=attackRoll===20||(attackRoll!==1&&attackTotal>=Number(e.ac||10));
-  log(`Unarmed Strike (grapple): d20 ${attackRoll} + ${attackBonus} = ${attackTotal} vs AC ${e.ac||10}. ${hit?'Hit.':'Miss.'}`,hit?'goodlog':'badlog');
-  if(!hit){afterPlayerAction();render();save();return true;}
-  // Solo combat targets are Director-controlled creatures: they choose their
-  // stronger legal save rather than asking the player controlling the grappler.
+  const escapeDC=sr29UnarmedManeuverDC(c,{proficiencyBonus:profBonus(),strengthScore:c.stats.STR});
   const ability=sr29SoloChooseTargetSaveAbility(e);
-  const escapeDC=sr29GrappleEscapeDC(c,{proficiencyBonus:profBonus()});
-  const save=sr29SoloTargetSave(e,ability,escapeDC);
-  const result=sr29StartGrapple(c,e,{attackHit:true,grapplerSize,targetSize,freeHands,activeGrapples,distance,reach,proficiencyBonus:profBonus(),strengthScore:c.stats.STR,targetSave:save,source:'Unarmed Strike',handSlot:'main'});
-  if(result.started)log(`${c.name} grapples ${e.name}; ${ability} save ${save.roll} + ${save.bonus} = ${save.total} vs DC ${result.escapeDC}. The target is Grappled.`,'goodlog');
-  else if(result.reason==='target-saved')log(`${e.name} resists the grapple with a ${ability} save (${save.total} vs DC ${result.escapeDC}).`,'rolllog');
-  else log(`Grapple attempt did not apply: ${result.reason||'unknown reason'}.`,'muted');
+  const targetSave=sr29SoloTargetSave(e,ability,escapeDC,{attacker:c});
+  if(targetSave.invalid){toast('The target saving throw could not be resolved.');return false;}
+  const result=sr29StartGrapple(c,e,{grapplerSize,targetSize,freeHands,activeGrapples,distance,reach,
+    proficiencyBonus:profBonus(),strengthScore:c.stats.STR,targetSave,source:'Unarmed Strike',handSlot:'main'});
+  if(result.started){
+    const saveText=targetSave.chosenToFail?'chooses to fail':ability+' save '+targetSave.roll+' + '+targetSave.bonus+' = '+targetSave.total;
+    log(c.name+' attempts an Unarmed Strike Grapple; '+e.name+' '+saveText+' against DC '+result.escapeDC+'. '+e.name+' is Grappled.','goodlog');
+  }else if(result.reason==='target-saved'){
+    log(e.name+' resists the Grapple with its '+ability+' save ('+targetSave.total+' vs DC '+result.escapeDC+').','rolllog');
+  }else log('Grapple attempt did not apply: '+(result.reason||'unknown reason')+'.','muted');
   afterPlayerAction();render();save();return true;
 }
 function sr29SoloEscapeGrapple(){
@@ -155,37 +223,30 @@ function sr29SoloShove(mode='push'){
   if(!b||b.mp||!c||!e||e.hp<=0){toast('A living solo-combat target is required.');return false;}
   if(!['push','prone'].includes(mode))return false;
   if(c.actionSpent||!sr29CanAct(c,'action')){toast('Your condition or spent Action prevents this maneuver.');return false;}
-  const ranks={tiny:0,small:1,medium:2,large:3,huge:4,gargantuan:5};
-  const ownRank=ranks[sr29SoloSize(c)]??2,targetRank=ranks[sr29SoloSize(e)]??2;
-  if(targetRank>ownRank+1){toast('That creature is too large to shove.');return false;}
-  const distance=Number.isFinite(Number(e.distance))?Math.max(0,Number(e.distance)):5;
-  if(distance>5){toast('Move within 5 feet of the target first.');return false;}
-  const dc=sr29GrappleEscapeDC(c,{proficiencyBonus:profBonus(),strengthScore:Number(c.stats?.STR)||10});
-  const ability=sr29SoloChooseTargetSaveAbility(e),saveResult=sr29SoloTargetSave(e,ability,dc);
-  log(`${c.name} attempts to shove ${e.name}; ${ability} save ${saveResult.total} vs DC ${dc}: ${saveResult.success?'success':'failure'}.`,saveResult.success?'rolllog':'goodlog');
+  const grapplerSize=sr29SoloSize(c)||'medium',targetSize=sr29SoloSize(e)||'medium';
+  const distance=Number.isFinite(Number(e.distance))?Math.max(0,Number(e.distance)):5,reach=5;
+  const eligibility=sr29UnarmedManeuverEligibility(c,e,'shove',{grapplerSize,targetSize,distance,reach});
+  if(!eligibility.legal){toast(({ 'target-too-large':'That creature is too large to shove.','out-of-reach':'Move within 5 feet of the target first.'})[eligibility.reason]||'You cannot shove that target.');return false;}
+  const dc=sr29UnarmedManeuverDC(c,{proficiencyBonus:profBonus(),strengthScore:Number(c.stats?.STR)||10});
+  const ability=sr29SoloChooseTargetSaveAbility(e),saveResult=sr29SoloTargetSave(e,ability,dc,{attacker:c});
+  if(saveResult.invalid){toast('The target saving throw could not be resolved.');return false;}
+  log(c.name+' attempts an Unarmed Strike Shove against '+e.name+'; '+ability+' save '+saveResult.total+' vs DC '+dc+': '+(saveResult.success?'success':'failure')+'.',saveResult.success?'rolllog':'goodlog');
   if(!saveResult.success){
-    if(mode==='push'){
-      const before=distance;
-      e.distance=before+5;
-      log(`${e.name} is pushed 5 feet away (${before} → ${e.distance} feet).`,'goodlog');
-      sr29ReconcileAbstractGrapples();
-      sr29ReconcileCombatGrapples();
-    }else{
-      if(typeof sr29Apply==='function')sr29Apply(e,'prone',1,c.name,{sourceId:String(c.id||c.name||'solo-player')});
-      else sr11Add(e,'prone',1,c.name);
-      log(`${e.name} is knocked Prone.`,'goodlog');
-    }
-  }else log(`${e.name} resists the shove.`,'rolllog');
+    const outcome=sr29ApplyUnarmedShoveOutcome(e,c,mode);
+    if(outcome.applied){
+      if(mode==='push')log(e.name+' is pushed 5 feet away ('+outcome.before+' → '+outcome.after+' feet).','goodlog');
+      else log(e.name+' is knocked Prone.','goodlog');
+    }else log(e.name+' fails the save, but no legal space is available for the Shove.','muted');
+  }else log(e.name+' resists the Shove.','rolllog');
   if(!globalThis.__SR29_TEST){afterPlayerAction();render();save();}return true;
 }
-
 const sr29SoloCombatPageBase=combatPage;
 combatPage=function(){
   const html=sr29SoloCombatPageBase();
   if(!state?.combat||state.combat.mp||!state.character)return html;
   const c=state.character,grappled=sr29Entries(c).some(item=>item.name==='grappled'),hasTarget=!!targetEnemy();
   const canGrapple=hasTarget&&!grappled;
-  const controls='<section class="card"><h3>Grapple & Shove</h3><p class="smalltext muted">Grapple: hit with an Unarmed Strike, then the target chooses a Strength or Dexterity save. Shove: the target chooses a Strength or Dexterity save against your Shove DC; on a failure, push it 5 feet or knock it Prone.</p><div class="item-actions">'+
+  const controls='<section class="card"><h3>Grapple & Shove</h3><p class="smalltext muted">Grapple: choose it as an Unarmed Strike; the target chooses a Strength or Dexterity save. Shove: the target chooses a Strength or Dexterity save against your Shove DC; on a failure, push it 5 feet or knock it Prone.</p><div class="item-actions">'+
     (canGrapple?'<button class="btn small" data-action="sr29-grapple">Unarmed Strike · Grapple</button>':'')+
     (hasTarget?'<button class="btn small" data-action="sr29-shove-push">Shove · Push 5 ft</button><button class="btn small" data-action="sr29-shove-prone">Shove · Knock Prone</button>':'')+
     (grappled?'<button class="btn small" data-action="sr29-escape-grapple">Escape Grapple · Action</button>':'')+
@@ -312,6 +373,39 @@ function sr29MpGrappleMovePlan(player,from,to,stepCost=5,standCost=0,snapshot=st
     speedHalved:movement.speedHalved,from:{x:Number(from.x),y:Number(from.y)},to:{x:Number(to.x),y:Number(to.y)}};
 }
 
+function sr29MpPruneShoveChallenges(snapshot=state){
+  const mp=snapshot?.combat?.mp;
+  if(!mp)return {removed:0,remaining:0,reasons:[]};
+  const players=snapshot?.campaign?.multiplayer?.players||[];
+  const round=Number(snapshot?.combat?.round)||0;
+  const pending=Array.isArray(mp.shoveChallenges)?mp.shoveChallenges:[];
+  const retained=[],reasons=[];
+  for(const challenge of pending){
+    const attacker=players.find(item=>String(item?.id||'')===String(challenge?.attackerId||''));
+    const target=players.find(item=>String(item?.id||'')===String(challenge?.targetId||''));
+    let reason='';
+    if(!challenge?.id||!attacker||!target||!attacker.character||!target.character)reason='participant-unavailable';
+    else if(attacker.connected===false||target.connected===false)reason='participant-disconnected';
+    else if(Number(attacker.character.hp)<=0||Number(target.character.hp)<=0)reason='participant-defeated';
+    else if(sr29Has(attacker.character,'incapacitated'))reason='shover-incapacitated';
+    else if(round>0&&Number.isFinite(Number(challenge.createdRound))&&round>Number(challenge.createdRound))reason='challenge-expired';
+    else {
+      const positions=snapshot.combat.mp.heroPositions||{};
+      const attackerPos=positions[attacker.id]||attacker.pos||attacker.character.pos||attacker.character.position;
+      const targetPos=positions[target.id]||target.pos||target.character.pos||target.character.position;
+      if(attackerPos&&targetPos&&[attackerPos.x,attackerPos.y,targetPos.x,targetPos.y].every(value=>Number.isFinite(Number(value)))){
+        const distance=Math.max(Math.abs(Number(attackerPos.x)-Number(targetPos.x)),Math.abs(Number(attackerPos.y)-Number(targetPos.y)))*5;
+        const reach=Number(challenge.reach??5);
+        if(Number.isFinite(reach)&&reach>0&&distance>reach)reason='shove-range-exceeded';
+      }
+    }
+    if(reason)reasons.push({id:String(challenge?.id||''),reason});
+    else retained.push(challenge);
+  }
+  mp.shoveChallenges=retained;
+  if(reasons.length)log(reasons.length+' pending Shove save challenge(s) cancelled: '+reasons.map(item=>item.reason).join(', ')+'.','muted');
+  return {removed:reasons.length,remaining:retained.length,reasons};
+}
 function sr29MpStartGrapple(player,targetId=null){
   const b=state?.combat,c=player?.character;
   const targetPlayer=targetId?sr29MpPlayerById(targetId):null;
@@ -320,31 +414,33 @@ function sr29MpStartGrapple(player,targetId=null){
   if(sr12TurnActor()?.id!==player.id){toast('It is not your initiative turn.');return false;}
   if(c.actionSpent){toast('Your Action is already spent.');return false;}
   if(!sr29CanAct(c,'action')){toast('Your condition prevents you from taking this action.');return false;}
-  const from=sr12PlayerPos(player.id),to=targetPlayer?sr12PlayerPos(targetPlayer.id):e.pos,distance=sr12Distance(from,to),reach=5;
-  const grappler={...c,id:player.id,name:player.name||c.name};
+  const from=sr12PlayerPos(player.id),to=targetPlayer?sr12PlayerPos(targetPlayer.id):(e.pos||e.position);
+  const distance=from&&to?sr12Distance(from,to):NaN,reach=5;
+  const grappler={...c,id:player.id,name:player.name||c.name,pos:from};
   const grapplerSize=sr29MpSize(c),targetSize=sr29MpSize(e);
   const freeHands=c.freeHands===false?0:Number.isFinite(Number(c.freeHands))?Math.max(0,Number(c.freeHands)):sr29SoloFreeHands(c);
   const activeGrapples=sr29MpActiveGrapples(player);
-  const eligibility=sr29GrappleEligibility(grappler,e,{grapplerSize,targetSize,freeHands,activeGrapples,distance,reach});
+  const eligibility=sr29UnarmedManeuverEligibility(grappler,e,'grapple',{grapplerSize,targetSize,freeHands,activeGrapples,distance,reach});
   if(!eligibility.legal){toast(({ 'target-too-large':'The target is too large to grapple.','no-free-hand':'You need a free hand.','out-of-reach':'Move within 5 feet first.'})[eligibility.reason]||'You cannot grapple that target.');return false;}
-  const bonus=mod(c.stats.STR)+profBonus();
-  const attack=sr11RollAttack(bonus,c,e,true);
-  const targetAC=targetPlayer?Number(e.ac)||sr4WithCharRead(targetPlayer,computeAC):Number(e.ac||10);
-  const hit=attack.r===20||(attack.r!==1&&attack.total>=targetAC);
+  const escapeDC=sr29UnarmedManeuverDC(grappler,{proficiencyBonus:profBonus(),strengthScore:c.stats.STR});
   c.actionSpent=true;
-  log(player.name+' makes an Unarmed Strike to grapple '+(targetPlayer?targetPlayer.name:e.name)+': d20 '+attack.r+' + '+bonus+' = '+attack.total+' vs AC '+targetAC+'. '+(hit?'Hit.':'Miss.'),hit?'goodlog':'badlog');
-  if(hit&&targetPlayer){
+  if(targetPlayer){
     const mp=b.mp,seq=(Number(mp.grappleChallengeSeq)||0)+1;mp.grappleChallengeSeq=seq;
-    const escapeDC=sr29GrappleEscapeDC(grappler,{proficiencyBonus:profBonus(),strengthScore:c.stats.STR});
     mp.grappleChallenges=Array.isArray(mp.grappleChallenges)?mp.grappleChallenges:[];
     mp.grappleChallenges=mp.grappleChallenges.filter(item=>item.targetId!==targetPlayer.id);
-    mp.grappleChallenges.push({id:'grapple-'+String(b.round||1)+'-'+String(player.id)+'-'+seq,attackerId:player.id,targetId:targetPlayer.id,attackerName:player.name||c.name,targetName:targetPlayer.name,escapeDC,reach,grapplerSize,targetSize,freeHands,distance,createdRound:Number(b.round)||1});
-    log(targetPlayer.name+' must immediately choose a Strength or Dexterity saving throw against DC '+escapeDC+'.','rolllog');
-  }else if(hit){
-    const ability=sr29SoloChooseTargetSaveAbility(e),escapeDC=sr29GrappleEscapeDC(grappler,{proficiencyBonus:profBonus()}),targetSave=sr29SoloTargetSave(e,ability,escapeDC);
-    const result=sr29StartGrapple(grappler,e,{attackHit:true,grapplerSize,targetSize,freeHands,activeGrapples,distance,reach,proficiencyBonus:profBonus(),strengthScore:c.stats.STR,targetSave,source:'Unarmed Strike',handSlot:'main'});
-    if(result.started)log(player.name+' grapples '+e.name+'; its '+ability+' save is '+targetSave.total+' vs DC '+result.escapeDC+'.','goodlog');
-    else if(result.reason==='target-saved')log(e.name+' resists the grapple with its '+ability+' save ('+targetSave.total+' vs DC '+result.escapeDC+').','rolllog');
+    mp.grappleChallenges.push({id:'grapple-'+String(b.round||1)+'-'+String(player.id)+'-'+seq,
+      attackerId:player.id,targetId:targetPlayer.id,attackerName:player.name||c.name,
+      targetName:targetPlayer.name,escapeDC,reach,grapplerSize,targetSize,freeHands,distance,createdRound:Number(b.round)||1});
+    log(player.name+' attempts an Unarmed Strike Grapple against '+targetPlayer.name+'. Choose Strength or Dexterity to resist against DC '+escapeDC+'.','rolllog');
+  }else{
+    const ability=sr29SoloChooseTargetSaveAbility(e);
+    const targetSave=sr29SoloTargetSave(e,ability,escapeDC,{attacker:grappler,attackerPosition:from});
+    const result=sr29StartGrapple(grappler,e,{grapplerSize,targetSize,freeHands,activeGrapples,distance,reach,
+      proficiencyBonus:profBonus(),strengthScore:c.stats.STR,targetSave,source:'Unarmed Strike',handSlot:'main'});
+    if(result.started){
+      const saveText=targetSave.chosenToFail?'chooses to fail':ability+' save '+targetSave.roll+' + '+targetSave.bonus+' = '+targetSave.total;
+      log(player.name+' uses an Unarmed Strike to grapple '+e.name+'; '+saveText+' against DC '+result.escapeDC+'. '+e.name+' is Grappled.','goodlog');
+    }else if(result.reason==='target-saved')log(e.name+' resists '+player.name+'’s Grapple with '+ability+' ('+targetSave.total+' vs DC '+result.escapeDC+').','rolllog');
     else log('Grapple attempt did not apply: '+(result.reason||'unknown reason')+'.','muted');
   }
   sr29ReconcileCombatGrapples(state);
@@ -359,21 +455,90 @@ function sr29MpResolveGrappleSave(player,msg={}){
   if(!challenge||player.character?.hp<=0)return false;
   const target=player.character,attacker=sr29MpPlayerById(challenge.attackerId);
   if(!attacker?.character)return false;
-  const roll=die(20),bonus=sr4WithCharRead(player,()=>sr29SoloSaveBonus(target,ability));
-  const resolved=sr25ResolveCreatureSavingThrow(target,ability,[roll],bonus,challenge.escapeDC,{useLegendaryResistance:true});
-  const targetSave={ability,roll,bonus,total:Number(resolved.total??(roll+bonus)),success:resolved.success===true,autoFail:resolved.autoFail===true};
   const grappler={...attacker.character,id:attacker.id,name:attacker.name||attacker.character.name};
+  const attackerPos=sr12PlayerPos(attacker.id);
+  const targetSave=sr29SoloTargetSave(target,ability,challenge.escapeDC,{attacker:{...grappler,pos:attackerPos},attackerPosition:attackerPos});
+  if(targetSave.invalid)return false;
   const activeGrapples=sr29MpActiveGrapples(attacker);
-  const result=sr29StartGrapple(grappler,target,{attackHit:true,grapplerSize:challenge.grapplerSize,targetSize:challenge.targetSize,freeHands:challenge.freeHands,activeGrapples,distance:challenge.distance,reach:challenge.reach,proficiencyBonus:sr4WithCharRead(attacker,profBonus),strengthScore:attacker.character.stats.STR,targetSave,source:'Unarmed Strike',handSlot:'main'});
+  const result=sr29StartGrapple(grappler,target,{grapplerSize:challenge.grapplerSize,targetSize:challenge.targetSize,
+    freeHands:challenge.freeHands,activeGrapples,distance:challenge.distance,reach:challenge.reach,
+    proficiencyBonus:sr4WithCharRead(attacker,profBonus),strengthScore:attacker.character.stats.STR,
+    targetSave,source:'Unarmed Strike',handSlot:'main'});
   mp.grappleChallenges=challenges.filter(item=>item.id!==challengeId);
-  if(result.started)log(player.name+' fails the '+ability+' save ('+targetSave.total+' vs DC '+challenge.escapeDC+') and is Grappled by '+attacker.name+'.','badlog');
-  else if(result.reason==='target-saved')log(player.name+' succeeds on the '+ability+' save ('+targetSave.total+' vs DC '+challenge.escapeDC+') and resists '+attacker.name+'’s grapple.','goodlog');
+  if(result.started){
+    const saveText=targetSave.chosenToFail?'chooses to fail':ability+' save '+targetSave.roll+' + '+targetSave.bonus+' = '+targetSave.total;
+    log(player.name+' fails the '+ability+' save ('+saveText+' vs DC '+challenge.escapeDC+') and is Grappled by '+attacker.name+'.','badlog');
+  }else if(result.reason==='target-saved')log(player.name+' succeeds on the '+ability+' save ('+targetSave.total+' vs DC '+challenge.escapeDC+') and resists '+attacker.name+'’s Grapple.','goodlog');
   else log('Grapple save could not be resolved: '+(result.reason||'unknown reason')+'.','muted');
   sr29ReconcileCombatGrapples(state);
   sr4Broadcast();save();render();
   return true;
 }
-function sr29MpEscapeGrapple(player,ability){
+function sr29MpShove(player,mode='push',targetId=null){
+  const b=state?.combat,c=player?.character;
+  const targetPlayer=targetId?sr29MpPlayerById(targetId):null;
+  const target=targetPlayer?.character||(targetId?null:sr4Target());
+  if(!b?.mp||!player||!c||!target||target.hp<=0||targetPlayer?.connected===false||targetPlayer?.id===player.id)return false;
+  if(!['push','prone'].includes(mode))return false;
+  if(sr12TurnActor()?.id!==player.id){toast('It is not your initiative turn.');return false;}
+  if(c.actionSpent||!sr29CanAct(c,'action')){toast('Your condition or spent Action prevents this maneuver.');return false;}
+  const from=sr12PlayerPos(player.id),to=targetPlayer?sr12PlayerPos(targetPlayer.id):(target.pos||target.position);
+  const distance=from&&to?sr12Distance(from,to):NaN,reach=5;
+  const grappler={...c,id:player.id,name:player.name||c.name,pos:from};
+  const grapplerSize=sr29MpSize(c),targetSize=sr29MpSize(target);
+  const eligibility=sr29UnarmedManeuverEligibility(grappler,target,'shove',{grapplerSize,targetSize,distance,reach});
+  if(!eligibility.legal){toast(({ 'target-too-large':'That creature is too large to shove.','out-of-reach':'Move within 5 feet of the target first.'})[eligibility.reason]||'You cannot shove that target.');return false;}
+  const dc=sr29UnarmedManeuverDC(grappler,{proficiencyBonus:profBonus(),strengthScore:c.stats.STR});
+  c.actionSpent=true;
+  if(targetPlayer){
+    const mp=b.mp,seq=(Number(mp.shoveChallengeSeq)||0)+1;mp.shoveChallengeSeq=seq;
+    mp.shoveChallenges=Array.isArray(mp.shoveChallenges)?mp.shoveChallenges:[];
+    mp.shoveChallenges=mp.shoveChallenges.filter(item=>item.targetId!==targetPlayer.id);
+    mp.shoveChallenges.push({id:'shove-'+String(b.round||1)+'-'+String(player.id)+'-'+seq,
+      attackerId:player.id,targetId:targetPlayer.id,attackerName:player.name||c.name,
+      targetName:targetPlayer.name,mode,dc,reach,grapplerSize,targetSize,distance,createdRound:Number(b.round)||1});
+    log(player.name+' attempts an Unarmed Strike Shove against '+targetPlayer.name+'. Choose Strength or Dexterity to resist '+(mode==='push'?'being pushed 5 feet':'being knocked Prone')+' against DC '+dc+'.','rolllog');
+    return true;
+  }
+  const ability=sr29SoloChooseTargetSaveAbility(target);
+  const targetSave=sr29SoloTargetSave(target,ability,dc,{attacker:grappler,attackerPosition:from});
+  if(targetSave.invalid){toast('The target saving throw could not be resolved.');c.actionSpent=false;return false;}
+  if(!targetSave.success){
+    const outcome=sr29ApplyUnarmedShoveOutcome(target,grappler,mode,{sourcePos:from});
+    if(outcome.applied)log(target.name+' fails its '+ability+' save ('+targetSave.total+' vs DC '+dc+') and '+(mode==='push'?'is pushed 5 feet':'is knocked Prone')+'.','goodlog');
+    else log(target.name+' fails its '+ability+' save, but the Shove has no legal effect: '+(outcome.reason||'no legal space')+'.','muted');
+  }else log(target.name+' succeeds on its '+ability+' save ('+targetSave.total+' vs DC '+dc+') and resists the Shove.','rolllog');
+  sr29ReconcileCombatGrapples(state);
+  return true;
+}
+function sr29MpResolveShoveSave(player,msg={}){
+  const mp=state?.combat?.mp,challengeId=String(msg.challengeId||''),ability=String(msg.ability||'').toUpperCase();
+  if(!mp||!player||!['STR','DEX'].includes(ability))return false;
+  sr29MpPruneShoveChallenges();
+  const challenges=Array.isArray(mp.shoveChallenges)?mp.shoveChallenges:[];
+  const challenge=challenges.find(item=>item.id===challengeId&&item.targetId===player.id);
+  if(!challenge||player.character?.hp<=0)return false;
+  const attacker=sr29MpPlayerById(challenge.attackerId);
+  if(!attacker?.character)return false;
+  const attackerPos=sr12PlayerPos(attacker.id);
+  const grappler={...attacker.character,id:attacker.id,name:attacker.name||attacker.character.name,pos:attackerPos};
+  const targetSave=sr29SoloTargetSave(player.character,ability,challenge.dc,{
+    attacker:grappler,attackerPosition:attackerPos
+  });
+  if(targetSave.invalid)return false;
+  mp.shoveChallenges=challenges.filter(item=>item.id!==challengeId);
+  if(!targetSave.success){
+    const outcome=sr29ApplyUnarmedShoveOutcome(player.character,grappler,challenge.mode,{
+      sourcePos:attackerPos,targetPlayer:player
+    });
+    if(outcome.applied)log(player.name+' fails the '+ability+' save ('+targetSave.total+' vs DC '+challenge.dc+') and '+(challenge.mode==='push'?'is pushed 5 feet':'is knocked Prone')+'.','badlog');
+    else log(player.name+' fails the '+ability+' save, but the Shove has no legal effect: '+(outcome.reason||'no legal space')+'.','muted');
+  }else log(player.name+' succeeds on the '+ability+' save ('+targetSave.total+' vs DC '+challenge.dc+') and resists the Shove.','goodlog');
+  sr29ReconcileCombatGrapples(state);
+  sr4Broadcast();save();render();
+  return true;
+}
+function sr29MpEscapeGrapple(player,ability){function sr29MpEscapeGrapple(player,ability){
   const c=player?.character,b=state?.combat;
   if(!b?.mp||!player||!c||sr12TurnActor()?.id!==player.id)return false;
   if(c.actionSpent){toast('Your Action is already spent.');return false;}
@@ -512,13 +677,18 @@ if(typeof sr12HeroAction==='function'){
   const sr29MpPriorHeroAction=sr12HeroAction;
   sr12HeroAction=function(player,action,spellName,targetId,data={}){
     sr29MpPruneGrappleChallenges();
-    if(state?.combat?.mp&&(state.combat.mp.grappleChallenges||[]).some(item=>item.attackerId===player?.id)){
-      toast('Wait for the target to resolve the grapple saving throw.');return false;
+    sr29MpPruneShoveChallenges();
+    const pending=(state?.combat?.mp?.grappleChallenges||[]).some(item=>item.attackerId===player?.id)||
+      (state?.combat?.mp?.shoveChallenges||[]).some(item=>item.attackerId===player?.id);
+    if(state?.combat?.mp&&pending){
+      toast('Wait for the target to resolve the saving throw.');return false;
     }
     if(state?.combat?.mp&&action==='grapple'){
-      const pending=(state.combat.mp.grappleChallenges||[]).some(item=>item.attackerId===player?.id);
-      if(pending){toast('Wait for the target to resolve the grapple saving throw.');return false;}
       let result=false;sr12WithHero(player,()=>{result=sr29MpStartGrapple(player,targetId||null);});
+      if(result){sr4Broadcast();save();render();}return result;
+    }
+    if(state?.combat?.mp&&action==='shove'){
+      let result=false;sr12WithHero(player,()=>{result=sr29MpShove(player,data?.mode||'push',targetId||null);});
       if(result){sr4Broadcast();save();render();}return result;
     }
     if(state?.combat?.mp&&action==='escape-grapple'){
@@ -532,6 +702,8 @@ if(typeof sr12HandleCombat==='function'){
   const sr29MpPriorHandleCombat=sr12HandleCombat;
   sr12HandleCombat=function(player,msg){
     if(msg?.action==='grapple-save')return sr29MpResolveGrappleSave(player,msg);
+    if(msg?.action==='shove-save')return sr29MpResolveShoveSave(player,msg);
+    if(msg?.action==='shove')return sr12HeroAction(player,'shove',null,msg.targetId||null,{mode:msg.mode});
     if(msg?.action==='escape-grapple')return sr12HeroAction(player,'escape-grapple',null,null,{ability:msg.ability});
     if(msg?.action==='teleport-destination')return sr29ResolvePendingTeleport(player,msg.x,msg.y);
     if(msg?.action==='teleport-cancel')return sr29CancelPendingTeleport(player);
@@ -541,25 +713,38 @@ if(typeof sr12HandleCombat==='function'){
 if(typeof sr12CombatPage==='function'){
   const sr29MpPriorCombatPage=sr12CombatPage;
   sr12CombatPage=function(...args){
-    // This renderer owns the multiplayer combat panel. Do not invoke the legacy
-    // multiplayer page for solo combat, where no MP turn state or roster exists.
     if(!state?.combat?.mp)return '';
     sr29MpPruneGrappleChallenges();
+    sr29MpPruneShoveChallenges();
     let html=sr29MpPriorCombatPage.apply(this,args);
     html=html.replace('>Grapple</button>','>Unarmed Strike · Grapple</button>');
     html=html.replace('<button class="btn small" data-action="mp-combat" data-move="escape-grapple">Escape grapple</button>',
       '<button class="btn small" data-action="sr29-mp-escape" data-ability="Athletics">Escape · Athletics</button><button class="btn small" data-action="sr29-mp-escape" data-ability="Acrobatics">Escape · Acrobatics</button>');
     const me=SR4.myPlayerId,players=state.campaign?.multiplayer?.players||[];
-    const targets=players.filter(p=>p.id!==me&&p.connected&&p.character?.hp>0);
+    const targets=players.filter(p=>p.id!==me&&p.connected!==false&&p.character?.hp>0);
     const mine=sr12CurrentPlayer()?.id===me;
-    const targetButtons=mine?targets.map(p=>'<button class="btn small" data-action="sr29-mp-grapple" data-target-id="'+sr29Html(p.id)+'" '+(sr12Distance(sr12PlayerPos(me),sr12PlayerPos(p.id))>5||!mine?'disabled':'')+'>Grapple '+sr29Html(p.name)+'</button>').join(''):'';
-    const challenges=(Array.isArray(state.combat?.mp?.grappleChallenges)?state.combat.mp.grappleChallenges:[]).filter(item=>item.targetId===me);
-    const savePrompts=challenges.map(item=>'<section class="card"><h3>Grapple saving throw</h3><p>'+sr29Html(item.attackerName)+' hit you with an Unarmed Strike. Choose Strength or Dexterity against DC '+Number(item.escapeDC)+'.</p><div class="item-actions"><button class="btn primary" data-action="sr29-mp-grapple-save" data-challenge-id="'+sr29Html(item.id)+'" data-ability="STR">Strength save</button><button class="btn primary" data-action="sr29-mp-grapple-save" data-challenge-id="'+sr29Html(item.id)+'" data-ability="DEX">Dexterity save</button></div></section>').join('');
-    return html+(targetButtons?'<section class="card"><h3>Grapple a hero</h3><p class="smalltext muted">Select a connected party member within 5 feet. They choose their own Strength or Dexterity saving throw.</p><div class="item-actions">'+targetButtons+'</div></section>':'')+savePrompts+sr29TeleportDestinationPanel();
+    const canTarget=p=>sr12Distance(sr12PlayerPos(me),sr12PlayerPos(p.id))<=5;
+    const targetButtons=mine?targets.map(p=>{
+      const disabled=canTarget(p)?'':'disabled';
+      const id=sr29Html(p.id),name=sr29Html(p.name);
+      return '<button class="btn small" data-action="sr29-mp-grapple" data-target-id="'+id+'" '+disabled+'>Grapple '+name+'</button>'+
+        '<button class="btn small" data-action="sr29-mp-shove" data-mode="push" data-target-id="'+id+'" '+disabled+'>Shove · Push '+name+'</button>'+
+        '<button class="btn small" data-action="sr29-mp-shove" data-mode="prone" data-target-id="'+id+'" '+disabled+'>Shove · Prone '+name+'</button>';
+    }).join(''):'';
+    const selected=typeof sr4Target==='function'?sr4Target():null;
+    const selectedIsPlayer=!!selected&&players.some(p=>p.character===selected||String(p.id||'')===String(selected.id||''));
+    const selectedEnemy=!selectedIsPlayer&&selected?.hp>0?selected:null;
+    const enemyShoveButtons=mine&&selectedEnemy
+      ?'<section class="card"><h3>Shove selected enemy</h3><div class="item-actions"><button class="btn small" data-action="sr29-mp-shove-current" data-mode="push">Shove · Push 5 ft</button><button class="btn small" data-action="sr29-mp-shove-current" data-mode="prone">Shove · Knock Prone</button></div></section>':'';
+    const grappleChallenges=(Array.isArray(state.combat?.mp?.grappleChallenges)?state.combat.mp.grappleChallenges:[]).filter(item=>item.targetId===me);
+    const grapplePrompts=grappleChallenges.map(item=>'<section class="card"><h3>Grapple saving throw</h3><p>'+sr29Html(item.attackerName)+' used an Unarmed Strike to grapple you. Choose Strength or Dexterity against DC '+Number(item.escapeDC)+'.</p><div class="item-actions"><button class="btn primary" data-action="sr29-mp-grapple-save" data-challenge-id="'+sr29Html(item.id)+'" data-ability="STR">Strength save</button><button class="btn primary" data-action="sr29-mp-grapple-save" data-challenge-id="'+sr29Html(item.id)+'" data-ability="DEX">Dexterity save</button></div></section>').join('');
+    const shoveChallenges=(Array.isArray(state.combat?.mp?.shoveChallenges)?state.combat.mp.shoveChallenges:[]).filter(item=>item.targetId===me);
+    const shovePrompts=shoveChallenges.map(item=>'<section class="card"><h3>Shove saving throw</h3><p>'+sr29Html(item.attackerName)+' attempted to '+(item.mode==='push'?'push you 5 feet':'knock you Prone')+'. Choose Strength or Dexterity against DC '+Number(item.dc)+'.</p><div class="item-actions"><button class="btn primary" data-action="sr29-mp-shove-save" data-challenge-id="'+sr29Html(item.id)+'" data-ability="STR">Strength save</button><button class="btn primary" data-action="sr29-mp-shove-save" data-challenge-id="'+sr29Html(item.id)+'" data-ability="DEX">Dexterity save</button></div></section>').join('');
+    return html+(targetButtons?'<section class="card"><h3>Unarmed Strike · Grapple & Shove</h3><p class="smalltext muted">Choose a connected party member within 5 feet. The target chooses Strength or Dexterity to resist.</p><div class="item-actions">'+targetButtons+'</div></section>':'')+enemyShoveButtons+grapplePrompts+shovePrompts+sr29TeleportDestinationPanel();
   };
 }
 document.addEventListener('click',function(event){
-  const button=event.target?.closest?.('button[data-action="sr29-mp-escape"],button[data-action="sr29-mp-grapple"],button[data-action="sr29-mp-grapple-save"]');
+  const button=event.target?.closest?.('button[data-action="sr29-mp-escape"],button[data-action="sr29-mp-grapple"],button[data-action="sr29-mp-grapple-save"],button[data-action="sr29-mp-shove"],button[data-action="sr29-mp-shove-current"],button[data-action="sr29-mp-shove-save"]');
   if(!button||!state?.combat?.mp)return;
   event.preventDefault();event.stopImmediatePropagation();
   const player=(state.campaign?.multiplayer?.players||[]).find(p=>p.id===SR4.myPlayerId);
@@ -571,13 +756,21 @@ document.addEventListener('click',function(event){
     const targetId=String(button.dataset.targetId||'');
     if(SR4.role==='guest')sr4Send({type:'COMBAT',action:'grapple',targetId});
     else if(player)sr12HeroAction(player,'grapple',null,targetId);
-  }else{
+  }else if(button.dataset.action==='sr29-mp-grapple-save'){
     const msg={type:'COMBAT',action:'grapple-save',challengeId:String(button.dataset.challengeId||''),ability:button.dataset.ability};
     if(SR4.role==='guest')sr4Send(msg);
     else if(player)sr29MpResolveGrappleSave(player,msg);
+  }else if(button.dataset.action==='sr29-mp-shove-save'){
+    const msg={type:'COMBAT',action:'shove-save',challengeId:String(button.dataset.challengeId||''),ability:button.dataset.ability};
+    if(SR4.role==='guest')sr4Send(msg);
+    else if(player)sr29MpResolveShoveSave(player,msg);
+  }else{
+    const targetId=button.dataset.action==='sr29-mp-shove'?String(button.dataset.targetId||''):'';
+    const mode=button.dataset.mode==='prone'?'prone':'push';
+    if(SR4.role==='guest')sr4Send({type:'COMBAT',action:'shove',targetId,mode});
+    else if(player)sr12HeroAction(player,'shove',null,targetId,{mode});
   }
 },true);
-
 if(typeof sr7EnemySpecial==='function'){
   const sr29SoloPriorEnemySpecial=sr7EnemySpecial;
   sr7EnemySpecial=function(enemy){
@@ -1814,5 +2007,5 @@ if(typeof sr14RunFeature==='function'&&!sr14RunFeature.__sr29StepOfWindExhaustio
   sr14RunFeature=sr29FinalRunFeature;
 }
 if(globalThis.__SR29_TEST){
-  globalThis.__SR29_TEST.gameplay={version:SR29_GRAPPLE_GAMEPLAY_VERSION,actionEconomyGate:sr29ActionEconomyGate,finalizeCastResources:sr29FinalizeCastResources,runFeature:typeof sr14RunFeature==='function'?sr14RunFeature:null,classPower:typeof sr12ClassPower==='function'?sr12ClassPower:null,cunningAction:typeof sr137CunningAction==='function'?sr137CunningAction:null,heroAction:typeof sr12HeroAction==='function'?sr12HeroAction:null,heroAttack:typeof sr12HeroAttack==='function'?sr12HeroAttack:null,castSpell:typeof sr14CastSpellComplete==='function'?sr14CastSpellComplete:null,freeHands:sr29SoloFreeHands,activeGrapples:sr29SoloActiveGrapples,soloShove:sr29SoloShove,parseForcedDisplacement:sr29ParseForcedDisplacement,spellDisplacementSpec:sr29SpellDisplacementSpec,parseRepeatSave:sr29ParseRepeatSave,repeatSaveSpecForSpell:sr29RepeatSaveSpecForSpell,spellEffectComplete:typeof sr14SpellEffectComplete==='function'?sr14SpellEffectComplete:null,attachRepeatSave:sr29AttachRepeatSave,spellTargetFailedSave:sr29SpellTargetFailedSave,playerSpellDisplace:sr29ApplyPlayerSpellDisplacement,playerTeleportRange:sr29PlayerTeleportRange,playerTeleportCandidates:sr29PlayerTeleportCandidates,playerTeleportPlan:sr29PlayerTeleportPlan,teleportPassengers:sr29TeleportPassengers,teleportPassengerLandingCandidates:sr29TeleportPassengerLandingCandidates,teleportArrivalState:sr29TeleportArrivalState,selectTeleportPassenger:sr29SelectTeleportPassenger,applyTeleportPassenger:sr29ApplyTeleportPassenger,applyTeleportForceDamage:sr29TeleportApplyForceDamage,pendingTeleport:()=>sr29TeleportState()?.pendingTeleport||null,teleportDestinationPanel:sr29TeleportDestinationPanel,resolvePendingTeleport:sr29ResolvePendingTeleport,cancelPendingTeleport:sr29CancelPendingTeleport,handleCombat:typeof sr12HandleCombat==='function'?sr12HandleCombat:null,withRenderSuppressed:fn=>{const prior=render;render=()=>{};try{return fn();}finally{render=prior;}},castSlotSnapshot:(caster,level)=>{const slot=sr14GetCastSlot(caster,level),slotLevel=Number(slot?.level??slot),kind=String(slot?.kind||'regular'),map=kind==='pact'?caster?.pactSlotsByLevel:caster?.spellSlotsByLevel;return {slot,slotLevel,kind,count:Number(map?.[slotLevel])||0,scalar:Number(caster?.spellSlots)||0};},lastCastCommitTrace:()=>SR29_LAST_CAST_COMMIT_TRACE,applyPlayerTeleport:sr29ApplyPlayerTeleport,setSpellData:(name,spell)=>{if(typeof SRD52_SPELLS==='object')SRD52_SPELLS[name]=spell;},setLegacySpellData:(name,spell)=>{if(typeof SPELLS==='object')SPELLS[name]=spell;if(typeof SR9_SPELLS==='object')SR9_SPELLS[name]=spell;if(typeof SRD52_SPELLS==='object')delete SRD52_SPELLS[name];},castLegacySpell:(player,name,allyId=null)=>sr12CastSpell(player,name,allyId),gridAttack:typeof sr9Attack==='function'?()=>{const priorRender=render,priorSave=save;render=()=>{};save=()=>{};try{return sr9Attack();}finally{render=priorRender;save=priorSave;}}:null,gridMove:typeof sr9Move==='function'?sr9Move:null,moveHero:typeof sr12MoveHero==='function'?sr12MoveHero:null,enemyMove:typeof sr10EnemyMove==='function'?sr10EnemyMove:null,enemyStep:typeof sr12EnemyStep==='function'?sr12EnemyStep:null,resetHeroTurn:typeof sr10ResetHeroTurn==='function'?sr10ResetHeroTurn:null,beginHeroTurn:typeof sr12BeginHeroTurn==='function'?sr12BeginHeroTurn:null,cunningAction:typeof sr137CunningAction==='function'?sr137CunningAction:null,runFeature:typeof sr14RunFeature==='function'?sr14RunFeature:null,setConnection:(id,connection)=>{if(typeof SR4!=='undefined'&&SR4.conns instanceof Map)SR4.conns.set(String(id),connection);},gridEnemyPhase:typeof sr9EnemyPhase==='function'?sr9EnemyPhase:null,spellDiagnostics:(c,name)=>{const sp=SRD52_SPELLS?.[name],klass=sp?sr14CasterClass(c,sp):null;return {exists:!!sp,known:sr14SpellKnown(c,name),classCanCast:!!sp&&sr14ClassCanCast(c,sp),prepared:!!sp&&sr14SpellPrepared(c,name),effect:sp?sr14SpellEffectComplete(name,sp):null,klass,maxLevel:sp?sr14MaxSpellLevel(c,klass):0,slot:sp?sr14GetCastSlot(c,sp.level):null,actionGate:sr29ActionEconomyGate(c,'bonus-action',true)};},applyMastery:typeof sr7ApplyMastery==='function'?sr7ApplyMastery:null,weaponMasteryFor:sr29WeaponMasteryFor,canPushTarget:sr29CanPushTarget,applyMasteryPush:sr29ApplyMasteryPush,repeatSaveAfterDamage:sr29RepeatSaveAfterDamage,damagePlayer:typeof damagePlayer==='function'?damagePlayer:null,damageHero:typeof sr12DamageHero==='function'?sr12DamageHero:null,damageEnemy:typeof sr12ApplyDamage==='function'?sr12ApplyDamage:null,advanceIndex:typeof sr12AdvanceIndex==='function'?sr12AdvanceIndex:null,endRound:typeof sr12EndRound==='function'?sr12EndRound:null,beginHeroTurn:typeof sr12BeginHeroTurn==='function'?sr12BeginHeroTurn:null,beginEnemyTurn:sr29BeginEnemyTurn,enemyTurn:typeof sr12EnemyTurn==='function'?sr12EnemyTurn:null,chooseTargetSave:sr29SoloChooseTargetSaveAbility,multiplayerStartGrapple:sr29MpStartGrapple,multiplayerResolveGrappleSave:sr29MpResolveGrappleSave,multiplayerPruneGrappleChallenges:sr29MpPruneGrappleChallenges,multiplayerGrappleMovePlan:sr29MpGrappleMovePlan,multiplayerVoluntaryMovementEligibility:sr29MpVoluntaryMovementEligibility,multiplayerEscapeGrapple:sr29MpEscapeGrapple,reconcileAbstractGrapples:sr29ReconcileAbstractGrapples,appendageCapacity:sr29CreatureGrappleAppendageCapacity,nextAppendageSlot:sr29NextMonsterAppendageSlot};
+  globalThis.__SR29_TEST.gameplay={version:SR29_GRAPPLE_GAMEPLAY_VERSION,actionEconomyGate:sr29ActionEconomyGate,finalizeCastResources:sr29FinalizeCastResources,runFeature:typeof sr14RunFeature==='function'?sr14RunFeature:null,classPower:typeof sr12ClassPower==='function'?sr12ClassPower:null,cunningAction:typeof sr137CunningAction==='function'?sr137CunningAction:null,heroAction:typeof sr12HeroAction==='function'?sr12HeroAction:null,heroAttack:typeof sr12HeroAttack==='function'?sr12HeroAttack:null,castSpell:typeof sr14CastSpellComplete==='function'?sr14CastSpellComplete:null,freeHands:sr29SoloFreeHands,activeGrapples:sr29SoloActiveGrapples,soloStartGrapple:sr29SoloStartPlayerGrapple,soloShove:sr29SoloShove,unarmedManeuverDC:sr29UnarmedManeuverDC,unarmedManeuverEligibility:sr29UnarmedManeuverEligibility,applyUnarmedShoveOutcome:sr29ApplyUnarmedShoveOutcome,parseForcedDisplacement:sr29ParseForcedDisplacement,spellDisplacementSpec:sr29SpellDisplacementSpec,parseRepeatSave:sr29ParseRepeatSave,repeatSaveSpecForSpell:sr29RepeatSaveSpecForSpell,spellEffectComplete:typeof sr14SpellEffectComplete==='function'?sr14SpellEffectComplete:null,attachRepeatSave:sr29AttachRepeatSave,spellTargetFailedSave:sr29SpellTargetFailedSave,playerSpellDisplace:sr29ApplyPlayerSpellDisplacement,playerTeleportRange:sr29PlayerTeleportRange,playerTeleportCandidates:sr29PlayerTeleportCandidates,playerTeleportPlan:sr29PlayerTeleportPlan,teleportPassengers:sr29TeleportPassengers,teleportPassengerLandingCandidates:sr29TeleportPassengerLandingCandidates,teleportArrivalState:sr29TeleportArrivalState,selectTeleportPassenger:sr29SelectTeleportPassenger,applyTeleportPassenger:sr29ApplyTeleportPassenger,applyTeleportForceDamage:sr29TeleportApplyForceDamage,pendingTeleport:()=>sr29TeleportState()?.pendingTeleport||null,teleportDestinationPanel:sr29TeleportDestinationPanel,resolvePendingTeleport:sr29ResolvePendingTeleport,cancelPendingTeleport:sr29CancelPendingTeleport,handleCombat:typeof sr12HandleCombat==='function'?sr12HandleCombat:null,withRenderSuppressed:fn=>{const prior=render;render=()=>{};try{return fn();}finally{render=prior;}},castSlotSnapshot:(caster,level)=>{const slot=sr14GetCastSlot(caster,level),slotLevel=Number(slot?.level??slot),kind=String(slot?.kind||'regular'),map=kind==='pact'?caster?.pactSlotsByLevel:caster?.spellSlotsByLevel;return {slot,slotLevel,kind,count:Number(map?.[slotLevel])||0,scalar:Number(caster?.spellSlots)||0};},lastCastCommitTrace:()=>SR29_LAST_CAST_COMMIT_TRACE,applyPlayerTeleport:sr29ApplyPlayerTeleport,setSpellData:(name,spell)=>{if(typeof SRD52_SPELLS==='object')SRD52_SPELLS[name]=spell;},setLegacySpellData:(name,spell)=>{if(typeof SPELLS==='object')SPELLS[name]=spell;if(typeof SR9_SPELLS==='object')SR9_SPELLS[name]=spell;if(typeof SRD52_SPELLS==='object')delete SRD52_SPELLS[name];},castLegacySpell:(player,name,allyId=null)=>sr12CastSpell(player,name,allyId),gridAttack:typeof sr9Attack==='function'?()=>{const priorRender=render,priorSave=save;render=()=>{};save=()=>{};try{return sr9Attack();}finally{render=priorRender;save=priorSave;}}:null,gridMove:typeof sr9Move==='function'?sr9Move:null,moveHero:typeof sr12MoveHero==='function'?sr12MoveHero:null,enemyMove:typeof sr10EnemyMove==='function'?sr10EnemyMove:null,enemyStep:typeof sr12EnemyStep==='function'?sr12EnemyStep:null,resetHeroTurn:typeof sr10ResetHeroTurn==='function'?sr10ResetHeroTurn:null,beginHeroTurn:typeof sr12BeginHeroTurn==='function'?sr12BeginHeroTurn:null,cunningAction:typeof sr137CunningAction==='function'?sr137CunningAction:null,runFeature:typeof sr14RunFeature==='function'?sr14RunFeature:null,setConnection:(id,connection)=>{if(typeof SR4!=='undefined'&&SR4.conns instanceof Map)SR4.conns.set(String(id),connection);},gridEnemyPhase:typeof sr9EnemyPhase==='function'?sr9EnemyPhase:null,spellDiagnostics:(c,name)=>{const sp=SRD52_SPELLS?.[name],klass=sp?sr14CasterClass(c,sp):null;return {exists:!!sp,known:sr14SpellKnown(c,name),classCanCast:!!sp&&sr14ClassCanCast(c,sp),prepared:!!sp&&sr14SpellPrepared(c,name),effect:sp?sr14SpellEffectComplete(name,sp):null,klass,maxLevel:sp?sr14MaxSpellLevel(c,klass):0,slot:sp?sr14GetCastSlot(c,sp.level):null,actionGate:sr29ActionEconomyGate(c,'bonus-action',true)};},applyMastery:typeof sr7ApplyMastery==='function'?sr7ApplyMastery:null,weaponMasteryFor:sr29WeaponMasteryFor,canPushTarget:sr29CanPushTarget,applyMasteryPush:sr29ApplyMasteryPush,repeatSaveAfterDamage:sr29RepeatSaveAfterDamage,damagePlayer:typeof damagePlayer==='function'?damagePlayer:null,damageHero:typeof sr12DamageHero==='function'?sr12DamageHero:null,damageEnemy:typeof sr12ApplyDamage==='function'?sr12ApplyDamage:null,advanceIndex:typeof sr12AdvanceIndex==='function'?sr12AdvanceIndex:null,endRound:typeof sr12EndRound==='function'?sr12EndRound:null,beginHeroTurn:typeof sr12BeginHeroTurn==='function'?sr12BeginHeroTurn:null,beginEnemyTurn:sr29BeginEnemyTurn,enemyTurn:typeof sr12EnemyTurn==='function'?sr12EnemyTurn:null,chooseTargetSave:sr29SoloChooseTargetSaveAbility,multiplayerStartGrapple:sr29MpStartGrapple,multiplayerResolveGrappleSave:sr29MpResolveGrappleSave,multiplayerPruneGrappleChallenges:sr29MpPruneGrappleChallenges,multiplayerShove:sr29MpShove,multiplayerResolveShoveSave:sr29MpResolveShoveSave,multiplayerPruneShoveChallenges:sr29MpPruneShoveChallenges,multiplayerGrappleMovePlan:sr29MpGrappleMovePlan,multiplayerVoluntaryMovementEligibility:sr29MpVoluntaryMovementEligibility,multiplayerEscapeGrapple:sr29MpEscapeGrapple,reconcileAbstractGrapples:sr29ReconcileAbstractGrapples,appendageCapacity:sr29CreatureGrappleAppendageCapacity,nextAppendageSlot:sr29NextMonsterAppendageSlot};
 }
