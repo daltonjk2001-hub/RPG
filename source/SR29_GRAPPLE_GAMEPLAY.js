@@ -538,7 +538,7 @@ function sr29MpResolveShoveSave(player,msg={}){
   sr4Broadcast();save();render();
   return true;
 }
-function sr29MpEscapeGrapple(player,ability){function sr29MpEscapeGrapple(player,ability){
+function sr29MpEscapeGrapple(player,ability){
   const c=player?.character,b=state?.combat;
   if(!b?.mp||!player||!c||sr12TurnActor()?.id!==player.id)return false;
   if(c.actionSpent){toast('Your Action is already spent.');return false;}
