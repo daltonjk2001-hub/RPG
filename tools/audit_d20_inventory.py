@@ -17,7 +17,13 @@ from dataclasses import dataclass
 
 ROLL = re.compile(
     r"\b(?:die\s*\(\s*20\s*\)|sr14D20\s*\([^)]*\)|"
-    r"sr7RollD20\s*\([^)]*\)|sr11RollAttack\s*\([^)]*\))"
+    r"sr7RollD20\s*\([^)]*\)|sr11RollAttack\s*\([^)]*\)|"
+    # Raw 1..20 producers used by older source layers and typed fallbacks.
+    r"Math\s*\.\s*floor\s*\(\s*(?:Math\s*\.\s*random\s*\(\s*\)\s*\*\s*20|"
+    r"20\s*\*\s*Math\s*\.\s*random\s*\(\s*\))\s*\)\s*\+\s*1|"
+    r"1\s*\+\s*Math\s*\.\s*floor\s*\(\s*(?:Math\s*\.\s*random\s*\(\s*\)\s*\*\s*20|"
+    r"20\s*\*\s*Math\s*\.\s*random\s*\(\s*\))\s*\)|"
+    r"Math\s*\.\s*ceil\s*\(\s*Math\s*\.\s*random\s*\(\s*\)\s*\*\s*20\s*\))"
 )
 CONTEXT = re.compile(
     r"\b(?:ac|dc|saveDC|armorClass|targetNumber|targetAC|"
@@ -35,11 +41,13 @@ ALLOWLIST = {
     "srAIApplyDecision": "superseded legacy Director skill-check body; final srAIResolveAction/customAction route to sr8ResolveIntent, and remaining scene-finalization call uses noCheck=true",
     "srAIApplyPresetV43": "Director ability check / reroll",
     "sr14AbilityCheck": "ability check",
-    "sr29CanonicalAbilityCheck": "ability check",
+    "sr29CanonicalAbilityCheck": "active V29 ability-check resolver; fallback d20 generation here feeds the typed sr25ResolveAbilityCheck result",
     "sr131EscapeGrapple": "legacy V13 escape helper; V29 current multiplayer path intercepts with canonical ability check",
     "sr12HeroAction": "final build routes Hide/Flee through canonical ability checks; V29 intercepts multiplayer Shove with a typed STR/DEX save and Grapple/escape with typed attack/save/check procedures (V36-R07/R15)",
     "startCombat": "initiative",
     "sr14D20": "shared d20 roller; callers own adjudication",
+    "sr20ResolvePlayerAction": "superseded V20 campaign-action body generates a raw Math.random d20; the final UI binding is replaced by the V21 action adapter and V29 typed ability-check route",
+    "sr21CanonicalCheck": "superseded V21 direct-random fallback; V29 rebinds this helper to sr29CanonicalAbilityCheck, which returns typed ability-check results",
     "downed": "legacy death-save procedure",
     "sr3DeathSave": "superseded legacy death-save procedure",
     "sr12DeathSave": "death-save procedure",
@@ -49,7 +57,7 @@ ALLOWLIST = {
     "sr133HeroSave": "typed hero saving throw",
     "sr14SavingThrow": "typed player saving throw",
     "sr25ResolveSavingThrow": "canonical typed saving-throw resolver",
-    "sr25ResolveCreatureSavingThrow": "canonical typed creature-saving-throw resolver",
+    "sr25ResolveCreatureSavingThrow": "canonical typed creature-save resolver; the active V29 wrapper may add a raw d20 for Restrained Dexterity-save Disadvantage before delegating",
     "sr29ResolveRepeatSave": "condition repeat saving throw",
     "sr18ResolveMonsterAction": "structured monster action attack/save",
     "sr14EnemySpecialTurn": "structured monster action attack/save",
@@ -60,14 +68,14 @@ ALLOWLIST = {
     "sr12EnemyTurn": "multiplayer monster attack/save",
     "sr18MonsterTurnSolo": "solo structured monster attack/save",
     "sr10EnemyAttack": "base direct comparator superseded by V11 typed sr10EnemyAttack wrapper",
-    "sr11HeroAttack": "solo player weapon attack",
-    "playerAttack": "superseded player attack path",
+    "sr11HeroAttack": "test/helper-only for the final solo basic Attack UI; final solo playerAttack dispatches to sr9Attack, while multiplayer uses sr12HeroAttack",
+    "playerAttack": "historical raw bodies are superseded; the final solo playerAttack binding dispatches to sr9Attack, the active legacy attack bypass (V36 S0.1 Item 1)",
     "attackRoll": "superseded generic attack helper",
     "enemyTurn": "superseded legacy enemy / companion turn",
     "sr5TacticalAction": "legacy V5 Tactics handler remains reachable; final V29 dispatcher intercepts Shove with typed target save and Hide uses typed legacy skill adapter (V36-R11)",
     "sr7PlayerAttack": "superseded legacy player attack",
     "sr7EnemyTurn": "superseded legacy enemy / companion turn",
-    "sr9Attack": "base direct comparator superseded by V11 sr11HeroAttack + typed attack decision",
+    "sr9Attack": "active final solo Attack route: playerAttack dispatches here; it rolls d20 and compares AC locally (active legacy bypass, V36 S0.1 Item 1)",
     "sr9EnemyPhase": "superseded legacy enemy / companion turn",
     "sr10CompanionTurn": "active solo initiative companion attack uses sr11RollAttack plus sr25ResolveAttackRecord, typed critical damage dice, and sr12ApplyDamage (V36-R12)",
     "sr12MoveHero": "multiplayer opportunity attack",
@@ -273,13 +281,27 @@ def check(text: str, label: str = "generated-runtime", print_report: bool = True
 def self_test() -> bool:
     allowed = "function sr30InventorySelfTestAllowed(){const r=die(20);const total=r+bonus;return total>=dc;}"
     added = "function sr30InventoryUnreviewed(){const omen=die(20);const total=omen+bonus;return total>=target.ac;}"
+    raw_floor = "function sr30InventoryRawFloor(){const omen=Math.floor(Math.random() * 20) + 1;const total=omen+bonus;return total>=target.ac;}"
+    raw_reverse = "function sr30InventoryRawReverse(){const omen=1+Math.floor(20 * Math.random());const total=omen+bonus;return total>=dc;}"
+    raw_ceil = "function sr30InventoryRawCeil(){const omen=Math.ceil(Math.random() * 20);const total=omen+bonus;return total>=dc;}"
+    non_d20 = "function sr30InventoryNonD20Noise(){const omen=Math.floor(Math.random() * 6) + 1;const total=omen+bonus;return total>=dc;}"
     good = check(allowed, "self-test-allowlist", print_report=False)
     bad_candidates = inventory(added)
+    floor_candidates = inventory(raw_floor)
+    reverse_candidates = inventory(raw_reverse)
+    ceil_candidates = inventory(raw_ceil)
+    noise_candidates = inventory(non_d20)
     bad = bool(bad_candidates) and any(item.owner == "sr30InventoryUnreviewed" for item in bad_candidates)
-    if not good or not bad:
-        print("D20 INVENTORY SELF-TEST FAILED: allowlisted legacy checks or new AC/DC variants were not distinguished.")
+    raw_forms = (
+        bool(floor_candidates) and floor_candidates[0].owner == "sr30InventoryRawFloor"
+        and bool(reverse_candidates) and reverse_candidates[0].owner == "sr30InventoryRawReverse"
+        and bool(ceil_candidates) and ceil_candidates[0].owner == "sr30InventoryRawCeil"
+    )
+    noise_ignored = not noise_candidates
+    if not good or not bad or not raw_forms or not noise_ignored:
+        print("D20 INVENTORY SELF-TEST FAILED: expected roller forms or non-d20 exclusion were not distinguished.")
         return False
-    print("D20 INVENTORY SELF-TEST PASSED: allowlisted d20 checks pass; new-form AC/DC comparison is detected.")
+    print("D20 INVENTORY SELF-TEST PASSED: die(20), raw Math.random 1..20 variants, allowlisting and non-d20 noise are distinguished.")
     return True
 
 
