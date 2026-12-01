@@ -221,6 +221,17 @@ try{
  assert('Dragonborn Breath Weapon DC uses the full positive Constitution modifier',RV.dragonbornBreathSaveDC(actor({level:5,stats:{CON:14}}))===13);
  assert('Dragonborn Breath Weapon DC uses zero Constitution modifier without altering proficiency scaling',RV.dragonbornBreathSaveDC(actor({level:9,stats:{CON:10}}))===12);
  assert('Dragonborn Breath Weapon DC retains negative Constitution modifiers at high proficiency bonus',RV.dragonbornBreathSaveDC(actor({level:17,stats:{CON:6}}))===12);
+ const breathCaster=actor({id:'breath-caster',name:'Breath Caster',ancestry:'Dragonborn',level:5,stats:{STR:10,DEX:10,CON:14,INT:10,WIS:10,CHA:10},draconicAncestryChoice:'Red',draconicDamageType:'fire',dragonbornBreathUses:0,dragonbornBreathUsesMax:3,actionSpent:false});
+ const breathMonster=actor({id:'breath-monster',name:'Breath Monster',hp:30,maxHp:30,pos:{x:2,y:1},stats:{STR:10,DEX:10,CON:10,INT:10,WIS:10,CHA:10},statBlock:{saves:{DEX:'+5'}}});
+ T18.state={character:breathCaster,campaign:{},combat:{heroPos:{x:1,y:1},enemies:[breathMonster],map:{width:8,height:6,terrain:[]}},log:[]};
+ const originalBreathTargetList=context.sr14TargetListComplete,originalSharedSave=context.sr29ResolveTargetSavingThrow,originalBreathAction=context.afterPlayerAction;
+ const sharedSaveCalls=[];
+ context.sr14TargetListComplete=()=>[breathMonster];
+ context.sr29ResolveTargetSavingThrow=function(...args){const result=originalSharedSave(...args);sharedSaveCalls.push({args,result});return result;};
+ context.afterPlayerAction=()=>{};
+ let breathResult=null;const originalBreathRandom=math.random;math.random=()=>0.5;
+ try{breathResult=RV.dragonbornBreath('cone');}finally{math.random=originalBreathRandom;context.sr14TargetListComplete=originalBreathTargetList;context.sr29ResolveTargetSavingThrow=originalSharedSave;context.afterPlayerAction=originalBreathAction;}
+ assert('Dragonborn Breath Weapon routes each monster Dexterity save through the shared resolver',breathResult?.ok===true&&sharedSaveCalls.length===1&&sharedSaveCalls[0].args[0]===breathMonster&&sharedSaveCalls[0].args[1]==='DEX'&&sharedSaveCalls[0].args[2]===breathResult.dc&&sharedSaveCalls[0].result.source==='creature'&&sharedSaveCalls[0].result.bonus===5,JSON.stringify({breathResult,sharedSaveCalls:sharedSaveCalls.map(x=>({ability:x.args[1],dc:x.args[2],source:x.result.source,bonus:x.result.bonus})),monsterHp:breathMonster.hp}));
  const consumedDiamond=actor({inventory:[{id:'revivify-diamond',name:'Diamond',type:'gem',value:300,count:1}]});
  const consumedDiamondResult=RV.consumeMaterialComponent(consumedDiamond,{name:'Revivify',components:'V, S, M (diamond worth 300 gp, consumed)'});
  assert('A consumed material component is removed after a successful material check even when its consume marker exists only in components',consumedDiamondResult&&consumedDiamond.inventory.length===0);
