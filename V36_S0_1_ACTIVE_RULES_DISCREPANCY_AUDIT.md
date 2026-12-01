@@ -197,3 +197,150 @@ The full regression runner rebuilds the generated runtime and exercises the V18 
 ### Latest branch-head CI after the rollback
 
 The rollback commit `c02bfc30943e8d23a9539153d8402b4edb8ea06d` changed documentation only; the gameplay sources and final-runtime R07–R15 tests remained present. On that branch head, the full-regression workflow [run 46511968671](https://github.com/daltonjk2001-hub/RPG/actions/runs/46511968671) and V18-hardening workflow [run 46511968626](https://github.com/daltonjk2001-hub/RPG/actions/runs/46511968626) both passed. The current test file contains final-runtime cases for R07–R15. This confirms the existing gameplay/test state; it does not close the broader semantic caller inventory or replace browser/device, two-device co-op, and human campaign validation.
+
+## Broader generated-runtime caller inventory (V36 S0.1 continuation)
+
+**Evidence snapshot:** clean V18 hardening workflow run `46548879996`, job `142306851350`, rebuilt from this branch's canonical source modules on 1 December 2026. The workflow rebuilt `Solo_Realms_V18_Main.html` and `source/solo_realms_v18.js` before running the inventory. The lexical scanner reported **106 source locations across 57 function owners** (the count is locations, not unique semantic call paths). This list is a reproducible locator index; classification is per owner and must not be mistaken for a proof of reachability.
+
+### Scope and classification rules
+
+- **Active typed:** final route is reachable and its d20 result is consumed by a canonical typed attack/check/save resolver or a dedicated typed procedure.
+- **Active legacy / partial:** final route is reachable but at least one adjudication, modifier, exception, or result consumer still lives in legacy code and needs a focused parity audit.
+- **Compatibility:** retained adapter/helper can still be called by old content or save data; not a primary modern route.
+- **Superseded:** an older body remains embedded in the generated file but a later final assignment/wrapper owns the actual route.
+- **Test-only / dormant / non-mechanic:** fixtures, no caller found, or a d20 table used for something other than attack/check/save.
+
+The generated artifact contains historical bodies because V18 is cumulative. A source location inside an old body is not automatically a live route. For each duplicate owner, the final assignment and its dispatch callers take precedence. This inventory therefore records owner locations and the existing review classification together; it does not label every row as a separate defect.
+
+### Scanner location index
+
+| Generated-runtime line | Function owner | Existing review classification |
+|---:|---|---|
+| 167 | `skillCheck` | final V29 binding delegates to sr29LegacySkillCheck and canonical ability-check service; earlier raw bodies are superseded (V36-R10) |
+| 185 | `attackRoll` | superseded generic attack helper |
+| 186 | `playerAttack` | superseded player attack path |
+| 193 | `enemyTurn` | superseded legacy enemy / companion turn |
+| 194 | `enemyTurn` | superseded legacy enemy / companion turn |
+| 622 | `usePower` | superseded V17 class-feature d20 paths; retained for save compatibility |
+| 627 | `usePower` | superseded V17 class-feature d20 paths; retained for save compatibility |
+| 637 | `sr3EnemyStrike` | superseded legacy enemy attack |
+| 640 | `enemyTurn` | superseded legacy enemy / companion turn |
+| 648 | `sr3DeathSave` | superseded legacy death-save procedure |
+| 651 | `sr3DeathSave` | superseded legacy death-save procedure |
+| 673 | `skillCheck` | final V29 binding delegates to sr29LegacySkillCheck and canonical ability-check service; earlier raw bodies are superseded (V36-R10) |
+| 674 | `skillCheck` | final V29 binding delegates to sr29LegacySkillCheck and canonical ability-check service; earlier raw bodies are superseded (V36-R10) |
+| 676 | `skillCheck` | final V29 binding delegates to sr29LegacySkillCheck and canonical ability-check service; earlier raw bodies are superseded (V36-R10) |
+| 677 | `skillCheck` | final V29 binding delegates to sr29LegacySkillCheck and canonical ability-check service; earlier raw bodies are superseded (V36-R10) |
+| 759 | `skillCheck` | final V29 binding delegates to sr29LegacySkillCheck and canonical ability-check service; earlier raw bodies are superseded (V36-R10) |
+| 760 | `skillCheck` | final V29 binding delegates to sr29LegacySkillCheck and canonical ability-check service; earlier raw bodies are superseded (V36-R10) |
+| 761 | `skillCheck` | final V29 binding delegates to sr29LegacySkillCheck and canonical ability-check service; earlier raw bodies are superseded (V36-R10) |
+| 763 | `skillCheck` | final V29 binding delegates to sr29LegacySkillCheck and canonical ability-check service; earlier raw bodies are superseded (V36-R10) |
+| 1107 | `sr4HeroAction` | superseded multiplayer action handler |
+| 1132 | `sr4HeroAction` | superseded multiplayer action handler |
+| 1135 | `sr4HeroAction` | superseded multiplayer action handler |
+| 1149 | `sr4EnemyPhase` | superseded multiplayer enemy / companion phase |
+| 1153 | `sr4EnemyPhase` | superseded multiplayer enemy / companion phase |
+| 1519 | `srAIApplyDecision` | superseded legacy Director skill-check body; final srAIResolveAction/customAction route to sr8ResolveIntent, and remaining scene-finalization call uses noCheck=true |
+| 2048 | `srAIApplyDecision` | superseded legacy Director skill-check body; final srAIResolveAction/customAction route to sr8ResolveIntent, and remaining scene-finalization call uses noCheck=true |
+| 2050 | `srAIApplyDecision` | superseded legacy Director skill-check body; final srAIResolveAction/customAction route to sr8ResolveIntent, and remaining scene-finalization call uses noCheck=true |
+| 2234 | `sr5Save` | legacy save helper remains for other compatibility handlers; V31 Topple now uses typed sr29SoloTargetSave (V36-R05 corrected) |
+| 2262 | `damagePlayer` | superseded V5 concentration wrapper; V7/V30 own final damage events |
+| 2269 | `sr5TacticalAction` | legacy V5 Tactics handler remains reachable; final V29 dispatcher intercepts Shove with typed target save and Hide uses typed legacy skill adapter (V36-R11) |
+| 2273 | `enemyTurn` | superseded legacy enemy / companion turn |
+| 2274 | `enemyTurn` | superseded legacy enemy / companion turn |
+| 2278 | `skillCheck` | final V29 binding delegates to sr29LegacySkillCheck and canonical ability-check service; earlier raw bodies are superseded (V36-R10) |
+| 2341 | `sr5Save` | legacy save helper remains for other compatibility handlers; V31 Topple now uses typed sr29SoloTargetSave (V36-R05 corrected) |
+| 2351 | `playerAttack` | superseded player attack path |
+| 2532 | `sr6PlayerAttack` | superseded player weapon mastery path |
+| 2539 | `enemyTurn` | superseded legacy enemy / companion turn |
+| 2659 | `sr7SkillCheck` | final V29 adapter delegates to sr29LegacySkillCheck with typed result/provenance; earlier V7 body is superseded (V36-R10) |
+| 2663 | `sr5Save` | legacy save helper remains for other compatibility handlers; V31 Topple now uses typed sr29SoloTargetSave (V36-R05 corrected) |
+| 2665 | `sr7ApplyMastery` | active legacy mastery helper; final V31 callback intercepts Topple and Cleave for typed V36-R05 resolution; other mastery cases still use legacy helper |
+| 2669 | `sr7PlayerAttack` | superseded legacy player attack |
+| 2684 | `sr7EnemyTurn` | superseded legacy enemy / companion turn |
+| 2687 | `sr7EnemyTurn` | superseded legacy enemy / companion turn |
+| 2913 | `srAIOfflineChatReply` | Director oracle table roll, not an AC/DC attack/save |
+| 3119 | `sr8RollCheck` | final V29 sr8RollCheck adapter delegates to canonical ability-check service; natural 1/20 are not automatic ability-check outcomes (V36-R09) |
+| 3412 | `sr9Attack` | base direct comparator superseded by V11 sr11HeroAttack + typed attack decision |
+| 3415 | `sr9EnemyPhase` | superseded legacy enemy / companion turn |
+| 3417 | `sr9EnemyPhase` | superseded legacy enemy / companion turn |
+| 3422 | `usePower` | superseded V17 class-feature d20 paths; retained for save compatibility |
+| 3431 | `castSpell` | superseded early spell save handler; final complete spell resolver supersedes it |
+| 3486 | `sr10EnemyAttack` | base direct comparator superseded by V11 typed sr10EnemyAttack wrapper |
+| 3488 | `sr10CompanionTurn` | active solo initiative companion attack uses sr11RollAttack plus sr25ResolveAttackRecord, typed critical damage dice, and sr12ApplyDamage (V36-R12) |
+| 3534 | `sr11HeroAttack` | solo player weapon attack |
+| 3536 | `sr10EnemyAttack` | base direct comparator superseded by V11 typed sr10EnemyAttack wrapper |
+| 3541 | `sr11RunTests` | test-only d20 fixtures |
+| 3945 | `sr12EnemyTurn` | multiplayer monster attack/save |
+| 3970 | `sr12MoveHero` | multiplayer movement and opportunity attack |
+| 3992 | `sr12HeroAttack` | multiplayer hero weapon attack resolver |
+| 4012 | `sr12SpellDamage` | active MP spell resolver; final single-target saveDamage/saveControl override uses sr25ResolveCreatureSavingThrow, preserving Dodge Advantage, cover, condition auto-failure and Legendary Resistance (V36-R06 corrected); attack/area paths retain their own typed handling |
+| 4017 | `sr12SpellDamage` | active MP spell resolver; final single-target saveDamage/saveControl override uses sr25ResolveCreatureSavingThrow, preserving Dodge Advantage, cover, condition auto-failure and Legendary Resistance (V36-R06 corrected); attack/area paths retain their own typed handling |
+| 4100 | `sr12ClassPower` | active Monk Flurry and Warlock Eldritch Blast attacks use the canonical typed attack record and critical-damage policy (V36-R13) |
+| 4109 | `sr12ClassPower` | active Monk Flurry and Warlock Eldritch Blast attacks use the canonical typed attack record and critical-damage policy (V36-R13) |
+| 4161 | `sr12HeroAction` | active multiplayer dispatcher; Hide/Flee use canonical ability checks; V29 intercepts Shove through a typed STR/DEX save and Grapple/escape through typed attack/save/check paths (V36-R07/R15) |
+| 4162 | `sr12HeroAction` | active multiplayer dispatcher; Hide/Flee use canonical ability checks; V29 intercepts Shove through a typed STR/DEX save and Grapple/escape through typed attack/save/check paths (V36-R07/R15) |
+| 4377 | `sr12RunTests` | test-only multiplayer attack fixtures |
+| 4759 | `sr13ProcessEnemyGroup` | V29 multiplayer enemy-group wrapper uses canonical ability check for grapple escape; older fallback is superseded on MP route |
+| 4777 | `sr131Maneuver` | typed creature save for grapple / shove |
+| 4791 | `sr131EscapeGrapple` | legacy V13 escape helper; active V29 multiplayer routes use canonical ability checks |
+| 4950 | `sr12SpellDamage` | active MP spell resolver; final single-target saveDamage/saveControl override uses sr25ResolveCreatureSavingThrow, preserving Dodge Advantage, cover, condition auto-failure and Legendary Resistance (V36-R06 corrected); attack/area paths retain their own typed handling |
+| 5015 | `sr133HeroSave` | active typed player-versus-monster saving throw |
+| 5026 | `sr133RunTests` | test-only attack roll fixtures |
+| 5029 | `sr133RunTests` | test-only attack roll fixtures |
+| 5032 | `sr133RunTests` | test-only attack roll fixtures |
+| 5151 | `sr12ClassPower` | active Monk Flurry and Warlock Eldritch Blast attacks use the canonical typed attack record and critical-damage policy (V36-R13) |
+| 5160 | `sr12ClassPower` | active Monk Flurry and Warlock Eldritch Blast attacks use the canonical typed attack record and critical-damage policy (V36-R13) |
+| 5282 | `sr12CastSpell` | active multiplayer spell resolution |
+| 5334 | `sr135RunTests` | test-only attack roll fixtures |
+| 5336 | `sr135RunTests` | test-only attack roll fixtures |
+| 5823 | `sr14SavingThrow` | typed player saving throw |
+| 5827 | `sr14AbilityCheck` | ability check |
+| 5857 | `sr14RunFeature` | active feature dispatcher; Divine Spark and Abjure Foes use existing typed creature-save services (V30); Eldritch Blast uses typed attack records and critical dice (V36-R13); old V14 Abjure comparison is superseded |
+| 5868 | `sr14RunFeature` | active feature dispatcher; Divine Spark and Abjure Foes use existing typed creature-save services (V30); Eldritch Blast uses typed attack records and critical dice (V36-R13); old V14 Abjure comparison is superseded |
+| 5911 | `sr14CastSpell` | superseded spell attack/save path |
+| 5919 | `sr14CastSpell` | superseded spell attack/save path |
+| 6110 | `sr14RunTests` | test-only 2024 rules d20 advantage/disadvantage fixtures |
+| 6162 | `sr14RunFeature` | active feature dispatcher; Divine Spark and Abjure Foes use existing typed creature-save services (V30); Eldritch Blast uses typed attack records and critical dice (V36-R13); old V14 Abjure comparison is superseded |
+| 6165 | `sr14RunFeature` | active feature dispatcher; Divine Spark and Abjure Foes use existing typed creature-save services (V30); Eldritch Blast uses typed attack records and critical dice (V36-R13); old V14 Abjure comparison is superseded |
+| 6203 | `sr14CastSpellComplete` | active structured spell attack/save path |
+| 6210 | `sr14CastSpellComplete` | active structured spell attack/save path |
+| 6260 | `sr14EnemySpecialTurn` | structured monster action attack/save |
+| 6470 | `sr14EnemySpecialTurn` | structured monster action attack/save |
+| 8037 | `sr18ResolveMonsterAction` | structured monster action attack/save |
+| 11937 | `sr29ResolveRepeatSave` | condition repeat saving throw |
+| 12976 | `sr29SoloTargetSave` | typed solo Grapple/Shove creature saving throw path |
+| 12991 | `sr29SoloStartPlayerGrapple` | active solo Grapple UI route; uses sr11RollAttack plus sr25ResolveAttackRecord for typed hit/critical adjudication (V36-R02 corrected) |
+| 13016 | `sr29SoloEscapeGrapple` | solo Athletics or Acrobatics ability check |
+| 13215 | `sr29MpStartGrapple` | active multiplayer Grapple route; uses sr11RollAttack plus sr25ResolveAttackRecord for typed hit/critical adjudication (V36-R01 corrected) |
+| 13246 | `sr29MpResolveGrappleSave` | multiplayer Grapple saving throw |
+| 13269 | `sr29MpEscapeGrapple` | multiplayer Athletics / Acrobatics check |
+| 13289 | `sr13ProcessEnemyGroup` | V29 multiplayer enemy-group wrapper uses canonical ability check for grapple escape; older fallback is superseded on MP route |
+| 13381 | `sr18ResolveMonsterAction` | structured monster action attack/save |
+| 13495 | `sr7EnemySpecial` | legacy named-monster special saving throws, retained for old encounters |
+| 15112 | `sr29DragonbornBreath` | dormant helper; no final-runtime UI/dispatcher caller found in V36 S0.1 (revisit when activated) |
+| 15304 | `sr29ApplyResurrectionTaxD20Result` | resurrection return penalty d20 mode adjustment |
+| 16287 | `sr30ResolveAbjureFoes` | Paladin Abjure Foes typed saving throw |
+| 16648 | `sr31ApplyCleave` | active V31 Cleave follow-up attack; condition-aware sr11RollAttack plus sr25ResolveAttackRecord typed adjudication and reach/target checks (V36-R05 corrected) |
+
+### Additional d20 procedures outside the scanner's AC/DC predicate
+
+The 106-location scanner intentionally excludes many d20 consumers that do not perform an ordinary inline AC/DC comparison. These are separately in scope for the broader caller inventory:
+
+| Procedure / owner | Current classification | Required audit boundary |
+|---|---|---|
+| `startCombat` / solo and multiplayer initiative owners | Active initiative procedure | Dexterity check semantics, Alert/other bonuses, tie policy, surprise, grouping, host ordering, and reset/reconnect behavior |
+| `sr29SoloDeathSave`, multiplayer death-save owner, retained `sr3DeathSave` | Active dedicated lifecycle plus superseded legacy body | Natural 1/20, success/failure thresholds, stable/dead transitions, damage while downed, recovery, persistence, and multiplayer authority |
+| `sr30ResolveConcentrationCheck`, `sr30LongCastConcentrationCheck` | Active dedicated save procedures | Post-mitigation damage, DC floor, one check per qualifying damage event, War Caster/other exceptions, and pending long-cast interruption |
+| `sr29ResolveRepeatSave` | Active condition repeat-save procedure | Start/end timing, save ability/DC provenance, Advantage/Disadvantage, success removal, and save/load persistence |
+| `sr29ApplyResurrectionTaxD20Result` | Active special d20 mode adjustment | First/second roll selection, tax state, application timing, and interaction with other rerolls |
+| `sr29DragonbornBreath` | Dormant helper; no final UI/dispatcher caller found | Re-audit only when a live feature dispatch is added |
+| `srAIOfflineChatReply` | Non-mechanic oracle table | Keep distinct from ability checks; no attack/save/skill adjudication |
+
+### Current inventory conclusion
+
+- The 106 lexical hits are now enumerated by generated-runtime line and owner, rather than treated as a count-only scanner result.
+- The known R01–R15 discrepancy queue remains resolved/verified as previously documented; R03 is dormant and R04 superseded.
+- The broader index exposes retained legacy owners that still need owner-by-owner reachability review, particularly `sr5Save`, `sr7ApplyMastery`, `sr7EnemySpecial`, older feature/monster wrappers, and older spell resolver bodies. Their presence is not by itself proof that a live user action reaches them.
+- The scanner is still lexical and recognizes only its configured d20 producer patterns plus an AC/DC context/comparison in the same function. It can miss aliases, helper-returned results, callback/arrow-function ownership, indirect calls, and non-AC/DC procedures. The inventory is therefore **broader and enumerated, but not yet exhaustive semantic call-graph closure**.
+- Next S0.1 closure work is to trace the remaining active legacy/compatibility owners from final UI/host dispatch to result application, add a route-level test or explicit dormant/superseded evidence for each, and extend the scanner for any newly discovered producer forms. Do not begin S0.2 until this caller inventory is closed.
