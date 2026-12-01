@@ -2,7 +2,7 @@
 
 Solo Realms is an offline-first, browser-based D&D campaign game with an optional connected AI Dungeon Master and multiplayer mode.
 
-The repository retains the V18 standalone/PWA build structure for compatibility, but the current game is the cumulative V19–V34 system. The V18 filenames are build-entry names, not a statement that the game is still at V18.
+The repository retains the V18 standalone/PWA build structure for compatibility, but the current game is the cumulative V19–V35 system. The V18 filenames are build-entry names, not a statement that the game is still at V18.
 
 ## Start playing
 
@@ -25,9 +25,13 @@ To install the free rules reference library, open **More → Rules & Settings �
 - **V30:** attack/save source audit and repair of seven P1 and two P2 findings, including typed direct-total critical results and complete save-options forwarding.
 - **V31:** Help/Vex, Advantage/Disadvantage aggregation, threatened ranged attacks, cover, weapon range/reach and supported weapon-mastery integration.
 - **V33:** revisioned action transactions, idempotent replay, stale Director proposal rejection, atomic rollback/commit, post-commit narration, and a covered active-source inventory.
-- **V34:** typed precondition migration for active attacks, spells, class resources, item stacks, healing/damage, death saves, rests, movement and monster actions. Existing mechanics resolvers remain authoritative; full pure-domain extraction, resource-ledger unification and authenticated multiplayer authorization remain open.
+- **V34–V35:** typed precondition migration, domain-event/mutation observation, and multiplayer session authorization foundations. Full pure-domain extraction, resource-ledger unification, and production multiplayer reliability remain open.
 
-The six-pillar D&D implementation backlog maps the current V34 codebase to unfinished systems, cross-system workstreams, dependency gates, and acceptance criteria: see [DND_IMPLEMENTATION_BACKLOG.md](DND_IMPLEMENTATION_BACKLOG.md). The [V32 repository audit](V32_REPOSITORY_AUDIT.md) reconciles the latest fixes and remaining work. The rules-coverage dashboard remains the detailed ledger for core mechanics: see [`DND_RULES_COVERAGE.md`](DND_RULES_COVERAGE.md) and [`V29_CONDITION_ENGINE.md`](V29_CONDITION_ENGINE.md).
+The six-pillar D&D implementation backlog maps the current V35 codebase to unfinished systems, cross-system workstreams, dependency gates, and acceptance criteria: see [DND_IMPLEMENTATION_BACKLOG.md](DND_IMPLEMENTATION_BACKLOG.md). The [V32 repository audit](V32_REPOSITORY_AUDIT.md) reconciles the latest fixes and remaining work. The rules-coverage dashboard remains the detailed ledger for core mechanics: see [`DND_RULES_COVERAGE.md`](DND_RULES_COVERAGE.md) and [`V29_CONDITION_ENGINE.md`](V29_CONDITION_ENGINE.md).
+
+## Master audit and remediation checklist
+
+**[AUDIT_FINDINGS_REGISTER.md](AUDIT_FINDINGS_REGISTER.md) is the single authoritative findings register for the website.** Every confirmed defect, implementation gap, and outstanding verification item must have one permanent ID there. The roadmap, D&D coverage dashboard, and V36 source-audit notes are supporting evidence; do not create competing finding lists or close an item outside the register.
 
 ## Repository map
 
@@ -53,7 +57,7 @@ Requirements: Python 3 and Node.js. From the repository root:
 bash tests/run_v18.sh
 ```
 
-The runner rebuilds the tracked release outputs, synchronizes `docs/` from `pwa/`, checks JavaScript syntax and the generated-runtime d20 inventory, and runs the V18 compatibility suites plus the V20–V34 gameplay, Director, rules, transaction, save-integrity, layout, and release-integrity tests.
+The runner rebuilds the tracked release outputs, synchronizes `docs/` from `pwa/`, checks JavaScript syntax and the generated-runtime d20 inventory, and runs the V18 compatibility suites plus the V20–V35 gameplay, Director, rules, transaction, save-integrity, layout, and release-integrity tests.
 
 GitHub Actions runs the complete suite on Node.js 20 and Node.js 22. The Pages publication workflow rebuilds and deploys from `main` only after the full main-branch regression succeeds. Generated release files are committed by automation; do not edit the standalone HTML, assembled runtime, or `docs/` mirror by hand. Change the canonical source and run the build instead.
 
