@@ -135,8 +135,8 @@ function sr29UnarmedManeuverEligibility(grappler,target,maneuver,options={}){
   const mode=String(maneuver||'').toLowerCase();
   if(!['grapple','shove','push','prone'].includes(mode))return {legal:false,reason:'invalid-maneuver'};
   if(!grappler||!target)return {legal:false,reason:'missing-creature'};
-  const grapplerSize=String(options.grapplerSize??sr29SoloSize(grappler)||'medium').trim().toLowerCase().split(/[ (]/)[0];
-  const targetSize=String(options.targetSize??sr29SoloSize(target)||'medium').trim().toLowerCase().split(/[ (]/)[0];
+  const grapplerSize=String(options.grapplerSize??(sr29SoloSize(grappler)||'medium')).trim().toLowerCase().split(/[ (]/)[0];
+  const targetSize=String(options.targetSize??(sr29SoloSize(target)||'medium')).trim().toLowerCase().split(/[ (]/)[0];
   const distance=Number(options.distance),reach=Number(options.reach);
   if(mode==='grapple'){
     const result=sr29GrappleEligibility(grappler,target,{...options,grapplerSize,targetSize,distance,reach});
