@@ -425,7 +425,7 @@ The 106-location scanner intentionally excludes many d20 consumers that do not p
 - Several older-looking owners are reachable compatibility paths, but the V18 build migrates their d20 adjudication before later modules capture them. In particular, the grouped/non-stat-block multiplayer enemy fallback, multiplayer Shove-Push, solo Monk Flurry, and structured spell resolver use SR25 attack/check/save adjudication in the built runtime.
 - The V31 `sr11HeroAttack` solo wrapper is not reached by the final basic solo Attack control. Do not treat its presence or test exposure as proof of production reachability; the final solo path is `sr9Attack`.
 - The existing R01–R15 table remains accurate for the specific audited fixes/typed routes; the R15 typed path includes the legacy Shove-Push branch after the build-time SR25 save migration.
-- **This completes Item 2 only.** No route tests were added, no scanner patterns/allowlists were changed, and no gameplay source was modified. Item 3 (route-level tests/evidence) and Item 4 (scanner expansion, if warranted) remain separate work. Do not begin S0.2 until those later closure steps are complete.
+- **At the Item 2 checkpoint, Item 3 and Item 4 were still outstanding.** Item 3 is now completed in the evidence register linked below; Item 4 (scanner expansion) remains unstarted. This historical Item 2 statement does not authorize moving to S0.2.
 
 ### Current inventory conclusion
 
@@ -433,7 +433,7 @@ The 106-location scanner intentionally excludes many d20 consumers that do not p
 - The known R01–R15 discrepancy queue remains resolved/verified as previously documented; R03 is dormant and R04 superseded.
 - Item 1 dispatch-to-result traces and Item 2 final reachability dispositions are now documented above. Two reachable legacy bypasses remain identified; Item 2 classifies them but does not repair them.
 - The scanner is still lexical and recognizes only its configured d20 producer patterns plus an AC/DC context/comparison in the same function. It can miss aliases, helper-returned results, callback/arrow-function ownership, indirect calls, and non-AC/DC procedures. The inventory is therefore **broader and enumerated, but not yet exhaustive semantic call-graph closure**.
-- The next planned S0.1 work is Item 3 route-level tests/evidence for the classifications and Item 4 scanner expansion where justified. Do not begin S0.2 until those closure steps are complete.
+- Item 3 route-classification evidence is now complete (see the register below). Item 4 scanner expansion remains unstarted; stop here until that separate task is authorized.
 
 ## Item 3 — route classification evidence register (complete)
 
