@@ -217,6 +217,10 @@ try{
  const supportedLineages=['Black','Blue','Brass','Bronze','Copper','Gold','Green','Red','Silver','White'];
  assert('The new-character creator presents a Draconic Ancestry selector containing all ten lineages',creatorMarkup.includes('name="draconicAncestryChoice"')&&supportedLineages.every(name=>creatorMarkup.includes(`value="${name}"`)),creatorMarkup.includes('id="draconicAncestryField"'));
  assert('Dragonborn creation requires a supported lineage and rejects blank or unknown choices',!RV.isValidDraconicAncestry('')&&!RV.isValidDraconicAncestry('Purple')&&supportedLineages.every(name=>RV.isValidDraconicAncestry(name)));
+ assert('Dragonborn Breath Weapon DC includes a negative Constitution modifier',RV.dragonbornBreathSaveDC(actor({level:1,stats:{CON:8}}))===9);
+ assert('Dragonborn Breath Weapon DC uses the full positive Constitution modifier',RV.dragonbornBreathSaveDC(actor({level:5,stats:{CON:14}}))===13);
+ assert('Dragonborn Breath Weapon DC uses zero Constitution modifier without altering proficiency scaling',RV.dragonbornBreathSaveDC(actor({level:9,stats:{CON:10}}))===12);
+ assert('Dragonborn Breath Weapon DC retains negative Constitution modifiers at high proficiency bonus',RV.dragonbornBreathSaveDC(actor({level:17,stats:{CON:6}}))===12);
  const consumedDiamond=actor({inventory:[{id:'revivify-diamond',name:'Diamond',type:'gem',value:300,count:1}]});
  const consumedDiamondResult=RV.consumeMaterialComponent(consumedDiamond,{name:'Revivify',components:'V, S, M (diamond worth 300 gp, consumed)'});
  assert('A consumed material component is removed after a successful material check even when its consume marker exists only in components',consumedDiamondResult&&consumedDiamond.inventory.length===0);
