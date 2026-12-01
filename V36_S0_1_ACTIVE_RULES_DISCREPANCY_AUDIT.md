@@ -1,6 +1,6 @@
 # V36 — S0.1 Active Rules Discrepancy Inventory
 
-**Status:** Partial source-audit checkpoint; confirmed live bypasses are recorded, but S0.1 is not closed.  
+**Status:** Partial source-audit checkpoint; Items 1–4 are recorded, including the expanded lexical scanner, but S0.1 is not closed because semantic caller inventory completeness and the two live legacy bypasses remain open.  
 **Branch:** `v36/s0-1-rules-authority-audit`  
 **Audit baseline:** `main` at `826fe5c82bd4f12da06b317d3777e3cdb1734a93`; V33–V35 integration merge `a4f128e6477039f9ac22e16b9560e7f5a76a9c40`.  
 **Scope:** Trace final-runtime d20/check/save/attack paths, distinguish live routes from retained helpers, and classify callers that bypass the typed rules services. The identified R01–R13 live bypasses have typed-resolution corrections and final-runtime coverage; R14 and R15 are verified typed routes. No known R01–R15 discrepancy remains unresolved. R03 remains dormant and R04 remains superseded; S0.1 remains Partial because the broader caller inventory is not exhaustive.
@@ -11,7 +11,7 @@ This checkpoint extends the initial V36 source review. V33–V35 add transaction
 
 Reviewed the generated runtime assembled from `tools/build_v18.py`, the V25 rules contract, the V26/V27 attack and save migrations, V29 condition/grapple/death-save modules, V30 attack/save repair, V31 combat interactions, V34 typed commands, V35 domain wrappers, and the corresponding test entry points. For candidate helpers, the audit followed the final function assignment, wrapper order, UI event route, and multiplayer host dispatch where applicable.
 
-The generated-build scanner in `tools/audit_d20_inventory.py` is a **lexical guard**, not a semantic call-graph analyzer. It recognizes selected d20 producers inside a function scope that also contains AC/DC context and a comparison. Its allowlist documents review classifications; an allowlisted function may still be an active bypass, and a scanner hit may be a superseded helper. It does not prove reachability, data flow, correct rules semantics, or completeness. It can also miss d20 APIs and comparison forms outside its current pattern set.
+The generated-build scanner in `tools/audit_d20_inventory.py` is a **lexical guard**, not a semantic call-graph analyzer. It recognizes die(20), the named legacy/shared d20 and attack-roll producers, and the directly observed Math.floor(Math.random() * 20) + 1 family (including equivalent operand/offset orderings and Math.ceil(Math.random() * 20)) inside a function scope that also contains AC/DC context and a comparison. Its allowlist documents review classifications; an allowlisted function may still be an active bypass, and a scanner hit may be a superseded helper. It does not prove reachability, data flow, correct rules semantics, or completeness. It can still miss helper-returned results, dynamic aliases, indirect calls, callback/arrow-function ownership and procedures outside its AC/DC predicate.
 
 This is a source-review checkpoint, not a local regression run. `bash tests/run_v18.sh` was not executed during this pass. The PR's CI runs are the release validation gate; no result is inferred from a queued or historical run.
 
@@ -200,7 +200,7 @@ The rollback commit `c02bfc30943e8d23a9539153d8402b4edb8ea06d` changed documenta
 
 ## Broader generated-runtime caller inventory (V36 S0.1 continuation)
 
-**Evidence snapshot:** clean V18 hardening workflow run `46548879996`, job `142306851350`, rebuilt from this branch's canonical source modules on 1 December 2026. The workflow rebuilt `Solo_Realms_V18_Main.html` and `source/solo_realms_v18.js` before running the inventory. The lexical scanner reported **106 source locations across 61 function owners** (the count is locations, not unique semantic call paths). This list is a reproducible locator index; classification is per owner and must not be mistaken for a proof of reachability.
+**Pre-Item-4 evidence snapshot:** clean V18 hardening workflow run `46548879996`, job `142306851350`, rebuilt from this branch's canonical source modules on 1 December 2026. The workflow rebuilt `Solo_Realms_V18_Main.html` and `source/solo_realms_v18.js` before running the inventory. The then-current lexical scanner reported **106 source locations across 61 function owners** (the count is locations, not unique semantic call paths). Item 4 subsequently added recognition for raw Math.random 1–20 producers; no updated generated-runtime location count is claimed here because a new V18 build result was not available in this pass. This remains a reproducible locator index, not a proof of reachability.
 
 ### Scope and classification rules
 
@@ -433,7 +433,7 @@ The 106-location scanner intentionally excludes many d20 consumers that do not p
 - The known R01–R15 discrepancy queue remains resolved/verified as previously documented; R03 is dormant and R04 superseded.
 - Item 1 dispatch-to-result traces and Item 2 final reachability dispositions are now documented above. Two reachable legacy bypasses remain identified; Item 2 classifies them but does not repair them.
 - The scanner is still lexical and recognizes only its configured d20 producer patterns plus an AC/DC context/comparison in the same function. It can miss aliases, helper-returned results, callback/arrow-function ownership, indirect calls, and non-AC/DC procedures. The inventory is therefore **broader and enumerated, but not yet exhaustive semantic call-graph closure**.
-- Item 3 route-classification evidence is now complete (see the register below). Item 4 scanner expansion remains unstarted; stop here until that separate task is authorized.
+- Item 3 route-classification evidence is complete (see the register below). Item 4's scanner expansion is recorded in the section added after the Item 3 register.
 
 ## Item 3 — route classification evidence register (complete)
 
@@ -441,4 +441,44 @@ The route-by-route test references and explicit final-source/build/dispatch evid
 
 This includes the two still-live compatibility bypasses, active typed and compatibility paths, the dormant repeat-save and Dragonborn helpers, the superseded legacy handlers, test-only owners, and the non-mechanic oracle table. The register distinguishes helper-level tests from production dispatch proof and does not misrepresent the two bypasses as fixed.
 
-**Item 3 is complete.** No gameplay source, generated runtime, regression test, or scanner code was changed for this evidence pass. The existing tests cited in the register are the current evidence; this documentation-only update does not claim a new test run. Item 4 (scanner expansion) has not been started. S0.1 remains Partial; do not proceed to S0.2–S0.5 on the basis of this item alone.
+**Item 3 was complete at this checkpoint.** No gameplay source, generated runtime, regression test, or scanner code was changed for that evidence pass. The existing tests cited in the register were the evidence available then. Item 4 was intentionally unstarted at that time and is documented below. S0.1 remains Partial; do not proceed to S0.2–S0.5 on the basis of Item 3 alone.
+
+
+## Item 4 — d20 producer-form scanner expansion
+
+**Disposition:** Scanner implementation and self-test expansion committed. The generated-runtime build/check was not re-run during this pass, so the post-expansion generated location count and full V18 validation remain unverified.
+
+### Newly identified producer forms
+
+A source-layer sweep found direct Math.random d20 expressions that were outside the scanner's original producer list:
+
+| Source owner | Source location | Producer form | Final-route classification |
+|---|---:|---|---|
+| sr20ResolvePlayerAction | source/SR20_GAMEPLAY_ENGINE.js:183–184 | Two Math.floor(Math.random()*20)+1 calls for normal and second/Advantage-Disadvantage dice | The V20 function body is superseded. The Adventure action form remains live, but V21 rebinds the action entry to sr21ResolvePlayerAction; V29 rebinds its check helper to the typed V29 ability-check implementation. |
+| sr21CanonicalCheck | source/SR21_PLAYTEST_HARDENING.js:218 | Math.floor(Math.random()*20)+1 fallback | Superseded fallback body. V29 rebinds sr21CanonicalCheck to sr29CanonicalAbilityCheck. |
+| sr25ResolveCreatureSavingThrow | source/SR29_CONDITION_ENGINE.js:805 | Math.floor(Math.random()*20)+1 second die when Restrained imposes Disadvantage on a Dexterity save | Active V29 typed-save wrapper. It adds the second die, then delegates the full roll list to the previous typed creature-save resolver. |
+| sr29CanonicalAbilityCheck | source/SR29_CONDITION_ENGINE.js:963 | Math.floor(Math.random()*20)+1 fallback | Active V29 canonical ability-check adapter. The selected roll is passed to sr25ResolveAbilityCheck when available. |
+
+These are five producer locations across four function owners. The two V20 calls are separate locations in one superseded body. They are scanner inventory entries, not five new confirmed live discrepancies.
+
+### Scanner and allowlist changes
+
+- Expanded ROLL to recognize the observed Math.floor(Math.random() * 20) + 1 form, including whitespace, reversed multiplication order, and the equivalent leading-1 + arrangement; also covered the Math.ceil(Math.random() * 20) variant.
+- Added explicit owner classifications for the superseded sr20ResolvePlayerAction body and the superseded V21 sr21CanonicalCheck fallback.
+- Clarified that sr25ResolveCreatureSavingThrow and sr29CanonicalAbilityCheck are active typed wrappers/adapters even though they contain direct fallback/second-die generation.
+- Corrected the scanner ledger: the final solo playerAttack binding dispatches to sr9Attack, and sr9Attack is the active local AC-comparison bypass. Earlier playerAttack bodies are historical; sr11HeroAttack is not the final solo basic Attack route.
+
+### Regression guard
+
+The scanner's existing --self-test now checks:
+- existing die(20) allowlist behavior and rejection of an unclassified owner;
+- raw Math.floor(Math.random() * 20) + 1, reversed multiplication/offset ordering, and Math.ceil(Math.random() * 20);
+- exclusion of a non-d20 Math.floor(Math.random() * 6) + 1 expression.
+
+No separate runner wiring was necessary: tests/run_v18.sh already invokes python3 tools/audit_d20_inventory.py --self-test, and tools/build_v18.py invokes the scanner with --check against the complete combined runtime before build completion.
+
+### Verification boundary and completion
+
+The regex variants were checked against the positive/negative expressions above. The GitHub status and workflow-run lookup for scanner commit acc4508e6aad2c6b7cf2b4f1c0e1a02a81d0ff74 returned no check statuses or workflow runs, and bash tests/run_v18.sh was not executed locally. Therefore this pass does not claim a clean generated-runtime scan or full-suite pass. The next V18 build will exercise the expanded --check against the complete base-plus-layer runtime and expose any further unclassified owners.
+
+No gameplay behavior, generated runtime, or application UI was changed. **Item 4's scanner expansion is implemented; S0.1 remains Partial.** Do not continue to S0.2–S0.5 on this item alone.
