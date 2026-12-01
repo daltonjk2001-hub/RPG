@@ -200,7 +200,7 @@ The rollback commit `c02bfc30943e8d23a9539153d8402b4edb8ea06d` changed documenta
 
 ## Broader generated-runtime caller inventory (V36 S0.1 continuation)
 
-**Evidence snapshot:** clean V18 hardening workflow run `46548879996`, job `142306851350`, rebuilt from this branch's canonical source modules on 1 December 2026. The workflow rebuilt `Solo_Realms_V18_Main.html` and `source/solo_realms_v18.js` before running the inventory. The lexical scanner reported **106 source locations across 57 function owners** (the count is locations, not unique semantic call paths). This list is a reproducible locator index; classification is per owner and must not be mistaken for a proof of reachability.
+**Evidence snapshot:** clean V18 hardening workflow run `46548879996`, job `142306851350`, rebuilt from this branch's canonical source modules on 1 December 2026. The workflow rebuilt `Solo_Realms_V18_Main.html` and `source/solo_realms_v18.js` before running the inventory. The lexical scanner reported **106 source locations across 61 function owners** (the count is locations, not unique semantic call paths). This list is a reproducible locator index; classification is per owner and must not be mistaken for a proof of reachability.
 
 ### Scope and classification rules
 
