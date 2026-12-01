@@ -143,12 +143,57 @@ These are important exclusions: their old source bodies still appear in the gene
 1. Finish an exhaustive, caller-by-caller inventory of every recognized and unrecognized d20 producer in the final generated runtime. Include player, monster, companion, spell, feature, opportunity, check, save, contest, death-save, and condition-triggered sources.
 2. Trace all legacy entry points still exposed by navigation, panels, forms, class-feature buttons, and multiplayer messages. The current list records confirmed live cases, not proof that no other legacy route remains.
 3. For each active route, record its rules profile, mechanic, ability/skill, DC source, modifier sources, advantage state, auto-success/auto-failure policy, rerolls, bonus dice, critical treatment, Legendary Resistance policy, action/resource cost, and result consumer.
-4. Add deterministic final-runtime regression scenarios one route at a time. R01 multiplayer Grapple, R02 solo Grapple, R05 Topple/Cleave, and R06 multiplayer single-target spell saves now have isolated typed-resolution corrections and passing final-runtime coverage. R07–R11 still need their seeded scenarios before their respective gameplay fixes; tests must exercise the final UI/dispatcher/wrapper path, not only a pure helper.
+4. Add deterministic final-runtime regression scenarios one route at a time. The later V36 branch work now supplies final-runtime coverage for R07–R15 in `tests/solo_realms_v31_combat_interactions_test.cjs`, including live UI/dispatcher/feature paths. The full suite and V18 hardening passed at gameplay head `5ba4505921f0996810ac7c228508dc3cb343745e`. These results are recorded in the current route-disposition section below. The caller inventory still needs a broader semantic sweep beyond the known R01–R15 queue.
 5. Keep R03 (dormant) and R04 (superseded) out of the active defect list unless new reachability evidence changes their disposition.
 6. Re-run the generated-runtime inventory and its self-test after scanner/document updates. Then run `bash tests/run_v18.sh` and inspect the PR's full regression and hardening checks on the exact branch head.
 
-## S0.1 checkpoint decision
+## Initial S0.1 checkpoint decision (historical snapshot; superseded below)
 
-**S0.1 remains Partial and open.** R01 multiplayer Grapple, R02 solo Grapple, R05 Topple/Cleave, and R06 multiplayer single-target spell saves were confirmed live bypasses and are corrected on this branch with passing final-runtime coverage. The remaining confirmed live bypasses are R07–R08 multiplayer Hide/Flee and Rogue Cunning Action Hide, R09 the supplementary V8 custom-action form, R10 active V7/V5 legacy skill checks, and R11 the V5 Tactics-page Shove route. R03 remains dormant and R04 remains superseded. The audit also retires several false positives by proving their current dispatch is typed or superseded.
+At the initial source-review checkpoint, only R01/R02 Grapple, R05 Topple/Cleave, and R06 multiplayer single-target spell saves had been corrected. R07–R11 were then the remaining confirmed live bypasses. That statement describes the earlier branch state only; it is not the current disposition.
 
-The R01, R02, R05, and R06 fixes and their final-runtime regression matrices are isolated to multiplayer Grapple, solo Grapple, Topple/Cleave mastery, and multiplayer single-target spell saves, respectively; no R07–R11 gameplay route was changed. The d20 scanner remains a lexical guard and the caller inventory is not yet exhaustive. Continue one route at a time; do not begin S0.2–S0.5 or another architecture layer until the remaining callers are mapped and S0.1 closes.
+The current gameplay head now has corrections for the identified R01–R13 routes and tests, while R14 Abjure Foes and R15 multiplayer Shove are verified typed paths. See the current route-disposition table and its CI evidence below. The remaining reason S0.1 is Partial is the broader source inventory: the d20 scanner is a lexical guard, not a semantic call-graph analyzer, and the full active caller sweep has not been proven exhaustive.
+
+
+## V36 S0.1 reconciliation — gameplay head 5ba4505921f0996810ac7c228508dc3cb343745e
+
+This status supersedes the earlier statements in this document that R07–R11 remain open. It records the audited gameplay state at the branch head above; the subsequent reconciliation commits are documentation-only.
+
+### Current route disposition
+
+| Finding | Current disposition | Evidence / boundary |
+|---|---|---|
+| R01 — Multiplayer Grapple initiation | **Corrected** | Uses the canonical typed attack-record result for hit and critical state. The live multiplayer hero-action path is exercised by final-runtime regressions. |
+| R02 — Solo Grapple initiation | **Corrected** | Uses the shared attack-roll producer and typed attack-record result; preserves eligibility, target save, Action completion, and persistence. |
+| R03 — Dragonborn Breath | **Dormant / not a live discrepancy** | No reachable final-runtime feature or UI caller was found. Re-audit if activated. |
+| R04 — Legacy long-cast concentration body | **Superseded** | The active callback is rebound to the V30 concentration resolver. |
+| R05 — Topple and Cleave mastery follow-ups | **Corrected** | Topple uses the typed creature-save procedure; Cleave uses a typed attack result, range/visibility checks, once-per-turn use, and the damage pipeline. |
+| R06 — Multiplayer single-target spell saves | **Corrected** | The final single-target damage/control override uses the typed creature-save procedure, including Dodge Advantage, condition auto-failure, and Legendary Resistance. |
+| R07 — Multiplayer Hide and Flee | **Corrected** | Both use the canonical ability-check service. The existing game-defined DCs (Hide 12; Flee 15) and action consequences are preserved; these values are Solo Realms encounter rules, not a replacement for the 2024 typical DC ladder. |
+| R08 — Rogue Cunning Action Hide | **Corrected** | Uses the canonical Stealth check while retaining Rogue eligibility, concealment, and Bonus Action gates. Tests cover poisoned Disadvantage and Bonus Action spending. |
+| R09 — Supplementary V8 Adventure action form | **Rules bypass corrected; legacy UI retained** | The reachable form now routes its check through the V29 compatibility adapter and typed ability-check resolver. Natural 1 and 20 no longer receive attack-roll automatic-failure/success treatment. The legacy return shape remains for compatibility. |
+| R10 — V7/V5 exploration, crafting, downtime, and social checks | **Rules bypass corrected; compatibility adapters retained** | The active skill-check adapter delegates die selection and success to the canonical typed ability-check resolver. Final-runtime tests exercise V7 exploration and V5 Hide, downtime, and social consumers. The legacy wrapper shape remains for existing callers. This does not by itself close the broader per-resolver ruleset/DC provenance audit. |
+| R11 — V5 Tactics Shove | **Corrected for the active legacy route** | The V5 dispatcher now delegates to the typed solo Shove save procedure and completes its Action once. This legacy route currently selects the Prone outcome; the newer solo combat controls retain separate Push and Prone options. |
+| R12 — Solo initiative companion attacks | **Corrected** | Companion attack rolls use the shared attack producer and typed attack-record result; damage is applied through the common damage adapter. |
+| R13 — Monk Flurry and Warlock Eldritch Blast | **Corrected for audited live paths** | The resource-aware class-power override and feature-panel Eldritch Blast path use typed attack records. Critical damage adds dice rather than multiplying flat modifiers. The scope is these identified paths, not every class feature in the game. |
+| R14 — Abjure Foes | **Verified typed; no new fix required** | The live feature dispatcher uses the existing typed creature-save service. Final-runtime coverage verifies the Wisdom save, action cost, and Frightened outcome. |
+| R15 — Multiplayer Shove | **Verified typed; no new fix required** | The final multiplayer hero-action dispatcher reaches the typed target-save procedure and applies Prone on a failed save. |
+
+### Validation evidence
+
+The current gameplay head passed both required pull-request workflows:
+
+- [Full regression suite — run 1101](https://github.com/daltonjk2001-hub/RPG/actions/runs/46462077168).
+- [V18 hardening — run 1488](https://github.com/daltonjk2001-hub/RPG/actions/runs/46462077164).
+
+The full regression runner rebuilds the generated runtime and exercises the V18 compatibility suites plus V20–V35 suites, including the final-runtime V31 interaction tests. The V31 suite now contains focused coverage for R07–R15. These are automated Node-based tests; they do not replace live browser/device, two-device multiplayer, or human campaign validation.
+
+### S0.1 checkpoint decision
+
+**The currently identified R01–R13 live bypasses are corrected on this branch; R14 and R15 are verified as already using typed services. No item in the known R01–R15 queue remains an unaddressed live bypass at this gameplay head.**
+
+**S0.1 nevertheless remains Partial.** The d20 inventory is a lexical/function-scope guard, not a semantic call-graph proof. The broader final-runtime inventory is not yet exhaustive, and allowlisted legacy helpers can still require reachability review. In particular, this checkpoint does not close the separate ruleset/DC provenance and house-rule consumer audits, nor does it establish full class, spell, monster, or 2014 rules parity. Continue the caller sweep and classify any remaining active paths before moving to S0.2–S0.5.
+
+
+### Latest branch-head CI after the rollback
+
+The rollback commit `c02bfc30943e8d23a9539153d8402b4edb8ea06d` changed documentation only; the gameplay sources and final-runtime R07–R15 tests remained present. On that branch head, the full-regression workflow [run 46511968671](https://github.com/daltonjk2001-hub/RPG/actions/runs/46511968671) and V18-hardening workflow [run 46511968626](https://github.com/daltonjk2001-hub/RPG/actions/runs/46511968626) both passed. The current test file contains final-runtime cases for R07–R15. This confirms the existing gameplay/test state; it does not close the broader semantic caller inventory or replace browser/device, two-device co-op, and human campaign validation.
