@@ -178,7 +178,7 @@ function sr29ApplyUnarmedShoveOutcome(target,source,mode,options={}){
 function sr29SoloStartPlayerGrapple(){
   const b=state?.combat,c=state?.character,e=targetEnemy();
   if(!b||b.mp||!c||!e||e.hp<=0){toast('A living solo-combat target is required.');return false;}
-  if(!sr29CanAct(c,'action')){toast('Your condition prevents you from taking this action.');return false;}
+  if(c.actionSpent||!sr29CanAct(c,'action')){toast('Your condition or spent Action prevents you from taking this action.');return false;}
   const grapplerSize=sr29SoloSize(c)||'medium',targetSize=sr29SoloSize(e)||'medium';
   const reach=5,distance=Number(e.distance??5),freeHands=sr29SoloFreeHands(c);
   const activeGrapples=sr29SoloActiveGrapples(c);
