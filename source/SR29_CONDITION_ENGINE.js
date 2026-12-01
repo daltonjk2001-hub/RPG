@@ -501,7 +501,9 @@ function sr29GrappleEscapeDC(grappler,options={}) {
   return 8+(Number.isFinite(mod)?mod:0)+(Number.isFinite(proficiency)?proficiency:0);
 }
 function sr29StartGrapple(grappler,target,options={}) {
-  if(options.attackHit!==true)return {started:false,reason:'grapple-attack-did-not-hit'};
+  // Grapple is selected as part of an Unarmed Strike in the 2024 rules; it does
+  // not make a separate attack roll. Keep explicit false as a safe legacy guard.
+  if(options.attackHit===false)return {started:false,reason:'grapple-attack-did-not-hit'};
   const eligibility=sr29GrappleEligibility(grappler,target,options);
   if(!eligibility.legal)return {started:false,...eligibility};
   const grapplerId=String(grappler.id||grappler.name||'');
@@ -510,11 +512,13 @@ function sr29StartGrapple(grappler,target,options={}) {
   const save=options.targetSave;
   if(!save||!['STR','DEX'].includes(String(save.ability||'').toUpperCase()))
     return {started:false,reason:'target-save-required',escapeDC,saveAbilities:['STR','DEX']};
-  const saveRoll=Number(save.roll),saveBonus=Number(save.bonus)||0;
-  if(!Number.isInteger(saveRoll)||saveRoll<1||saveRoll>20)
+  const chosenToFail=save.chosenToFail===true;
+  const saveRoll=chosenToFail?null:Number(save.roll);
+  const saveBonus=Number(save.bonus)||0;
+  if(!chosenToFail&&(!Number.isInteger(saveRoll)||saveRoll<1||saveRoll>20))
     return {started:false,reason:'invalid-target-save-roll',escapeDC,ability:String(save.ability).toUpperCase()};
-  const saveTotal=saveRoll+saveBonus;
-  const saveSuccess=typeof save.success==='boolean'?save.success:saveTotal>=escapeDC;
+  const saveTotal=chosenToFail?null:Number.isFinite(Number(save.total))?Number(save.total):saveRoll+saveBonus;
+  const saveSuccess=chosenToFail?false:(typeof save.success==='boolean'?save.success:saveTotal>=escapeDC);
   if(saveSuccess)
     return {started:false,reason:'target-saved',escapeDC,save:{ability:String(save.ability).toUpperCase(),roll:saveRoll,bonus:saveBonus,total:saveTotal,success:true}};
   const reach=Number(options.reach);
@@ -531,7 +535,7 @@ function sr29StartGrapple(grappler,target,options={}) {
   instance.grapplerSize=eligibility.grapplerSize;
   instance.targetSize=eligibility.targetSize;
   instance.handSlot=options.handSlot===undefined?null:String(options.handSlot);
-  return {started:true,instance,escapeDC,save:{ability:String(save.ability).toUpperCase(),roll:saveRoll,bonus:saveBonus,total:saveTotal,success:false}};
+  return {started:true,instance,escapeDC,save:{ability:String(save.ability).toUpperCase(),roll:saveRoll,bonus:saveBonus,total:saveTotal,success:false,chosenToFail}};
 }
 function sr29EscapeGrapple(target,options={}) {
   const item=sr29Entries(target).find(x=>x.name==='grappled'&&
@@ -1029,6 +1033,8 @@ if(typeof sr133HeroSave==='function') {
     return {...result,dc,bonus,autoFail,total,success};
   };
 }
+
+
 if(typeof sr12ApplyDamage==='function') {
   const sr29PriorEnemyDamage=sr12ApplyDamage;
   sr12ApplyDamage=function(enemy,amount,type='physical') {
@@ -1071,9 +1077,222 @@ if(typeof sr18MonsterApplyDamage==='function') {
   };
 }
 
+/*
+ * Shared target saving-throw entry point.
+ *
+ * Player-controlled characters use the complete hero-save stack (class and
+ * multiclass proficiency, Resilient, active save bonuses, Indomitable and
+ * Legendary Resistance). Creatures use their stat-block save bonuses and the
+ * typed V25 resolver. Condition/effect Advantage and Disadvantage are combined
+ * before selecting the die so opposing sources cancel instead of stacking.
+ */
+if(typeof sr133HeroSave==='function'&&!sr133HeroSave.__sr29ConditionSaveModes){
+  const sr29HeroSaveWithBaseModes=sr133HeroSave;
+  const sr29HeroSaveWithConditionModes=function(target,ability,player,attacker,options={}){
+    const opts=options&&typeof options==='object'?options:{};
+    const result=sr29HeroSaveWithBaseModes.call(this,target,ability,player,attacker,opts);
+    if(!result||typeof result!=='object'||result.chosenToFail===true)return result;
+    const key=String(ability||'').toUpperCase();
+    const effects=typeof sr18ActiveEffect==='function'?sr18ActiveEffect(target):(Array.isArray(target?.activeEffects)?target.activeEffects:[]);
+    const dexterity=key==='DEX';
+    const dodging=dexterity&&target?.dodging===true&&Number(target?.speed??target?.movement??30)!==0;
+    const restrained=dexterity&&sr29Has(target,'restrained');
+    const hasAdvantage=opts.advantage===true||opts.saveAdvantage===true||opts.mode==='advantage'||
+      dodging||effects.some(effect=>effect?.saveAdvantage===true);
+    const hasDisadvantage=opts.disadvantage===true||opts.saveDisadvantage===true||opts.mode==='disadvantage'||
+      restrained||effects.some(effect=>effect?.saveDisadvantage===true);
+    const advantage=hasAdvantage&&!hasDisadvantage;
+    const disadvantage=hasDisadvantage&&!hasAdvantage;
+    let d1=Number(result.d1??result.selected??result.roll);
+    let d2=Number(result.d2??d1);
+    const supplied=Array.isArray(opts.rolls)?opts.rolls:
+      (opts.roll!==undefined?[opts.roll,...(opts.secondRoll!==undefined?[opts.secondRoll]:[])]:null);
+    let suppliedCount=0;
+    if(supplied){
+      if(supplied.length<1||supplied.some(value=>!Number.isInteger(Number(value))||Number(value)<1||Number(value)>20)){
+        throw new Error('Supplied saving-throw dice must be integers from 1 to 20.');
+      }
+      d1=Number(supplied[0]);
+      if(supplied.length>1){d2=Number(supplied[1]);suppliedCount=2;}
+    }
+    const baseRolledTwo=result.advantage===true||result.disadvantage===true;
+    if(advantage||disadvantage){
+      if(suppliedCount<2&&!baseRolledTwo)d2=die(20);
+    }else{
+      d2=d1;
+    }
+    const selected=advantage?Math.max(d1,d2):disadvantage?Math.min(d1,d2):d1;
+    const autoFail=opts.autoFail===true||result.autoFail===true||sr29AutoFailSave(target,key);
+    const bonus=(Number(result.bonus)||0)+(Number(opts.bonus)||0);
+    const cover=(Number(result.cover)||0)+(Number(opts.coverBonus)||0);
+    const dcValue=opts.dc??opts.saveDC??result.dc??attacker?.saveDC;
+    const dc=Number.isFinite(Number(dcValue))?Number(dcValue):0;
+    const total=result.legendaryResistanceUsed===true?Number(result.total):
+      autoFail?-Infinity:selected+bonus+cover;
+    const success=result.legendaryResistanceUsed===true?true:
+      result.chosenToFail===true?false:!autoFail&&Number.isFinite(total)&&total>=dc;
+    return {
+      ...result,d1,d2,selected,roll:selected,dice:advantage||disadvantage?[d1,d2]:[d1],
+      advantage,disadvantage,autoFail,dc,total,success
+    };
+  };
+  sr29HeroSaveWithConditionModes.__sr29ConditionSaveModes=true;
+  sr133HeroSave=sr29HeroSaveWithConditionModes;
+}
+function sr29TargetSavePlayerRecord(target,options={}){
+  if(options.player?.character===target)return options.player;
+  return (state?.campaign?.multiplayer?.players||[]).find(player=>player?.character===target)||null;
+}
+function sr29TargetSaveAbilityScore(target,ability){
+  const key=String(ability||'').toUpperCase(),lower=key.toLowerCase();
+  const stats=target?.stats||target?.abilityScores||{};
+  const block=target?.statBlock||{};
+  const blockStats=block.stats||block.abilityScores||{};
+  const value=stats[key]??stats[lower]??blockStats[key]??blockStats[lower]??block[key]??block[lower]??target?.[key]??target?.[lower];
+  return Number.isFinite(Number(value))?Number(value):null;
+}
+function sr29TargetSaveExplicitBonus(target,ability){
+  const key=String(ability||'').toUpperCase(),lower=key.toLowerCase();
+  const records=[
+    target?.saves,target?.savingThrows,target?.statBlock?.saves,
+    target?.statBlock?.saving_throws,target?.statBlock?.savingThrows
+  ];
+  for(const record of records){
+    if(!record||typeof record!=='object'||Array.isArray(record))continue;
+    const value=record[key]??record[lower];
+    if(value===undefined||value===null||value==='')continue;
+    const number=Number(value);
+    if(Number.isFinite(number))return number;
+    const match=String(value).match(/([+-]?\d+)\s*$/);
+    if(match)return Number(match[1]);
+  }
+  return null;
+}
+function sr29ResolveTargetSavingThrow(target,ability,dc,options={}){
+  const opts=options&&typeof options==='object'?options:{};
+  const key=String(ability||'').toUpperCase(),targetNumber=Number(dc??opts.dc??opts.saveDC);
+  if(!target||!['STR','DEX','CON','INT','WIS','CHA'].includes(key)||!Number.isFinite(targetNumber)){
+    return {success:false,invalid:true,reason:'A valid target, ability and finite saving-throw DC are required.'};
+  }
+  const player=sr29TargetSavePlayerRecord(target,opts);
+  const playerControlled=target===state?.character||!!player||(state?.campaign?.companions||[]).includes(target);
+  if(playerControlled&&typeof sr133HeroSave==='function'){
+    const originalAttacker=opts.attacker&&typeof opts.attacker==='object'?opts.attacker:{};
+    const attacker={
+      ...originalAttacker,saveDC:targetNumber,
+      ...(originalAttacker.pos?{}:(opts.attackerPosition?{pos:opts.attackerPosition}:{}))
+    };
+    const result=sr133HeroSave(target,key,player,attacker,{
+      ...opts,ability:key,dc:targetNumber,saveDC:targetNumber,
+      useLegendaryResistance:opts.useLegendaryResistance!==false
+    });
+    const selectedValue=result?.selected??result?.roll??result?.d1;
+    const selected=selectedValue===null||selectedValue===undefined?NaN:Number(selectedValue);
+    return {
+      ...result,source:'player',mechanic:'saving-throw',ability:key,dc:targetNumber,
+      targetNumber,targetType:'difficulty-class',die:Number.isFinite(selected)?selected:null,
+      rolls:Array.isArray(result?.dice)?result.dice.slice():
+        (result?.chosenToFail===true?[]:(result?.advantage||result?.disadvantage?[result?.d1,result?.d2]:[result?.d1]))
+    };
+  }
+
+  const primaryEffects=typeof sr18ActiveEffect==='function'?sr18ActiveEffect(target):[];
+  const storedEffects=Array.isArray(target.activeEffects)?target.activeEffects.filter(effect=>
+    effect&&(!Number.isFinite(Number(effect.rounds))||Number(effect.rounds)!==0)): [];
+  const effects=[...new Set([...(Array.isArray(primaryEffects)?primaryEffects:[]),...storedEffects])];
+  const hasAdvantage=opts.advantage===true||opts.saveAdvantage===true||opts.mode==='advantage'||
+    (key==='DEX'&&target.dodging===true&&Number(target.speed??target.movement??30)!==0)||
+    effects.some(effect=>effect?.saveAdvantage===true);
+  const hasDisadvantage=opts.disadvantage===true||opts.saveDisadvantage===true||opts.mode==='disadvantage'||
+    (key==='DEX'&&sr29Has(target,'restrained'))||
+    effects.some(effect=>effect?.saveDisadvantage===true);
+  const advantage=hasAdvantage&&!hasDisadvantage;
+  const disadvantage=hasDisadvantage&&!hasAdvantage;
+  const chooseToFail=typeof sr25ConsumeNextSavingThrowChoice==='function'
+    ?sr25ConsumeNextSavingThrowChoice(target,opts):opts.chooseToFail===true;
+  const required=advantage||disadvantage?2:1;
+  let rolls=[];
+  if(!chooseToFail){
+    if(Array.isArray(opts.rolls)){
+      rolls=opts.rolls.slice();
+      if(rolls.length!==required)return {success:false,invalid:true,reason:'The supplied d20 count does not match the resolved Advantage/Disadvantage state.'};
+    }else if(opts.roll!==undefined){
+      rolls=[opts.roll];
+      if(required===2)rolls.push(opts.secondRoll===undefined?die(20):opts.secondRoll);
+    }else{
+      rolls=[die(20)];
+      if(required===2)rolls.push(die(20));
+    }
+  }
+  const explicitBonus=sr29TargetSaveExplicitBonus(target,key);
+  const score=sr29TargetSaveAbilityScore(target,key);
+  const exhaustion=Math.max(0,Math.min(6,Math.floor(Number(target?.exhaustion)||0)));
+  let bonus=Number.isFinite(Number(opts.bonusOverride))?Number(opts.bonusOverride):
+    (explicitBonus!==null?explicitBonus:(score===null?0:sr25AbilityModifier(score)));
+  bonus-=2*exhaustion;
+  if(opts.applyEffects!==false){
+    for(const effect of effects){
+      if(['save','attackSave'].includes(String(effect?.bonusType||''))){
+        bonus+=Number(effect.bonus)||0;
+        if(effect.bonusDice&&typeof rollDice==='function')bonus+=Number(rollDice(effect.bonusDice))||0;
+      }
+    }
+  }
+  bonus+=Number(opts.bonus)||0;
+  let cover=0;
+  if(Number.isFinite(Number(opts.coverBonus)))cover=Number(opts.coverBonus);
+  else if(key==='DEX'&&opts.attacker?.pos&&target?.pos&&typeof sr11Cover==='function'){
+    cover=Number(sr11Cover(target.pos,opts.attacker.pos))||0;
+  }
+  const targetHadStats=Object.prototype.hasOwnProperty.call(target,'stats');
+  const originalStats=target.stats;
+  const normalizedStats={...(target?.stats||target?.abilityScores||{})};
+  if(score!==null)normalizedStats[key]=score;
+  const needsTemporaryStats=!target.stats||typeof target.stats!=='object'||
+    (score!==null&&Number(target.stats[key]??target.stats[key.toLowerCase()])!==score);
+  const autoFail=opts.autoFail===true||sr29AutoFailSave(target,key)||
+    (typeof sr25HasSaveAbility==='function'&&!sr25HasSaveAbility({...target,stats:normalizedStats},key));
+  const useLegendaryResistance=opts.useLegendaryResistance!==false;
+  let resolved;
+  try{
+    if(needsTemporaryStats)target.stats=normalizedStats;
+    const typedOptions={advantage,disadvantage,autoFail,chooseToFail};
+    resolved=typeof sr25ResolveSavingThrow==='function'
+      ?sr25ResolveSavingThrow(chooseToFail?[]:rolls,bonus+cover,targetNumber,typedOptions)
+      :(()=>{
+        const selected=advantage?Math.max(...rolls):disadvantage?Math.min(...rolls):rolls[0];
+        const total=selected+bonus+cover;
+        return {dice:rolls,die:selected,total,success:!autoFail&&!chooseToFail&&total>=targetNumber,autoFail,chosenToFail:chooseToFail};
+      })();
+    if(!resolved.success&&!resolved.chosenToFail&&useLegendaryResistance&&typeof sr25ConsumeLegendaryResistance==='function'){
+      const resistance=sr25ConsumeLegendaryResistance(target,{inLair:opts.inLair===true});
+      if(resistance.consumed){
+        resolved={
+          ...resolved,success:true,legendaryResistanceUsed:true,
+          legendaryResistanceRemaining:resistance.remainingUses,
+          legendaryResistanceMax:resistance.maxUses,
+          overcameAutoFail:resolved.autoFail===true
+        };
+      }
+    }
+  }finally{
+    if(needsTemporaryStats){
+      if(targetHadStats)target.stats=originalStats;
+      else delete target.stats;
+    }
+  }
+  return {
+    ...resolved,source:'creature',mechanic:'saving-throw',ability:key,dc:targetNumber,
+    targetNumber,targetType:'difficulty-class',roll:resolved.die,
+    advantage,disadvantage,bonus,cover,modifier:bonus+cover,autoFail:resolved.autoFail===true
+  };
+}
+
+
 globalThis.__SR29_TEST={
   version:SR29_VERSION,schema:SR29_SCHEMA,names:SR29_CONDITION_NAMES.slice(),registry:SR29_CONDITIONS,endRepeatSaveConcentration:sr29EndRepeatSaveConcentration,
   normalizeName:sr29Name,entries:sr29Entries,has:sr29Has,apply:sr29Apply,remove:sr29Remove,tick:sr29Tick,processRepeatSaves:sr29ProcessRepeatSaves,resolveRepeatSave:sr29ResolveRepeatSave,nextDamageEventKey:sr29NextDamageEventKey,
+  resolveTargetSavingThrow:sr29ResolveTargetSavingThrow,targetSavePlayerRecord:sr29TargetSavePlayerRecord,
   namesFor:sr29Names,status:sr29Status,isImmune:sr29IsImmune,changeExhaustion:sr29ChangeExhaustion,
   longRestExhaustion:sr29LongRestExhaustion,autoFailSave:sr29AutoFailSave,attackState:sr29AttackState,
   skillMode:sr29SkillMode,criticalOnHit:sr29CriticalOnHit,canAct:sr29CanAct,canMove:sr29CanMove,

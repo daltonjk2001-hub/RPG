@@ -32,7 +32,7 @@ const SR35_AUDITED_MUTATORS=Object.freeze([
  'addItem','sr7EnemyTurn','sr7RecalcSlots','sr7RefreshResources','sr7UpdateSlotTotals',
  'sr7ChooseClassForLevel','sr9Move','sr9EnemyPhase','sr10Disengage','sr10Dodge',
  'checkLevelUp','usePower','sr131ClearDowned','sr18MonsterMorale','sr18PrepareMonsterTurn',
- 'sr18LegendaryActionsAfterHero','sr29SoloShove','sr29MpStartGrapple','sr29MpEscapeGrapple','sr29ReconcileAbstractGrapples',
+ 'sr18LegendaryActionsAfterHero','sr29SoloShove','sr29MpStartGrapple','sr29MpShove','sr29MpResolveShoveSave','sr29MpEscapeGrapple','sr29ReconcileAbstractGrapples',
  'sr29ApplyPlayerSpellDisplacement','sr29BeginEnemyTurn','sr29FinalizeCastResources','sr29DragonbornBreath','sr29CommitLongCastSpellSlot',
  'sr29AdvancePendingLongCast','sr29ContinueLongCastCombatTurn','sr30ResolveAbjureFoes',
  'attackRoll','damagePlayer','defend','downed','enemyTurn','playerAttack','sr10AdvanceRound',
@@ -1156,6 +1156,8 @@ function sr35InstallMutationBoundary(){
  if(typeof sr18LegendaryActionsAfterHero==='function')sr18LegendaryActionsAfterHero=sr35WrapMutation(sr18LegendaryActionsAfterHero,'combat.legendary-actions.after-hero',()=>state?.character,null,()=>({phase:'legendary'}));
  if(typeof sr29SoloShove==='function')sr29SoloShove=sr35WrapMutation(sr29SoloShove,'combat.maneuver.shove',()=>state?.character,null,args=>({mode:String(args[0]||'push')}));
  if(typeof sr29MpStartGrapple==='function')sr29MpStartGrapple=sr35WrapMutation(sr29MpStartGrapple,'combat.grapple.start',args=>args[0]?.character,null,args=>({targetId:String(args[1]||'')}));
+  if(typeof sr29MpShove==='function')sr29MpShove=sr35WrapMutation(sr29MpShove,'combat.maneuver.shove.multiplayer',args=>args[0]?.character,null,args=>({mode:String(args[1]||'push'),targetId:String(args[2]||'')}));
+  if(typeof sr29MpResolveShoveSave==='function')sr29MpResolveShoveSave=sr35WrapMutation(sr29MpResolveShoveSave,'combat.maneuver.shove.resolve',args=>args[0]?.character,null,args=>({challengeId:String(args[1]?.challengeId||''),ability:String(args[1]?.ability||'')}));
  if(typeof sr29MpEscapeGrapple==='function')sr29MpEscapeGrapple=sr35WrapMutation(sr29MpEscapeGrapple,'combat.grapple.escape',args=>args[0]?.character,null,args=>({ability:String(args[1]||'Athletics')}));
  if(typeof sr29ReconcileAbstractGrapples==='function')sr29ReconcileAbstractGrapples=sr35WrapMutation(sr29ReconcileAbstractGrapples,'combat.grapple.reconcile',()=>state?.character,null,()=>({source:'abstract-distance'}));
  if(typeof sr29ApplyPlayerSpellDisplacement==='function')sr29ApplyPlayerSpellDisplacement=sr35WrapMutation(sr29ApplyPlayerSpellDisplacement,'spell.forced-movement.apply',args=>args[1]||state?.character,null,args=>({mode:String(args[2]||''),feet:Number(args[3])||0}));
@@ -1503,6 +1505,10 @@ if(sr29IntegrationTest?.gameplay){
  if(typeof sr14CastSpellComplete==='function')gameplay.castSpell=sr14CastSpellComplete;
  if(typeof sr9Move==='function')gameplay.gridMove=sr9Move;
  if(typeof sr29ReconcileAbstractGrapples==='function')gameplay.reconcileAbstractGrapples=sr29ReconcileAbstractGrapples;
+  if(typeof sr29MpStartGrapple==='function')gameplay.multiplayerStartGrapple=sr29MpStartGrapple;
+  if(typeof sr29MpResolveGrappleSave==='function')gameplay.multiplayerResolveGrappleSave=sr29MpResolveGrappleSave;
+  if(typeof sr29MpShove==='function')gameplay.multiplayerShove=sr29MpShove;
+  if(typeof sr29MpResolveShoveSave==='function')gameplay.multiplayerResolveShoveSave=sr29MpResolveShoveSave;
 }
 const sr29DeathIntegrationTest=globalThis.__SR29_DEATH_TEST;
 if(sr29DeathIntegrationTest){
