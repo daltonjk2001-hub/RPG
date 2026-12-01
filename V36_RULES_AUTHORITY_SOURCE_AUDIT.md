@@ -5,6 +5,8 @@
 **Scope:** Source/documentation audit only; no gameplay behavior changes  
 **Rules baseline:** `dnd-2024-srd-5.2.1` strict profile, with `solo-realms-v24-enhanced` explicitly separate
 
+> **Findings authority:** [AUDIT_FINDINGS_REGISTER.md](AUDIT_FINDINGS_REGISTER.md) is the single master checklist. This source-audit document is supporting architecture and route evidence only; it must not be treated as a competing findings register. Record every new finding, priority/status change, and closure evidence in the master register.
+
 ## 1. Executive finding
 
 V33–V35 establish a revisioned transaction boundary, typed command preconditions, a persisted domain-event ledger, resource/reset observation, pure precondition planners, mutation-owner registration, rules/DC provenance and host-issued per-connection multiplayer authorization.
