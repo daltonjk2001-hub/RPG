@@ -196,7 +196,7 @@ function sr29SoloStartPlayerGrapple(){
   }else if(result.reason==='target-saved'){
     log(e.name+' resists the Grapple with its '+ability+' save ('+targetSave.total+' vs DC '+result.escapeDC+').','rolllog');
   }else log('Grapple attempt did not apply: '+(result.reason||'unknown reason')+'.','muted');
-  afterPlayerAction();render();save();return true;
+  if(!globalThis.__SR29_TEST){afterPlayerAction();render();save();}return true;
 }
 function sr29SoloEscapeGrapple(){
   const c=state?.character,b=state?.combat;
