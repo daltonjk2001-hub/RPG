@@ -501,7 +501,9 @@ function sr29GrappleEscapeDC(grappler,options={}) {
   return 8+(Number.isFinite(mod)?mod:0)+(Number.isFinite(proficiency)?proficiency:0);
 }
 function sr29StartGrapple(grappler,target,options={}) {
-  if(options.attackHit!==true)return {started:false,reason:'grapple-attack-did-not-hit'};
+  // Grapple is selected as part of an Unarmed Strike in the 2024 rules; it does
+  // not make a separate attack roll. Keep explicit false as a safe legacy guard.
+  if(options.attackHit===false)return {started:false,reason:'grapple-attack-did-not-hit'};
   const eligibility=sr29GrappleEligibility(grappler,target,options);
   if(!eligibility.legal)return {started:false,...eligibility};
   const grapplerId=String(grappler.id||grappler.name||'');
@@ -510,11 +512,13 @@ function sr29StartGrapple(grappler,target,options={}) {
   const save=options.targetSave;
   if(!save||!['STR','DEX'].includes(String(save.ability||'').toUpperCase()))
     return {started:false,reason:'target-save-required',escapeDC,saveAbilities:['STR','DEX']};
-  const saveRoll=Number(save.roll),saveBonus=Number(save.bonus)||0;
-  if(!Number.isInteger(saveRoll)||saveRoll<1||saveRoll>20)
+  const chosenToFail=save.chosenToFail===true;
+  const saveRoll=chosenToFail?null:Number(save.roll);
+  const saveBonus=Number(save.bonus)||0;
+  if(!chosenToFail&&(!Number.isInteger(saveRoll)||saveRoll<1||saveRoll>20))
     return {started:false,reason:'invalid-target-save-roll',escapeDC,ability:String(save.ability).toUpperCase()};
-  const saveTotal=saveRoll+saveBonus;
-  const saveSuccess=typeof save.success==='boolean'?save.success:saveTotal>=escapeDC;
+  const saveTotal=chosenToFail?null:Number.isFinite(Number(save.total))?Number(save.total):saveRoll+saveBonus;
+  const saveSuccess=chosenToFail?false:(typeof save.success==='boolean'?save.success:saveTotal>=escapeDC);
   if(saveSuccess)
     return {started:false,reason:'target-saved',escapeDC,save:{ability:String(save.ability).toUpperCase(),roll:saveRoll,bonus:saveBonus,total:saveTotal,success:true}};
   const reach=Number(options.reach);
@@ -531,7 +535,7 @@ function sr29StartGrapple(grappler,target,options={}) {
   instance.grapplerSize=eligibility.grapplerSize;
   instance.targetSize=eligibility.targetSize;
   instance.handSlot=options.handSlot===undefined?null:String(options.handSlot);
-  return {started:true,instance,escapeDC,save:{ability:String(save.ability).toUpperCase(),roll:saveRoll,bonus:saveBonus,total:saveTotal,success:false}};
+  return {started:true,instance,escapeDC,save:{ability:String(save.ability).toUpperCase(),roll:saveRoll,bonus:saveBonus,total:saveTotal,success:false,chosenToFail}};
 }
 function sr29EscapeGrapple(target,options={}) {
   const item=sr29Entries(target).find(x=>x.name==='grappled'&&
