@@ -1065,6 +1065,9 @@ try{
  assert('A grapple cannot begin unless the initiating Unarmed Strike hits',!noHit.started&&noHit.reason==='grapple-attack-did-not-hit');
  const missingTargetSave=T.startGrapple(grappleHolder,grappleVictim,{attackHit:true,grapplerSize:'medium',targetSize:'large',freeHands:1,activeGrapples:[],distance:5,reach:5,proficiencyBonus:3});
  assert('Grapple initiation requires the target to make its choice of Strength or Dexterity save',!missingTargetSave.started&&missingTargetSave.reason==='target-save-required'&&!T.has(grappleVictim,'grappled'));
+ const noAttackFlagTarget=actor({id:'grapple-no-attack-flag'});
+ const noAttackFlag=T.startGrapple(grappleHolder,noAttackFlagTarget,{grapplerSize:'medium',targetSize:'medium',freeHands:1,activeGrapples:[],distance:5,reach:5,proficiencyBonus:3,targetSave:{ability:'STR',roll:1,bonus:0,success:false}});
+ assert('Grapple service accepts the 2024 save-based procedure without an attackHit flag',noAttackFlag.started&&T.has(noAttackFlagTarget,'grappled'));
  const resisted=T.startGrapple(grappleHolder,grappleVictim,{attackHit:true,grapplerSize:'medium',targetSize:'large',freeHands:1,activeGrapples:[],distance:5,reach:5,proficiencyBonus:3,targetSave:{ability:'DEX',roll:12,bonus:2}});
  assert('A successful target saving throw prevents the grapple',!resisted.started&&resisted.reason==='target-saved'&&!T.has(grappleVictim,'grappled')&&resisted.escapeDC===14);
  const naturalOneTarget=actor({id:'grapple-natural-one'});
@@ -1079,6 +1082,9 @@ try{
 
  const started=T.startGrapple(grappleHolder,grappleVictim,{attackHit:true,grapplerSize:'medium',targetSize:'large',freeHands:1,activeGrapples:[],distance:5,reach:5,proficiencyBonus:3,targetSave:{ability:'STR',roll:10,bonus:2}});
  assert('A failed target saving throw applies Grappled with source, reach, and escape DC',started.started&&T.has(grappleVictim,'grappled')&&started.escapeDC===14&&started.instance.grapplerId==='grapple-starter'&&started.instance.grappleRange===5&&started.save.success===false);
+ const voluntaryFailTarget=actor({id:'grapple-voluntary-fail'});
+ const voluntaryFailStart=T.startGrapple(grappleHolder,voluntaryFailTarget,{grapplerSize:'medium',targetSize:'medium',freeHands:1,activeGrapples:[],distance:5,reach:5,proficiencyBonus:3,targetSave:{ability:'STR',roll:null,bonus:0,total:null,success:false,chosenToFail:true}});
+ assert('Grapple accepts a target that voluntarily chooses to fail without inventing a d20 result',voluntaryFailStart.started&&voluntaryFailStart.save.chosenToFail===true&&voluntaryFailStart.save.roll===null&&T.has(voluntaryFailTarget,'grappled'));
  const failedEscape=T.escapeGrapple(grappleVictim,{instanceId:started.instance.id,ability:'Athletics',roll:10,bonus:3});
  assert('An unsuccessful Athletics escape check leaves the grapple active',!failedEscape.escaped&&T.has(grappleVictim,'grappled')&&failedEscape.total===13&&failedEscape.dc===14,JSON.stringify({failedEscape,conditions:T.entries(grappleVictim)}));
  const escaped=T.escapeGrapple(grappleVictim,{instanceId:started.instance.id,ability:'Acrobatics',roll:12,bonus:2});
@@ -1361,7 +1367,8 @@ try{
   assert('Generated build includes the live V29.1 grapple gameplay adapter',html.includes("const SR29_GRAPPLE_GAMEPLAY_VERSION='29.1.0';"));
   assert('Solo combat exposes the Unarmed Strike grapple action',html.includes('data-action="sr29-grapple"')&&html.includes('Unarmed Strike · Grapple'));
   assert('Solo combat exposes the action-based grapple escape control',html.includes('data-action="sr29-escape-grapple"')&&html.includes('Escape Grapple · Action'));
-  assert('Live grapple flow resolves the Director-controlled target’s stronger STR/DEX save after a hit',html.includes('sr29SoloChooseTargetSaveAbility(e)')&&html.includes('targetSave:save')&&html.includes('sr25ResolveCreatureSavingThrow(saveTarget,key,[roll],bonus,dc'));
+  assert('Live solo Grapple is a selected Unarmed Strike option and does not roll a separate attack against AC',html.includes('function sr29SoloStartPlayerGrapple()')&&html.includes('sr29SoloTargetSave(e,ability,escapeDC,{attacker:c})')&&!html.includes('sr7RollD20(sr7AttackMode(c,e))')&&!html.includes('const attack=sr11RollAttack(bonus,c,e,true)'));
+ assert('Live solo Grapple and Shove target saves route through the shared condition-aware resolver',html.includes('sr29ResolveTargetSavingThrow(target,key,dc')&&html.includes('function sr29SoloShove(mode='));
   assert('Live grapple flow uses canonical escape checks and source-linked conditions',html.includes('sr29EscapeGrapple(c,{instanceId:grapple.id')&&html.includes('sr29StartGrapple(c,e'));
   assert('Solo grapple movement charges doubled drag cost and keeps the held target adjacent',html.includes('cost.movementCost')&&html.includes('held.forEach(target=>{target.distance=5;})'));
   assert('Free-hand calculation accounts for unarmed, one-handed, off-hand weapons and equipped shields',T.gameplay?.freeHands?.({})===2&&T.gameplay.freeHands({weapon:'Unarmed Strike'})===2&&T.gameplay.freeHands({weapon:'Dagger'})===1&&T.gameplay.freeHands({weapon:'Dagger',offHandWeapon:'Shortsword'})===0&&T.gameplay.freeHands({weapon:'Dagger',shieldEquipped:true})===0);
@@ -1377,7 +1384,7 @@ try{
  assert('Multiplayer heroes use the V29 Unarmed Strike grapple adapter',typeof T.gameplay.multiplayerStartGrapple==='function'&&html.includes('sr29MpStartGrapple(player,targetId||null)'));
  assert('Multiplayer heroes can choose Athletics or Acrobatics for Escape',typeof T.gameplay.multiplayerEscapeGrapple==='function'&&html.includes('Escape · Athletics')&&html.includes('Escape · Acrobatics'));
  assert('Multiplayer grapple initiation accepts a selected remote hero target and records a pending saving-throw challenge',html.includes('function sr29MpStartGrapple(player,targetId=null)')&&html.includes('mp.grappleChallenges.push')&&html.includes("action:'grapple',targetId"));
- assert('Remote grapple saving throws are delivered only by the targeted hero and resolved through the canonical save resolver',typeof T.gameplay.multiplayerResolveGrappleSave==='function'&&html.includes("item.targetId===player.id")&&html.includes('sr25ResolveCreatureSavingThrow(target,ability,[roll],bonus,challenge.escapeDC'));
+ assert('Remote Grapple saving throws are delivered only by the targeted hero and resolved through the shared player/creature save resolver',typeof T.gameplay.multiplayerResolveGrappleSave==='function'&&html.includes("item.targetId===player.id")&&html.includes('sr29ResolveTargetSavingThrow(target,key,dc'));
  assert('Pending multiplayer grapple challenges are cancelled if the grappler becomes Incapacitated or the pair moves beyond reach',(()=>{
    const attacker=actor({id:'range-attacker',hp:20});
    const target=actor({id:'range-target',hp:20});
@@ -1447,7 +1454,9 @@ try{
  assert('Multiplayer combat exposes connected party-member grapple targets within 5 feet',html.includes('data-action="sr29-mp-grapple"')&&html.includes('sr12Distance(sr12PlayerPos(me),sr12PlayerPos(p.id))>5'));
  assert('Grapple initiators cannot take another action until the remote target resolves the pending save',html.includes('Wait for the target to resolve the grapple saving throw.')&&html.includes("msg?.action==='grapple-save'"));
  assert('Multiplayer grappled monsters use their stored escape DC and release one grapple instance',html.includes('sr29EscapeGrapple(enemy,{instanceId:grapple.id')&&html.includes('grapple.escapeDC??enemy.grappleDC??12'));
- assert('Multiplayer grapple initiation uses source-linked V29 conditions and the canonical target save resolver',html.includes('sr29StartGrapple(grappler,e')&&html.includes('sr29SoloTargetSave(e,ability,escapeDC)'));
+ assert('Multiplayer Grapple initiation uses source-linked conditions, no attack-vs-AC roll, and the shared target-save resolver',html.includes('function sr29MpStartGrapple(player,targetId=null)')&&html.includes('sr29StartGrapple(grappler,e')&&html.includes('sr29SoloTargetSave(e,ability,escapeDC')&&!html.includes('const attack=sr11RollAttack(bonus,c,e,true)'));
+ assert('Multiplayer Shove exposes push, prone and target-selected Strength/Dexterity saving throws',typeof T.gameplay.multiplayerShove==='function'&&typeof T.gameplay.multiplayerResolveShoveSave==='function'&&html.includes('data-action="sr29-mp-shove"')&&html.includes('data-action="sr29-mp-shove-save"')&&html.includes('function sr29MpPruneShoveChallenges'));
+ assert('Multiplayer Grapple and Shove use an Action without a preliminary attack roll',html.includes("action==='grapple'")&&html.includes("action==='shove'")&&html.includes("Wait for the target to resolve the saving throw."));
  const explicitSkillCheck=T.canonicalAbilityCheck(actor({stats:{STR:10,DEX:10,CON:10,INT:10,WIS:10,CHA:10}}),'Athletics',14,{roll:10,bonusOverride:5});
  assert('Canonical ability checks preserve explicit monster skill bonuses',explicitSkillCheck.total===15&&explicitSkillCheck.success===true);
 
@@ -1473,6 +1482,30 @@ try{
  const resistedShove=T.gameplay.soloShove('push');
  assert('Solo player Shove leaves a target in place when its chosen save succeeds',resistedShove&&resistantTarget.distance===5&&!T.has(resistantTarget,'prone'));
  T18.state=priorShoveState;
+ const soloGrappleHero=actor({id:'solo-unarmed-grappler',name:'Solo Unarmed Grappler',size:'medium',level:1,stats:{STR:16,DEX:10,CON:10,INT:10,WIS:10,CHA:10}});
+ const soloGrappleTarget=actor({id:'solo-unarmed-grapple-target',name:'Solo Grapple Target',size:'medium',distance:5,saves:{STR:0,DEX:0}});
+ T18.state={character:soloGrappleHero,campaign:{companions:[],multiplayer:{players:[]}},combat:{mp:null,enemies:[soloGrappleTarget]},log:[]};
+ const soloGrappleNoAttack=withTargetSaveRolls([2],()=>T.gameplay.soloStartGrapple());
+ assert('Solo Grapple starts from the selected Unarmed Strike option without a separate attack roll',soloGrappleNoAttack&&T.has(soloGrappleTarget,'grappled')&&soloGrappleTarget.distance===5&&soloGrappleHero.actionSpent===true,JSON.stringify({started:soloGrappleNoAttack,conditions:T.entries(soloGrappleTarget)}));
+ T18.state=priorShoveState;
+ const mpGrappler=actor({id:'mp-unarmed-grappler',name:'MP Unarmed Grappler',size:'medium',level:5,classId:'Fighter',classLevels:{Fighter:5},stats:{STR:16,DEX:10,CON:10,INT:10,WIS:10,CHA:10}});
+ const mpGrapplerPlayer={id:mpGrappler.id,name:mpGrappler.name,connected:true,character:mpGrappler};
+ const mpTarget=actor({id:'mp-unarmed-target',name:'MP Unarmed Target',size:'medium',level:5,classId:'Wizard',classLevels:{Wizard:5},stats:{STR:10,DEX:10,CON:10,INT:14,WIS:10,CHA:10}});
+ const mpTargetPlayer={id:mpTarget.id,name:mpTarget.name,connected:true,character:mpTarget};
+ const mpManeuverState={character:mpGrappler,campaign:{companions:[],multiplayer:{active:true,players:[mpGrapplerPlayer,mpTargetPlayer]}},
+   combat:{round:1,mp:{turnOrder:[{kind:'hero',id:mpGrappler.id}],index:0,heroPositions:{[mpGrappler.id]:{x:1,y:1},[mpTarget.id]:{x:2,y:1}},grappleChallenges:[],shoveChallenges:[]},
+     enemies:[],map:{width:6,height:6,terrain:[]}},log:[]};
+ T18.state=mpManeuverState;T18.setActivePlayerId(mpGrappler.id);
+ const mpGrappleStarted=T.gameplay.multiplayerStartGrapple(mpGrapplerPlayer,mpTarget.id);
+ const mpGrappleChallenge=mpManeuverState.combat.mp.grappleChallenges[0];
+ const mpGrappleResolved=mpGrappleChallenge&&withTargetSaveRolls([4],()=>T.gameplay.multiplayerResolveGrappleSave(mpTargetPlayer,{challengeId:mpGrappleChallenge.id,ability:'STR'}));
+ assert('Multiplayer hero Grapple queues a save without an attack-vs-AC roll and uses the selected target character',mpGrappleStarted&&mpGrappleChallenge?.targetId===mpTarget.id&&mpGrappler.actionSpent===true&&mpGrappleResolved===true&&T.has(mpTarget,'grappled'),JSON.stringify({mpGrappleStarted,challenge:mpGrappleChallenge,mpGrappleResolved,targetConditions:T.entries(mpTarget)}));
+ mpGrappler.actionSpent=false;mpManeuverState.combat.mp.turnOrder=[{kind:'hero',id:mpGrappler.id}];mpManeuverState.combat.mp.index=0;
+ const mpShoveStarted=T.gameplay.multiplayerShove(mpGrapplerPlayer,'prone',mpTarget.id);
+ const mpShoveChallenge=mpManeuverState.combat.mp.shoveChallenges[0];
+ const mpShoveResolved=mpShoveChallenge&&withTargetSaveRolls([4],()=>T.gameplay.multiplayerResolveShoveSave(mpTargetPlayer,{challengeId:mpShoveChallenge.id,ability:'STR'}));
+ assert('Multiplayer hero Shove sends a target-selected STR/DEX save and applies Prone on a failed save',mpShoveStarted&&mpShoveChallenge?.mode==='prone'&&mpShoveResolved===true&&T.has(mpTarget,'prone'),JSON.stringify({mpShoveStarted,challenge:mpShoveChallenge,mpShoveResolved,targetConditions:T.entries(mpTarget)}));
+ T18.state=priorShoveState;T18.setActivePlayerId('');
  context.afterPlayerAction=priorSoloActionHooks.afterPlayerAction;context.render=priorSoloActionHooks.render;context.save=priorSoloActionHooks.save;
 
  const pushSpell=T.gameplay.parseForcedDisplacement('On a failed save, the target is pushed up to 10 feet away.');
