@@ -728,15 +728,15 @@ Stop condition:
 
 ### 18.2 Route trace
 
-| Step | Source owner / file / line | Input | Validation / authority | Output | State/result consumer | Evidence / gap |
-|---|---|---|---|---|---|---|
-| UI/API | | | | | | |
-| Dispatch | | | | | | |
-| Permission/preconditions | | | | | | |
-| Resolver | | | | | | |
-| Result application | | | | | | |
-| Persistence/event/broadcast | | | | | | |
-| User-visible result | | | | | | |
+| Stage | Owner, input, validation, and authority | Output, consumer, and evidence / gap |
+|---|---|---|
+| UI/API | Initiating event, UI/API owner, payload, and user-controlled inputs | Expected observable action and result contract |
+| Dispatch | Final dispatcher, handler binding, wrapper order, and compatibility rebinding | Selected production owner and source evidence |
+| Permission / preconditions | Actor/target, host identity, permission, revision, resource, action, range, and eligibility guards | Accepted/rejected decision; proof that rejection leaves state unchanged |
+| Resolver | Canonical rules/domain resolver, profile, modifiers, randomness, and provenance | Typed result, exception flags, and outcome metadata |
+| Result application | Actual mutation/transaction owner, costs, damage/effects, and state changes | Consumer, committed state, event/log evidence |
+| Persistence / broadcast | Save, revision, event ID, replay guard, host broadcast, reconnect | Durable state and retry/reconnect behavior |
+| User-visible result | Render, log, narration, error, and unsupported-state handling | Visible result tied to the committed action; remaining gap |
 
 ### 18.3 Finding record
 
