@@ -3,7 +3,7 @@
 **Status:** Partial source-audit checkpoint; confirmed live bypasses are recorded, but S0.1 is not closed.  
 **Branch:** `v36/s0-1-rules-authority-audit`  
 **Audit baseline:** `main` at `826fe5c82bd4f12da06b317d3777e3cdb1734a93`; V33–V35 integration merge `a4f128e6477039f9ac22e16b9560e7f5a76a9c40`.  
-**Scope:** Trace final-runtime d20/check/save/attack paths, distinguish live routes from retained helpers, and classify callers that bypass the typed rules services. R01, R02, R05, and R06 have isolated gameplay corrections on this branch; R07–R11 remain active. R03 remains dormant and R04 remains superseded.
+**Scope:** Trace final-runtime d20/check/save/attack paths, distinguish live routes from retained helpers, and classify callers that bypass the typed rules services. The identified R01–R13 live bypasses have typed-resolution corrections and final-runtime coverage; R14 and R15 are verified typed routes. No known R01–R15 discrepancy remains unresolved. R03 remains dormant and R04 remains superseded; S0.1 remains Partial because the broader caller inventory is not exhaustive.
 
 This checkpoint extends the initial V36 source review. V33–V35 add transaction, typed-command, and domain-operation boundaries; those boundaries do not automatically convert every wrapped legacy handler into a typed rules-resolution path.
 
