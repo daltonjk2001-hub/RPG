@@ -446,7 +446,7 @@ This includes the two still-live compatibility bypasses, active typed and compat
 
 ## Item 4 — d20 producer-form scanner expansion
 
-**Disposition:** Scanner implementation and self-test expansion committed. The generated-runtime build/check was not re-run during this pass, so the post-expansion generated location count and full V18 validation remain unverified.
+**Disposition:** Scanner implementation and self-test expansion committed. The full regression workflow rebuilt the generated runtime and passed the expanded scanner; it reported **111 source locations across 65 function owners**. The separate V18 hardening workflow was cancelled, so no separate hardening result is claimed.
 
 ### Newly identified producer forms
 
@@ -467,6 +467,7 @@ These are five producer locations across four function owners. The two V20 calls
 - Added explicit owner classifications for the superseded sr20ResolvePlayerAction body and the superseded V21 sr21CanonicalCheck fallback.
 - Clarified that sr25ResolveCreatureSavingThrow and sr29CanonicalAbilityCheck are active typed wrappers/adapters even though they contain direct fallback/second-die generation.
 - Corrected the scanner ledger: the final solo playerAttack binding dispatches to sr9Attack, and sr9Attack is the active local AC-comparison bypass. Earlier playerAttack bodies are historical; sr11HeroAttack is not the final solo basic Attack route.
+- Made the sr5Save allowlist entry explicitly identify the second live bypass: V5 Spellbook → sr7CastSpell still uses the legacy save result for damage/condition application.
 
 ### Regression guard
 
@@ -479,6 +480,8 @@ No separate runner wiring was necessary: tests/run_v18.sh already invokes python
 
 ### Verification boundary and completion
 
-The regex variants were checked against the positive/negative expressions above. The GitHub status and workflow-run lookup for scanner commit acc4508e6aad2c6b7cf2b4f1c0e1a02a81d0ff74 returned no check statuses or workflow runs, and bash tests/run_v18.sh was not executed locally. Therefore this pass does not claim a clean generated-runtime scan or full-suite pass. The next V18 build will exercise the expanded --check against the complete base-plus-layer runtime and expose any further unclassified owners.
+The full regression workflow completed successfully: run 1148 (https://github.com/daltonjk2001-hub/RPG/actions/runs/46562962166). Its reproducible build ran the scanner against the complete assembled runtime and reported 111 attack/save-like d20 source locations across 65 owners; the --check completed without an unclassified-owner failure. The workflow also passed the AS-08 semantic inventory guard and expanded --self-test, which reported that the die(20), raw Math.random 1–20 forms, allowlist handling, and non-d20 exclusion were distinguished. The V29 condition suite passed 488/488 assertions; the full workflow ended successfully.
+
+The separate V18 hardening workflow run 1535 (https://github.com/daltonjk2001-hub/RPG/actions/runs/46562962172) was cancelled, so no independent hardening-workflow pass is claimed. The full regression workflow nevertheless ran the reproducible build and every regression suite successfully. The scanner remains a lexical guard, not semantic call-graph proof; the 111/65 inventory is a locator count, not 111 distinct live routes.
 
 No gameplay behavior, generated runtime, or application UI was changed. **Item 4's scanner expansion is implemented; S0.1 remains Partial.** Do not continue to S0.2–S0.5 on this item alone.
