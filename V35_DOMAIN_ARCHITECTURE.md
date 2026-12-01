@@ -1,6 +1,6 @@
 # V35 — Domain architecture and mutation ledger
 
-**Status:** V35 is integrated into the V34/V33 dependency stack in PR #50; it is not yet merged to `main`. The current integrated PR #50 head has passed both Node 20 hardening and Node 22 full regression.
+**Status:** V35 is merged to `main` as part of the V33 → V34 → V35 dependency stack (PRs #50, #51 and #52). PR #53's V29 integration repairs were incorporated into PR #52 before final validation. The integrated PR #52 head `2f414b1356f4d6f9940ec79fa1e7e9e112408a51` passed Node 20 hardening, Node 22 full regression, V33 transaction/storage, V35 resource/reset and release-integrity workflows; post-merge checks were subsequently reported passing.
 
 V35 builds on the V33 transaction boundary and V34 typed-command preconditions. It adds a persisted domain-event ledger, broader source-mutation ownership, pure precondition/planning functions, rules and DC provenance, safe data-only content import, and stricter multiplayer session authorization.
 
@@ -62,9 +62,9 @@ This is session/actor authorization inside the host-authoritative PeerJS model. 
 
 The canonical `tests/run_v18.sh` runner rebuilds the final runtime, runs the V35 domain and resource/reset suites, runs `tools/audit_active_mutations.py --self-test --check`, checks content provenance, and verifies release integrity.
 
-On integrated PR #50 head `aa2fe737b42ef8cbcb17c63388fe710ba6630c79`, both full workflows passed:
+On the earlier integrated PR #50 checkpoint `aa2fe737b42ef8cbcb17c63388fe710ba6630c79`, both full workflows passed. The later PR #52 head and its refreshed workflows are the final pre-merge evidence:
 
 - **Node 20 V18 hardening:** [run #46397420505](https://github.com/daltonjk2001-hub/RPG/actions/runs/46397420505) — passed; V35 domain architecture **63/63** and resource/reset **12/12**.
 - **Node 22 full regression:** [run #46397420529](https://github.com/daltonjk2001-hub/RPG/actions/runs/46397420529) — passed; release integrity passed.
 
-The build generates `V35_CONTENT_PROVENANCE.json` and `pwa/content-provenance.json`; release-integrity checks recompute the recorded SHA-256 hashes.
+The build generates `V35_CONTENT_PROVENANCE.json` and `pwa/content-provenance.json`; release-integrity checks recompute the recorded SHA-256 hashes. The next rules-level caller audit is tracked in [V36_RULES_AUTHORITY_SOURCE_AUDIT.md](V36_RULES_AUTHORITY_SOURCE_AUDIT.md).

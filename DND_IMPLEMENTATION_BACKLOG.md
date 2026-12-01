@@ -1,8 +1,8 @@
 # Solo Realms — D&D Reference-to-Implementation Backlog
 
 **Document type:** Current implementation audit and dependency-ordered work backlog  
-**Audit baseline:** V34 typed-command-migration branch, stacked on V33 transaction architecture; V34 CI/merge pending  
-**Audit date:** 29 November 2026  
+**Audit baseline:** `main` after V33, V34 and V35 integration (30 November 2026)  
+**Audit date:** 30 November 2026  
 **Rules baseline:** Dungeons & Dragons 2024 Systems Reference Document 5.2.1 for the strict supported profile  
 **Purpose:** Translate the six-pillar D&D Complete Master Reference into evidence-linked Solo Realms work, acceptance criteria, and a safe implementation order.
 
@@ -12,11 +12,11 @@ This document is the operational code-level backlog. The implementation roadmap 
 
 ## 1. Executive decision
 
-Solo Realms has a substantial cumulative V19–V34 foundation. The current repository includes a browser/PWA campaign game, character and progression systems, rules and spell foundations, stat-block-driven monster actions, tactical and theater-of-the-mind combat, persistent NPC/world foundations, Director-first natural-language play, an optional connected AI Director gateway, local campaign saves, and a broad automated regression suite.
+Solo Realms has a substantial cumulative V19–V35 foundation. The current repository includes a browser/PWA campaign game, character and progression systems, rules and spell foundations, stat-block-driven monster actions, tactical and theater-of-the-mind combat, persistent NPC/world foundations, Director-first natural-language play, an optional connected AI Director gateway, local campaign saves, and a broad automated regression suite.
 
-V34 is a meaningful typed-command-precondition milestone, not a finished game. The project is **not yet a complete 2024 D&D rules implementation**, a faithful 2014 rules profile, a full implementation of every class/subclass/spell/monster option, a complete simulation of every official campaign setting, or a proven autonomous multi-session Dungeon Master.
+V33, V34 and V35 are merged architecture milestones, not a finished game. The project is **not yet a complete 2024 D&D rules implementation**, a faithful 2014 rules profile, a full implementation of every class/subclass/spell/monster option, a complete simulation of every official campaign setting, or a proven autonomous multi-session Dungeon Master.
 
-The current build has working foundations across all three D&D pillars. V33 supplies a revisioned transaction boundary; V34 adds typed precondition validation for named live attack, spell, feature-resource, inventory, healing/damage, death-save, rest, movement, and monster-action paths. Existing legacy mechanics functions still execute inside that boundary, so full domain extraction, exhaustive call-site coverage, and separate solo/multiplayer authority remain partial. V30 repaired its seven P1 and two P2 attack/save findings, and V31 repaired the audited Help/Vex/cover/range interactions; neither increment establishes complete rules parity or a unified action transaction boundary. A feature being represented in a catalog, exposed in a menu, or covered by one unit test is not enough to call it complete.
+The current build has working foundations across all three D&D pillars. V33 supplies a revisioned transaction boundary; V34 adds typed precondition validation for named live attack, spell, feature-resource, inventory, healing/damage, death-save, rest, movement, and monster-action paths; V35 adds a persisted domain-event ledger, resource/reset and mutation observation, pure precondition planners, rules/DC provenance, content-import provenance, and host-issued per-connection session authorization. Existing legacy mechanics functions still execute inside that boundary, so full domain extraction, exhaustive call-site coverage, and separate solo/multiplayer authority remain partial. V30 repaired its seven P1 and two P2 attack/save findings, and V31 repaired the audited Help/Vex/cover/range interactions; neither increment establishes complete rules parity or a unified action transaction boundary. A feature being represented in a catalog, exposed in a menu, or covered by one unit test is not enough to call it complete.
 
 ### Recommended strategy
 
@@ -29,7 +29,7 @@ The current build has working foundations across all three D&D pillars. V33 supp
 7. Keep The Chronicler an interpreter, planner, and narrator whose proposals are validated by deterministic game systems; it must not become a second rules engine.
 8. Prove the result through repeatable CI, save/import testing, real browser/device checks, two-device co-op, and human multi-session playtests.
 
-**Next engineering emphasis:** extend typed commands to every active resource and inventory path, extract pure rules/domain handlers from legacy mechanics, complete the remaining P0 ruleset/house-rule/content audits, and verify multiplayer actor authority before building larger campaign simulation. Avoid creating another standalone feature that bypasses the existing rules or state owners.
+**Next engineering emphasis — V36:** complete the rules-authority and source audit before changing gameplay code. Inventory every active check/save/attack and feature/spell/monster caller, map each to its authoritative rules owner, reconcile action-economy and damage/effect paths, and publish the cross-system scenario corpus. V35's transaction and mutation ledgers improve observability and fail-closed behavior; they do not prove rules parity or replace legacy effect handlers. Keep all unverified paths Partial.
 
 ---
 
@@ -735,13 +735,13 @@ These workstreams connect multiple pillars and align to the existing implementat
 
 ## 7. Recommended dependency gates
 
-The existing roadmap's phase ordering remains authoritative. These gates make the current V29 work executable.
+The existing roadmap's phase ordering remains authoritative. These gates now start from the merged V33–V35 architecture baseline.
 
 | Gate | Work | Completion requirement | Depends on |
 |---|---|---|---|
-| G0 | V29.78 audit baseline | Current source/test inventory, known defects, profiles, evidence boundary | Current main |
+| G0 | V35 merged architecture baseline | V33–V35 merged; transaction, typed-command, domain-ledger and post-merge evidence recorded | Current main |
 | G1 | P0 rules contract | A0.1–A0.4 updated; active d20 and house-rule call paths inventoried | G0 |
-| G2 | Domain transaction boundary | W01 request/command/result/event and idempotency foundation | G0 |
+| G2 | Domain transaction boundary | V33 revisioned transaction boundary, typed commands and V35 domain-event ledger are merged; remaining handler extraction is tracked separately | G0 |
 | G3 | Director contract | W02 typed action families, capability checks, safe fallback | G1, G2 |
 | G4 | Core combat and rules | W03 action economy, attacks, saves, conditions, damage, death, resources | G1, G2 |
 | G5 | Character and spell completion | Pillars II–III acceptance for supported content | G4 |
@@ -760,7 +760,7 @@ Work that does not violate dependencies—such as cataloguing supported spells, 
 
 ## 8. First implementation sprint
 
-These are the next concrete tasks. They are deliberately cross-cutting rather than another isolated gameplay feature.
+These are the next V36 concrete tasks. They are deliberately cross-cutting rather than another isolated gameplay feature; this checkpoint is source/documentation audit only.
 
 ### S0.1 — Refresh the active rules discrepancy inventory
 
@@ -999,12 +999,12 @@ The Complete Master Reference is a research/subject map. For mechanics that affe
 
 ---
 
-**Current recommendation:** Execute S0.1–S0.7 as the first V30 cross-system integration sprint. Finish source inventories, action economy, and damage/effect transactions before broadening the rules catalog or adding autonomous world systems.
+**Current recommendation — V36:** Execute S0.1–S0.5 as the rules-authority/source-audit checkpoint. Reconcile active callers and final bindings, finish the attack/save source matrix, map action-economy and damage/effect ownership, and specify the cross-system scenario corpus. Do not change gameplay behavior during this checkpoint. The V36 initial findings are recorded in [V36_RULES_AUTHORITY_SOURCE_AUDIT.md](V36_RULES_AUTHORITY_SOURCE_AUDIT.md).
 
 
-## V35 — remaining P0 architecture work (current implementation branch)
+## V35 — merged domain ledger, mutation ownership and provenance
 
-The V35 branch now implements the next architecture increment:
+V35 is merged to `main` through the V33 → V34 → V35 dependency stack (PRs #50, #51 and #52; PR #53's integration repair was incorporated into PR #52). The merged increment provides:
 
 - A persisted resource/inventory/turn-state domain-event ledger with bounded active/archive storage and fail-closed archive exhaustion.
 - V33 transaction compaction with archived idempotency keys/fingerprints retained as replay guards; new mutations stop rather than silently dropping old guards when archive capacity is exhausted.
@@ -1016,4 +1016,11 @@ The V35 branch now implements the next architecture increment:
 
 **Remaining P0/P1 work is explicitly not closed by V35:** pure deterministic effect handlers have not replaced every legacy effect owner; the mutation scanner is lexical rather than a semantic proof; not every ad-hoc DC/rules caller and house-rule consumer has been individually verified; there is no faithful 2014 profile; user rights attestation is not legal verification; account identity, host migration, production two-device reconnect/concurrency tests and human playtests remain open. Review [V35_DOMAIN_ARCHITECTURE.md](V35_DOMAIN_ARCHITECTURE.md), [V35_ACTIVE_MUTATION_INVENTORY.md](V35_ACTIVE_MUTATION_INVENTORY.md) and [V35_CONTENT_PROVENANCE.md](V35_CONTENT_PROVENANCE.md).
 
-The source audit and full regression are part of `tests/run_v18.sh`; do not call this milestone complete until Node 20 hardening, Node 22 full regression and release integrity have passed on the final branch head.
+The V33–V35 integrated head passed Node 20 hardening, Node 22 full regression, V33 transaction/storage, V35 resource/reset and release-integrity checks before merge. Post-merge checks were also reported passing. These checks validate their tested scope; they do not establish complete rules coverage.
+
+
+## V36 — rules authority and source audit (next checkpoint)
+
+V36 begins with a documentation/source audit only. The first checkpoint is to reconcile the active d20, attack/save, action-economy and damage/effect callers against their actual final bindings and authoritative rules services. The initial source map and known limitations are recorded in [V36_RULES_AUTHORITY_SOURCE_AUDIT.md](V36_RULES_AUTHORITY_SOURCE_AUDIT.md).
+
+**Initial work-package order:** S0.1 active rules discrepancy inventory; S0.2 attack and saving-throw source matrix; S0.3 action-economy ledger; S0.4 damage/effect transaction; S0.5 cross-system scenario corpus. No gameplay implementation is authorized by this audit checkpoint. Add discrepancy-specific tests before any later behavior change; retain Partial status wherever reachability, exception behavior, or player-facing integration is not demonstrated.

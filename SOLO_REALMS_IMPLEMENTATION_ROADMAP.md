@@ -1,7 +1,7 @@
 # Solo Realms — Full End-State Implementation Roadmap
 
 **Purpose:** Deliver the complete target described in SOLO_REALMS_COMPLETE_END_DESIGN.md.  
-**Starting point:** V34 typed-command migration is developed on a branch stacked on V33; the current game is the cumulative V19–V34 system. V33/V34 are implementation milestones pending merge, not completion.  
+**Starting point:** `main` includes the merged V33 transaction boundary, V34 typed commands and V35 domain ledger/provenance architecture. The current game is the cumulative V19–V35 system; these are implemented foundations, not completion of the target game.  
 **Policy:** Work in independently testable increments. Merge only after the phase gate is satisfied.
 
 The roadmap is dependency-ordered. The order matters: campaign state, rules authority, and memory must be reliable before autonomous NPCs, dynamic campaign generation, or expanded AI control are layered on top.
@@ -381,7 +381,7 @@ Some work can run in parallel after the required contracts exist. No later phase
 - Captures the campaign revision and action ID before the connected Director awaits a model plan, then rejects a stale proposal before gameplay mutation.
 - Documents covered V33 entry points in V33_ACTIVE_SOURCE_INVENTORY.md.
 
-### V34 typed-command milestone (this branch; CI/merge verification pending)
+### V34 typed-command milestone (merged to main)
 - Replaces the V33 generic descriptor/validator/build bindings with V34 command-specific preconditions for active weapon attacks, spell casts, class resource spending, item/supply use, healing/damage, death saves, rests, movement and monster/companion actions.
 - Validates actual actor/target identifiers, action economy, resource keys/quantities, inventory stack ownership, available spell/slot/material data, range when tactical positions are available, death-save state, and rest conditions before the legacy resolver executes.
 - Brings nested effects such as potion item use plus healing and monster/spell damage into the same V33 transaction.
@@ -393,7 +393,7 @@ These are implemented foundations with explicitly bounded scopes. They do not pr
 ### Not yet complete
 - Exhaustive active and legacy attack/save/feature call-site inventory beyond the repaired V30/V31 matrix.
 - Complete action economy, damage/mitigation, spell, class/subclass, feat, multiclass, rest, and resource parity across supported paths.
-- Per-feature typed-command/domain extraction, complete resource/target/authority metadata, and safe transaction-journal archival beyond the V33 compatibility boundary.
+- Complete pure deterministic effect-handler extraction beyond the V33/V34 compatibility boundary; the V35 transaction archive now preserves replay guards and fails closed at capacity.
 - Canonical campaign facts, provenance, entity knowledge boundaries, and long-horizon memory.
 - Rich NPC autonomy, companion arcs, rival parties, and deterministic faction/settlement simulation.
 - Validated situation/clue graphs, dynamic campaign generation, and robust dungeon/environment systems.
@@ -401,10 +401,10 @@ These are implemented foundations with explicitly bounded scopes. They do not pr
 - Verified production Worker deployment, campaign-scoped identity/authorization where required, usage/cost monitoring, and model evaluation.
 - Production-grade co-op authority, real two-device reconnect/concurrency validation, and human multi-session playtests.
 
-The V32 audit snapshot is recorded in [V32_REPOSITORY_AUDIT.md](V32_REPOSITORY_AUDIT.md). The V33 transaction design is recorded in [V33_ACTION_TRANSACTION_ARCHITECTURE.md](V33_ACTION_TRANSACTION_ARCHITECTURE.md), and V34 typed-command scope is recorded in [V34_TYPED_COMMAND_MIGRATION.md](V34_TYPED_COMMAND_MIGRATION.md) and [V34_ACTIVE_COMMAND_INVENTORY.md](V34_ACTIVE_COMMAND_INVENTORY.md). The next code work should advance Phase 1 and the P0/P1 workstreams in DND_IMPLEMENTATION_BACKLOG.md, not add another isolated feature. The design is the destination; the roadmap is the controlled path to reach it.
+The V32 audit snapshot is recorded in [V32_REPOSITORY_AUDIT.md](V32_REPOSITORY_AUDIT.md). The current post-V35 rules-authority audit is recorded in [V36_RULES_AUTHORITY_SOURCE_AUDIT.md](V36_RULES_AUTHORITY_SOURCE_AUDIT.md). The V33 transaction design is recorded in [V33_ACTION_TRANSACTION_ARCHITECTURE.md](V33_ACTION_TRANSACTION_ARCHITECTURE.md), and V34 typed-command scope is recorded in [V34_TYPED_COMMAND_MIGRATION.md](V34_TYPED_COMMAND_MIGRATION.md) and [V34_ACTIVE_COMMAND_INVENTORY.md](V34_ACTIVE_COMMAND_INVENTORY.md). The next code work should advance Phase 1 and the P0/P1 workstreams in DND_IMPLEMENTATION_BACKLOG.md, not add another isolated feature. The design is the destination; the roadmap is the controlled path to reach it.
 
 
-## V35 — domain ledger and remaining architecture boundary
+## V35 — merged domain ledger and remaining architecture boundary
 
 V35 advances Phase 1 with a persisted domain-event ledger, direct-write source inventory, pure precondition planners, transaction replay protection during compaction, rules/DC provenance, a non-executable content import contract, and stronger host-authoritative co-op session authorization.
 
@@ -415,4 +415,13 @@ V35 source inventory, import/license/checksum boundaries and test requirements a
 - [V35 active mutation inventory](V35_ACTIVE_MUTATION_INVENTORY.md)
 - [V35 content provenance](V35_CONTENT_PROVENANCE.md)
 
-Merge V33, V34 and V35 only in dependency order after each head has its required Node 20/Node 22 checks and release-integrity validation. A prior green run on a parent branch is not evidence for a later child head.
+V33, V34 and V35 are now merged to `main` in dependency order (PRs #50 → #51 → #52). PR #53's V29 integration repairs were incorporated into PR #52 before its final validation. The integrated head's Node 20 hardening, Node 22 full regression, transaction/storage, resource/reset and release-integrity workflows passed; post-merge checks were also reported passing. See [V36_RULES_AUTHORITY_SOURCE_AUDIT.md](V36_RULES_AUTHORITY_SOURCE_AUDIT.md) for the next controlled checkpoint.
+
+
+## V36 — rules authority and source audit
+
+**Entry condition:** V33, V34 and V35 are merged and post-merge checks have passed.
+
+**First checkpoint:** reconcile documentation, then inspect active rules-resolution paths without changing gameplay behavior. The audit must identify final function bindings, superseded legacy paths, authoritative rules owners, caller-specific exceptions, and missing player-facing or persistence coverage.
+
+**Work packages:** S0.1 active rules discrepancy inventory; S0.2 attack/save source matrix; S0.3 action-economy ledger; S0.4 damage/effect transaction; S0.5 cross-system scenario corpus. Do not begin canonical campaign memory, NPC autonomy or world simulation until the P0/P1 rules and state-authority gates are sufficiently closed. The initial evidence and limitations are recorded in [V36_RULES_AUTHORITY_SOURCE_AUDIT.md](V36_RULES_AUTHORITY_SOURCE_AUDIT.md).
