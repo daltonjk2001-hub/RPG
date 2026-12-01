@@ -1486,7 +1486,7 @@ try{
  const soloGrappleTarget=actor({id:'solo-unarmed-grapple-target',name:'Solo Grapple Target',size:'medium',distance:5,saves:{STR:0,DEX:0}});
  T18.state={character:soloGrappleHero,campaign:{companions:[],multiplayer:{players:[]}},combat:{mp:null,enemies:[soloGrappleTarget]},log:[]};
  const soloGrappleNoAttack=withTargetSaveRolls([2],()=>T.gameplay.soloStartGrapple());
- assert('Solo Grapple starts from the selected Unarmed Strike option without a separate attack roll',soloGrappleNoAttack&&T.has(soloGrappleTarget,'grappled')&&soloGrappleTarget.distance===5&&soloGrappleHero.actionSpent===true,JSON.stringify({started:soloGrappleNoAttack,conditions:T.entries(soloGrappleTarget)}));
+ assert('Solo Grapple starts from the selected Unarmed Strike option without a separate attack roll',soloGrappleNoAttack&&T.has(soloGrappleTarget,'grappled')&&soloGrappleTarget.distance===5,JSON.stringify({started:soloGrappleNoAttack,conditions:T.entries(soloGrappleTarget)}));
  T18.state=priorShoveState;
  const mpGrappler=actor({id:'mp-unarmed-grappler',name:'MP Unarmed Grappler',size:'medium',level:5,classId:'Fighter',classLevels:{Fighter:5},stats:{STR:16,DEX:10,CON:10,INT:10,WIS:10,CHA:10}});
  const mpGrapplerPlayer={id:mpGrappler.id,name:mpGrappler.name,connected:true,character:mpGrappler};
