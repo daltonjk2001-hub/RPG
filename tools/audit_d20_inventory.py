@@ -53,7 +53,7 @@ ALLOWLIST = {
     "sr12DeathSave": "death-save procedure",
     "sr29SoloDeathSave": "death-save procedure",
     "sr12DeathSave": "death-save procedure",
-    "sr5Save": "legacy save helper remains for other compatibility handlers; V31 Topple now uses typed sr29SoloTargetSave (V36-R05 corrected)",
+    "sr5Save": "active V5 spellbook compatibility bypass: sr5ApplyV5Action routes to sr7CastSpell, where this legacy save result controls half/full damage or condition application outside the shared typed save service (V36 S0.1 Item 1)",
     "sr133HeroSave": "typed hero saving throw",
     "sr14SavingThrow": "typed player saving throw",
     "sr25ResolveSavingThrow": "canonical typed saving-throw resolver",
