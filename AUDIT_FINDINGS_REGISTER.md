@@ -255,7 +255,7 @@ The final UI is a single-page application with these principal views: **Adventur
 5. **Controlling D&D reference:** Master Reference Parts II–IV; official 2024 Basic Rules “Attack Rolls” and “Critical Hits,” plus the relevant Monk/Warlock feature text.
 6. **Root cause:** Class-power branches retained their own attack comparators and damage code instead of using the same typed result contract as weapon attacks.
 7. **Required correction:** Route each beam/strike through the appropriate canonical attack result; apply critical extra dice and the correct class-feature damage, target, resource, and action costs.
-8. **Regression tests:** Monk levels and Focus cost; each Flurry strike independently hits/misses/crits; Eldritch Blast beam counts and attack rolls; critical dice; Advantage/Disadvantage; resistance; no double spend.
+8. **Regression tests:** Monk levels and Focus cost; each Flurry strike independently hits/misses/crits; Eldritch Blast at character levels 1/5/11/17 with one attack roll per beam; beam-specific hit/miss/critical damage; Agonizing Blast absent/present; Advantage/Disadvantage; resistance; no double spend.
 9. **Verification evidence:** Current main `sr12ClassPower()` contains the local Monk comparator and local Warlock result comparison. The builder’s direct-total migration patterns do not cover these exact branches.
 10. **Final status:** **Open—confirmed**.
 
@@ -434,9 +434,9 @@ The final UI is a single-page application with these principal views: **Adventur
 
 These items were checked during the audit and must not be reopened as defects without new evidence:
 
-- **Dragonborn Breath Weapon DC helper:** a candidate helper was reported in prior PR work, but no active final-runtime caller was established on the audit baseline. Treat it as dormant code, not a live player-facing defect.
+- **Retired candidate SR-AUDIT-002 — Dragonborn Breath Weapon DC helper:** a candidate helper was reported in prior PR work, but no active final-runtime caller was established on the audit baseline. Treat it as dormant code, not a live player-facing defect. The ID is retired and must not be reused.
 - **Repeat saving throws:** the claim that `sr29ProcessRepeatSaves()` had no production caller is incorrect for current main. `source/SR29_GRAPPLE_GAMEPLAY.js` invokes it from solo end-of-action, enemy/companion turn, multiplayer turn-advance, and damage-event hooks. Keep those paths in the regression matrix; do not create a “no caller” finding.
-- **V18/V29/V35 version labels:** V18 filenames are compatibility build-entry names, and the V29 service-worker cache namespace is a retained cache label. The tests and builder treat these as compatibility identifiers. No functional defect was proven; improve documentation only if a concrete ambiguity is found.
+- **Retired candidate SR-AUDIT-013 — V18/V29/V35 version labels:** V18 filenames are compatibility build-entry names, and the V29 service-worker cache namespace is a retained cache label. The tests and builder treat these as compatibility identifiers. No functional defect was proven; the ID is retired and must not be reused.
 - **Mobile navigation omission:** the final navigation override uses the full `SR_NAV` list for mobile as well as desktop. The original V17 `NAV.slice(0,5)` is superseded; it is not a current missing-tab defect.
 - **Multiplayer spell-save migration and companion direct-total migrations:** the current builder contains explicit replacements for several of these legacy paths. Do not duplicate those as findings unless a final-runtime route test demonstrates an unpatched caller.
 - **2014 rules profile, older D&D editions, other TTRPG systems, and complete licensed setting packs:** these are explicitly outside the current strict 2024 SRD/Enhanced runtime boundary or reference-only/optional in the implementation backlog. They are not defects unless the project owner changes the supported scope.
