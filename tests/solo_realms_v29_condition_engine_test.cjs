@@ -1492,8 +1492,27 @@ try{
  const mpGrapplerPlayer={id:mpGrappler.id,name:mpGrappler.name,connected:true,character:mpGrappler};
  const mpTarget=actor({id:'mp-unarmed-target',name:'MP Unarmed Target',size:'medium',level:5,classId:'Wizard',classLevels:{Wizard:5},stats:{STR:10,DEX:10,CON:10,INT:14,WIS:10,CHA:10}});
  const mpTargetPlayer={id:mpTarget.id,name:mpTarget.name,connected:true,character:mpTarget};
- const mpManeuverCampaign={...(priorShoveState?.campaign||{}),companions:priorShoveState?.campaign?.companions||[],
-    multiplayer:{...(priorShoveState?.campaign?.multiplayer||{}),active:true,players:[mpGrapplerPlayer,mpTargetPlayer]}};
+ const priorManeuverCampaign=priorShoveState?.campaign||{};
+  const mpManeuverCampaign={
+    day:priorManeuverCampaign.day||1,
+    region:priorManeuverCampaign.region||'Unarmed Maneuver Test',
+    location:priorManeuverCampaign.location||'Unarmed Maneuver Test',
+    visited:Array.isArray(priorManeuverCampaign.visited)?priorManeuverCampaign.visited:['Unarmed Maneuver Test'],
+    companions:Array.isArray(priorManeuverCampaign.companions)?priorManeuverCampaign.companions:[],
+    npcs:Array.isArray(priorManeuverCampaign.npcs)?priorManeuverCampaign.npcs:[],
+    sideQuests:Array.isArray(priorManeuverCampaign.sideQuests)?priorManeuverCampaign.sideQuests:[],
+    story:{faction:'Test Faction',motive:'Test Motive',complication:'Test Complication',
+      personalBond:'Test Bond',villain:'Test Villain',relic:'Test Relic',
+      region:{name:'Unarmed Maneuver Test'},twist:'Test Twist',...(priorManeuverCampaign.story||{})},
+    flags:priorManeuverCampaign.flags||{},
+    mainQuest:priorManeuverCampaign.mainQuest||{kind:'test',title:'Unarmed Maneuver Test',goal:'Validate Grapple and Shove resolution'},
+    ...priorManeuverCampaign,
+    story:{faction:'Test Faction',motive:'Test Motive',complication:'Test Complication',
+      personalBond:'Test Bond',villain:'Test Villain',relic:'Test Relic',
+      region:{name:'Unarmed Maneuver Test'},twist:'Test Twist',...(priorManeuverCampaign.story||{})},
+    mainQuest:priorManeuverCampaign.mainQuest||{kind:'test',title:'Unarmed Maneuver Test',goal:'Validate Grapple and Shove resolution'},
+    multiplayer:{...(priorManeuverCampaign.multiplayer||{}),active:true,players:[mpGrapplerPlayer,mpTargetPlayer]}
+  };
   const mpManeuverState={character:mpGrappler,campaign:mpManeuverCampaign,
    combat:{round:1,mp:{turnOrder:[{kind:'hero',id:mpGrappler.id}],index:0,heroPositions:{[mpGrappler.id]:{x:1,y:1},[mpTarget.id]:{x:2,y:1}},grappleChallenges:[],shoveChallenges:[]},
      enemies:[],map:{width:6,height:6,terrain:[]}},log:[]};
