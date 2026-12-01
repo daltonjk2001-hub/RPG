@@ -434,3 +434,11 @@ The 106-location scanner intentionally excludes many d20 consumers that do not p
 - Item 1 dispatch-to-result traces and Item 2 final reachability dispositions are now documented above. Two reachable legacy bypasses remain identified; Item 2 classifies them but does not repair them.
 - The scanner is still lexical and recognizes only its configured d20 producer patterns plus an AC/DC context/comparison in the same function. It can miss aliases, helper-returned results, callback/arrow-function ownership, indirect calls, and non-AC/DC procedures. The inventory is therefore **broader and enumerated, but not yet exhaustive semantic call-graph closure**.
 - The next planned S0.1 work is Item 3 route-level tests/evidence for the classifications and Item 4 scanner expansion where justified. Do not begin S0.2 until those closure steps are complete.
+
+## Item 3 — route classification evidence register (complete)
+
+The route-by-route test references and explicit final-source/build/dispatch evidence for every Item 2 classification are consolidated in [V36_S0_1_ROUTE_CLASSIFICATION_EVIDENCE.md](V36_S0_1_ROUTE_CLASSIFICATION_EVIDENCE.md).
+
+This includes the two still-live compatibility bypasses, active typed and compatibility paths, the dormant repeat-save and Dragonborn helpers, the superseded legacy handlers, test-only owners, and the non-mechanic oracle table. The register distinguishes helper-level tests from production dispatch proof and does not misrepresent the two bypasses as fixed.
+
+**Item 3 is complete.** No gameplay source, generated runtime, regression test, or scanner code was changed for this evidence pass. The existing tests cited in the register are the current evidence; this documentation-only update does not claim a new test run. Item 4 (scanner expansion) has not been started. S0.1 remains Partial; do not proceed to S0.2–S0.5 on the basis of this item alone.
